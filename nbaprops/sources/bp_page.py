@@ -102,8 +102,10 @@ def tips(date):
     return out
 
 
-def to_board(rows: list[dict], date: str) -> str:
-    """Write bp_props_<date>.csv (projection rows; FanDuel prices left to Unabated). Games already started are dropped."""
+def to_board(rows: list[dict], date: str, include_started: bool = False) -> str:
+    """Write bp_props_<date>.csv (projection rows; FanDuel prices left to Unabated). Games already started are dropped
+    unless include_started (a late refresh: projections still give live rows their context). Never replaces a board that
+    has rows with an empty one."""
     import datetime as dt
 
     from nbaprops.rules import ledger as L
@@ -119,7 +121,7 @@ def to_board(rows: list[dict], date: str) -> str:
     for r in rows:
         a, h = [ESPN_TEAM.get(t.strip(), t.strip()) for t in r["game"].split("@")]
         tip, status = games.get(frozenset({a, h}), (None, None))
-        if status and status != "STATUS_SCHEDULED":
+        if status and status != "STATUS_SCHEDULED" and not include_started:
             continue
         gap = r["bp_proj"] - r["line"]
         out.append({"player": r["player"], "team": r["team"], "injury": "", "market": r["market"], "rec_side": r["bp_rec_side"],
@@ -132,6 +134,13 @@ def to_board(rows: list[dict], date: str) -> str:
                     "source": "cheat sheet page"})
     enrich(out, date)
     path = os.path.join(L.HERE, f"bp_props_{date}.csv")
+    if not out:
+        try:
+            if sum(1 for _ in csv.DictReader(open(path))):
+                print("Every game on the page has started: the existing board is kept (use --include-started to refresh it).")
+                return path
+        except OSError:
+            pass
     fields = list(dict.fromkeys(k for r in out for k in r))
     with open(path, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=fields)
@@ -144,7 +153,7 @@ def to_board(rows: list[dict], date: str) -> str:
 if __name__ == "__main__":
     date = sys.argv[sys.argv.index("--date") + 1] if "--date" in sys.argv else __import__("nbaprops.app.props", fromlist=["x"]).eastern_today()
     rows = parse(open(sys.argv[1]).read())
-    path = to_board(rows, date)
+    path = to_board(rows, date, include_started="--include-started" in sys.argv)
     import collections
     print(f"{len(rows)} props on the page; board written to {path} "
           f"({sum(1 for _ in csv.DictReader(open(path)))} props for games not yet started).")

@@ -114,3 +114,22 @@ def test_name_aliases_match_inside_bet_text():
     from nbaprops.sources.rotowire import norm
     assert norm("Alexandre Sarr") == norm("Alex Sarr") == "alex sarr"
     assert norm("Alexandre Sarr Over 1.5").startswith("alex sarr over")
+
+
+def test_board_never_replaced_by_empty(tmp_path, monkeypatch):
+    import csv
+    from nbaprops.rules import ledger as L
+    from nbaprops.sources import bp_page as BPP
+    from nbaprops.sources import espn as BX
+    monkeypatch.setattr(L, "HERE", str(tmp_path))
+    monkeypatch.setattr(BX, "_get", lambda url: {"events": [{"date": "2026-11-28T22:00Z", "status": {"type": {"name": "STATUS_IN_PROGRESS"}},
+                                                             "competitions": [{"competitors": [{"team": {"abbreviation": "NY"}}, {"team": {"abbreviation": "MIA"}}]}]}]})
+    monkeypatch.setattr(BPP, "enrich", lambda rows, date: None)
+    path = tmp_path / "bp_props_2026-11-28.csv"
+    path.write_text("player,market\nX,PTS\n")
+    row = {"player": "A", "team": "NYK", "game": "MIA @ NYK", "market": "PTS", "line": 20.5, "bp_proj": 22.0, "bp_rec_side": "over",
+           "opp_rank_raw": 10, "dvp_softness": 21, "price_book": "Kalshi", "page_price": -110}
+    BPP.to_board([row], "2026-11-28")                       # game started -> nothing to write -> the old board stays
+    assert [r["player"] for r in csv.DictReader(open(path))] == ["X"]
+    BPP.to_board([row], "2026-11-28", include_started=True)
+    assert [r["player"] for r in csv.DictReader(open(path))] == ["A"]
