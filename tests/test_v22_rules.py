@@ -110,3 +110,19 @@ def test_inject_live_into_sections(monkeypatch):
     out = N.inject_live(lines, "2026-11-29", lambda s: s.title(), lambda o: str(o), lambda r: "🟢")
     txt = "\n".join(out)
     assert txt.count("**Live (in-game pastes):**") == 2 and "90 (A)" in txt
+
+
+def test_live_candidates_gate(monkeypatch):
+    from nbaprops.rules import livepastes as LP
+    from nbaprops.rules import tonight as T
+    base = {"date": "2026-11-29", "at": "2026-11-29T22:01:00Z", "market": "PTS", "side": "over", "books": "8", "game": "BOS @ SAS"}
+    good = dict(base, player="Jayson Tatum", line="24.5", odds="+250", ev="4.07", fair="+236")
+    thin = dict(base, player="Luka Doncic", line="29.5", odds="-420", ev="0.23", fair="-425")
+    lowsam = dict(base, player="Cam Spencer", line="9.5", odds="+150", ev="3.0", fair="+140")
+    rows = {"rule": [good, thin], "scr": [lowsam]}
+    monkeypatch.setattr(LP, "algo_rows", lambda d, latest=False: rows)
+    monkeypatch.setattr(LP, "tags", lambda r: ("agrees", None))
+    monkeypatch.setattr(LP, "live_sam", lambda r, prev=None: (90.5, "A") if r["player"] == "Jayson Tatum" else (40.0, "paper"))
+    got = T.live_candidates("2026-11-29")
+    assert [x["player"] for x in got] == ["Jayson Tatum"]          # thin EV and low live Sam are not staked
+    assert got[0]["stake"] > 0 and got[0]["live"] and got[0]["records"] == ["Your rule (live)"]

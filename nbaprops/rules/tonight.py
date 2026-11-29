@@ -80,6 +80,58 @@ def candidates(date: str, led: list[dict] | None = None) -> list[dict]:
     return out
 
 
+LIVE_SRC = {"rule": "Your rule (live)", "scr": "CNO screener (live)"}
+
+
+def live_candidates(date: str) -> list[dict]:
+    """Live rows that meet Your rule or the CNO screener at the live price (owner, 11/29: "the only way to get EV is live
+    when I paste"), with CrazyNinja EV of LIVE_BET_MIN_EV+ and a live Sam score of LIVE_BET_MIN_SAM+ (B or better) at the
+    latest qualifying paste. Each prop once at that paste's price, fair and EV, ¼K stake; graded at that price.
+    Game key from the pregame board, so pregame and live bets share the per-game cap."""
+    if date < C.LIVE_IN_TONIGHT:
+        return []
+    from nbaprops.app import value as V
+    from nbaprops.rules import livepastes as LP
+    first, latest = LP.algo_rows(date), LP.algo_rows(date, latest=True)
+    board = {}
+    try:
+        import csv
+        for b in csv.DictReader(open(os.path.join(L.HERE, f"bp_props_{date}.csv"))):
+            board.setdefault(norm(b["player"]), b)
+    except OSError:
+        pass
+    cap = V.bet_cap()[0]
+    groups: dict = {}
+    for k in LIVE_SRC:
+        for r in first.get(k) or []:
+            groups.setdefault((norm(r["player"]), r["market"], r["side"], L._num(r["line"])), []).append((k, r))
+    lat = {(norm(r["player"]), r["market"], r["side"], L._num(r["line"])): r for k in LIVE_SRC for r in latest.get(k) or []}
+    out = []
+    for key, g in groups.items():
+        r = lat.get(key) or min((x[1] for x in g), key=lambda r: r["at"])   # the latest qualifying paste: the price you can get
+        fair, odds = LP.fair_prob(r.get("fair")), L._num(r.get("odds"))
+        if not fair or odds is None or (L._num(r.get("ev")) or 0) / 100 < C.LIVE_BET_MIN_EV:
+            continue
+        if (LP.live_sam(r)[0] or 0) < C.LIVE_BET_MIN_SAM:
+            continue
+        stake = V.bet_kelly(fair, odds, cap)
+        if stake <= 0:
+            continue
+        b = board.get(key[0]) or {}
+        t, d = LP.tags(r)
+        now_r = lat.get(key) or r
+        out.append({"player": r["player"], "team": b.get("team"), "market": r["market"], "side": r["side"], "line": key[3],
+                    "price": odds, "ev": (L._num(r.get("ev")) or 0) / 100, "sources": int(L._num(r.get("books")) or 0),
+                    "price_at": r["at"], "entry_at": r["at"], "price_now": L._num(now_r.get("odds")), "line_now": key[3],
+                    "fair_entry": fair, "fair_now": LP.fair_prob(now_r.get("fair")),
+                    "bp_agrees": t in ("agrees", "lean agrees"), "dvp_tag": d, "stake_raw": stake, "stake": stake,
+                    "records": sorted({LIVE_SRC[k] for k, _ in g}), "from": LIVE_SRC[g[0][0]], "tip": r["at"],
+                    "event_id": b.get("event_id") or "", "game": str(b.get("event_id") or "").split(".")[0] or f"live:{r.get('game')}",
+                    "flags": "live", "held": "", "case": "", "rows": [], "live": True, "live_row": now_r, "live_first": r,
+                    "clock": now_r.get("clock") or "", "live_now": now_r.get("live_now")})
+    return out
+
+
 def _now_eff(x, now):
     """Decision time for a prop: now, but never past its tip (so a past slate decides the same way it did pregame)."""
     from nbaprops.rules import tipoff as T
@@ -111,6 +163,11 @@ def build(date: str, led: list[dict] | None = None, now=None) -> list[dict]:
     from nbaprops.rules import tipoff as T
     now = now or dt.datetime.now(dt.UTC)
     out = candidates(date, led)
+    pre_keys = {(norm(x["player"]), x["market"], x["side"], x["line"]) for x in out}
+    try:
+        out += [x for x in live_candidates(date) if (norm(x["player"]), x["market"], x["side"], x["line"]) not in pre_keys]
+    except Exception:  # noqa: BLE001
+        pass
     for x in out:
         if outlier(x, now):
             x["held"] = f"check: outlier EV ({100 * x['ev']:.1f}%, {x['sources']} sources)"
@@ -153,6 +210,13 @@ def build(date: str, led: list[dict] | None = None, now=None) -> list[dict]:
             dec["_gate"] = sam_gate_on(date)                # frozen with the night's decisions (past nights keep theirs)
         gate = bool(dec.get("_gate", date < V22 or sam_gate_on(date)))
         for x in out:
+            if x.get("live"):                          # live rows: the live Sam score (frozen once the paste is in)
+                from nbaprops.rules import livepastes as LP
+                sc, tr = LP.live_sam(x["live_row"])
+                x.update(score=sc, tier=tr or "", score_entry=sc)
+                if tr == "paper" and not x["held"] and gate:
+                    x["held"] = f"paper only: live Sam score {sc:g} (under 50)"
+                continue
             best = max(x["rows"], key=lambda r: L._num(r["kelly_u"]))
             try:
                 s = SS.score(best, latest=True, unverified=x["case"] == "unverified", ctx=ctx)
@@ -236,7 +300,24 @@ def record_rows(version: str | None = None) -> tuple[list[dict], list]:
             out.append(dict(best, strategy="tonight", kelly_u=x["stake"], profit_kelly=round(pu * x["stake"], 4),
                             tn_case=x["case"], tn_held=held))
             clvs.append(v)
+    for date in sorted({r["date"] for r in __import__("nbaprops.rules.livepastes", fromlist=["read"]).read()
+                        if r["date"] >= C.LIVE_IN_TONIGHT}):
+        for x in build(date, led):
+            r = x.get("live_row") if x.get("live") else None
+            if not r or r.get("result") not in ("W", "L", "P") or (version and not L.in_version({"date": date}, version)):
+                continue
+            pu = L._num(r.get("profit_u")) or 0.0
+            out.append({"date": date, "strategy": "tonight", "player": r["player"], "market": r["market"], "side": r["side"],
+                        "line": r["line"], "odds": r.get("odds"), "result": r["result"], "profit_u": pu, "kelly_u": x["stake"],
+                        "profit_kelly": round(pu * x["stake"], 4), "tn_case": "live", "tn_held": "" if x["stake"] > 0 else "held",
+                        "our_prob": LiveFair(r), "nv_prob": LiveFair(r)})
+            clvs.append(None)                              # live CLV is in the live log (different basis); not mixed in here
     return out, clvs
+
+
+def LiveFair(r):                                          # noqa: N802 - small helper for record rows
+    from nbaprops.rules import livepastes as LP
+    return LP.fair_prob(r.get("fair"))
 
 
 def payload(date: str) -> list[dict]:
@@ -256,6 +337,11 @@ def payload(date: str) -> list[dict]:
             y.update(dvp=d, dvp_tag=P.dvp_effect(x["side"], d) if d is not None else None)
         except Exception:  # noqa: BLE001
             y.update(dvp=None, dvp_tag=None)
+        if x.get("live"):
+            y = {k: v for k, v in y.items() if k not in ("live_row", "live_first")}
+            y["status"] = "live" + (f" ({x['clock']})" if x.get("clock") else "")
+            res.append(y)
+            continue
         try:
             y["status"] = "open" if not x.get("tip") or T.is_open(x["tip"], [x.get("team")] if x.get("team") else None) else "started"
         except Exception:  # noqa: BLE001

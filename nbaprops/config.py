@@ -91,6 +91,9 @@ REDDIT_ACTIVE = False          # Reddit picks paused (no app; paste-only) -- hid
 # Live Sam score v1 (owner, 2026-11-29): live rows get their own parts. +EV, the Projection Model agreeing, a slow start
 # the projection still backs (the price is a discount), a close game, no foul trouble and normal minutes = a high score.
 LIVE_SAM_WEIGHTS = {"edge": 25, "proj": 20, "discount": 15, "game": 15, "fouls": 10, "minutes": 10, "books": 5}
+LIVE_IN_TONIGHT = "2026-11-29"  # from this slate, live rows meeting Your rule or the CNO screener are staked in Tonight's bets
+LIVE_BET_MIN_SAM = 65          # ...when their live Sam score is B or better (65+)
+LIVE_BET_MIN_EV = 0.02         # ...and CrazyNinja EV at the latest paste is +2% or more
 LIVE_SAM_MIN_N = 40            # graded live rows with parts before the weights start adapting
 LIVE_SAM_SHRINK = 200          # adapt by n / (n + 200) toward the observed lift
 EV10_MIN = 0.10                # "10%+ EV" record (any source, each prop once): rare, usually right as lines post
