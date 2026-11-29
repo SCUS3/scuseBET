@@ -174,6 +174,28 @@ def grade_placed(date, box):
                 r["clv_ev"] = round(L._num(b["close_fair"]) * L._dec(L._num(r["odds"])) - 1, 4)
         if r.get("result"):
             continue
+        if r.get("market") == "PARLAY":                  # every leg graded from the box score
+            try:
+                import json as _json
+                legs = _json.loads(r.get("raw") or "{}").get("legs") or []
+            except ValueError:
+                legs = []
+            res = []
+            for g in legs:
+                lp = BX.lookup(box, g["player"]) if box else None
+                v = BX.stat(lp, g["market"]) if lp else None
+                res.append(grade(g["side"], g["line"], v) if v is not None else ("V" if lp and not lp.get("played") else None))
+            if not legs or None in res:
+                continue                                   # a leg not final yet
+            if "L" in res:
+                r["result"], r["profit_u"] = "L", -(L._num(r["stake_u"]) or 0)
+            elif all(x == "W" for x in res):
+                r["result"], r["profit_u"] = "W", profit(r["odds"], "W", L._num(r["stake_u"]) or 0)
+            else:                                          # a pushed or void leg: the book re-prices; review by hand
+                r["result"], r["profit_u"] = "P", 0.0
+            r["actual"] = "/".join(res)
+            n += 1
+            continue
         p = BX.lookup(box, r["player"]) if box else None
         if p is None:
             continue

@@ -69,7 +69,7 @@ def context(date: str, player: str, market: str, side: str, line: float) -> dict
         shown = f"raw {proj:.1f} → calibrated {cal:.1f}" if bp_calib.USE_CALIBRATION else f"{proj:.1f}"
         return {"text": f"BP proj {shown} (gap {gap:+.1f} vs {line:g}) · {DOT.get(tag, '⚪ on the line')} · as of {asof}",
                 "tag": tag, "proj": proj, "proj_cal": bp_calib.value(market, proj), "gap": gap}
-    lean = ps or r.get("bp_lean") or None
+    lean = ps                                           # the projection decides; BettingPros' side label is ignored (glitches, 11/29)
     gap = round(proj - line, 2)
     if not lean:
         return {"text": f"BP lean: proj {proj:g} (gap {gap:+.2f} vs {line:g}) · ⚪ on the line · as of {asof}", "tag": "none",

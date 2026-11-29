@@ -273,7 +273,9 @@ def build_rows(bases, offers, labels, tips, pulled_at, fd):
         missing += 1
         ev = b.get("event_id")
         r = price_row(b, {}, _tip(tips, ev), pulled_at, fd)
-        r.update(rec_side=b.get("bp_rec_side") or None, line=_num(b.get("bp_line")), price_book=None, price_is_fanduel=False,
+        _pj, _bl = _num(b.get("bp_proj")), _num(b.get("bp_line"))
+        _side = ("over" if _pj > _bl else "under") if _pj is not None and _bl is not None and _pj != _bl else None
+        r.update(rec_side=_side or b.get("bp_rec_side") or None, line=_bl, price_book=None, price_is_fanduel=False,
                  fd_odds_rec=None, line_note="no FanDuel line")
         bl = _num(b.get("bp_line"))
         if r["bp_proj"] is not None and bl:

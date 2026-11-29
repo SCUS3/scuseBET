@@ -130,7 +130,9 @@ def _today_lists(date):
     for r in sorted(LP.read(date), key=lambda r: r["at"]):
         if (bp_learn._num(r.get("ev")) or 0) > 0:
             live[(r["player"], r["market"], r["side"], r["line"])] = r
-    lrows = [dict(dots(r), score=LP.live_sam(r)[0], tier=LP.live_sam(r)[1] or "", bet_to=LP.playable_to(r),
+    _AL = dict(LP.LIVE_ALGOS)
+    _algos = lambda r: [_AL[k].replace(" (live)", "") for k in LP.algos(r) if k != "allev"]   # noqa: E731
+    lrows = [dict(dots(r), algos=_algos(r), score=LP.live_sam(r)[0], tier=LP.live_sam(r)[1] or "", bet_to=LP.playable_to(r),
                   player=r["player"], market=r["market"], side=r["side"], line=bp_learn._num(r["line"]), price=bp_learn._num(r.get("odds")),
                   ev=(bp_learn._num(r.get("ev")) or 0) / 100, books=r.get("books") or "", live_now=r.get("live_now"), clock=r.get("clock") or "",
                   result=r.get("result") or "") for r in live.values()]
@@ -154,7 +156,7 @@ def _today_lists(date):
             if k in have:
                 continue
             have.add(k)
-            l["rows"].append(dict(dots(r), live=True, player=r["player"], market=r["market"], side=r["side"], line=k[3],
+            l["rows"].append(dict(dots(r), live=True, algos=[dict(LP.LIVE_ALGOS)[k].replace(" (live)", "") for k in r.get("algos", []) if k != "allev"], player=r["player"], market=r["market"], side=r["side"], line=k[3],
                                   price=bp_learn._num(r.get("odds")), ev=(bp_learn._num(r.get("ev")) or 0) / 100,
                                   books=r.get("books") or "", stake=None, score=LP.live_sam(r)[0], tier=LP.live_sam(r)[1] or "",
                                   why="live paste" + (f" ({r['clock']})" if r.get("clock") else ""), result=r.get("result") or ""))
@@ -174,6 +176,7 @@ def _live_pastes():
             try:
                 r["sam"], r["sam_tier"] = LP.live_sam(r)
                 r["bet_to"] = LP.playable_to(r)
+                r["algos"] = [dict(LP.LIVE_ALGOS)[k].replace(" (live)", "") for k in LP.algos(r) if k != "allev"]
             except Exception:  # noqa: BLE001
                 r["sam"], r["sam_tier"], r["bet_to"] = None, "", None                  # side-aware dots: BP projection vs. the line, DvP for the side
             try:

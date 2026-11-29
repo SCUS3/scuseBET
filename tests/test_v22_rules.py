@@ -61,3 +61,18 @@ def test_live_rows_run_through_algorithms():
     assert LP.algos(dict(r, ev="2.5", books="3"), "none", "helps") == ["allev", "two3"]      # 3 books: not the screener
     assert LP.algos(dict(r, ev="-1"), "agrees", "helps") == []
     assert "scr" not in LP.algos(dict(r, odds="+600"), "agrees", None)                        # longer than +500
+
+
+def test_parse_parlay():
+    from nbaprops.app import value as V
+    b = V.parse_parlay("parlay Jayson Tatum PTS o24.5; Bam Adebayo PTS o14.5; Donovan Mitchell 3PM o2.5 +5072 1u")
+    assert b["odds"] == 5072 and b["stake"] == 1
+    assert [(g["market"], g["side"], g["line"]) for g in b["legs"]] == [("PTS", "over", 24.5), ("PTS", "over", 14.5), ("3PM", "over", 2.5)]
+
+
+def test_projection_beats_label(tmp_path, monkeypatch):
+    from nbaprops.pricing import projctx as P
+    monkeypatch.setattr(P, "load", lambda d: ({("trey murphy", "R+A"): {"bp_proj": "8.0", "bp_lean": "under"}}, {"R+A"}, "now"))
+    assert P.context("2026-11-29", "Trey Murphy III", "R+A", "under", 7.5)["tag"] == "lean disagrees"
+    on_line = P.context("2026-11-29", "Trey Murphy III", "R+A", "under", 8.0)
+    assert on_line["tag"] == "none"                     # exactly on the line: no side, the label is ignored

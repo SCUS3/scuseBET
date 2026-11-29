@@ -1486,8 +1486,47 @@ def reddit_log(args, post, comments):
               f"mkt EV {100 * float(r['oa_ev']):+.1f}%, {r['kelly_u']}u ¼K")
 
 
+def parse_parlay(text):
+    """'parlay Tatum PTS o24.5; Bam Adebayo PTS o14.5; Donovan Mitchell 3PM o2.5 +5072 1u [boost from +3902]'
+    -> {'legs': [dict(name, market, side, line)], 'odds', 'stake'}. Raises ValueError."""
+    body = text.strip()[len("parlay"):].strip(" :")
+    parts = [p.strip() for p in body.split(";") if p.strip()]
+    if len(parts) < 2:
+        raise ValueError("a parlay needs 2+ legs separated by ';', the last one followed by the price and stake")
+    last = parts[-1].replace(",", " ").split()
+    tail = [w for w in last if re.fullmatch(r"[+-]\d+(\.\d+)?|\d+(\.\d+)?u", w)]
+    if len(tail) < 2:
+        raise ValueError("end with the parlay price and stake, e.g. '+5072 1u'")
+    odds, stake = float(tail[0]), float(tail[1].rstrip("u"))
+    parts[-1] = " ".join(w for w in last if w not in tail[:2])
+    legs = []
+    for p in parts:
+        b = parse_placed(p + " +100 1u")              # reuse the single-bet reader for each leg
+        legs.append({k: b[k] for k in ("name", "market", "side", "line")})
+    return {"legs": legs, "odds": odds, "stake": stake}
+
+
 def run_placed(args):
     """Log a bet the user actually placed and match it to the day's logged BET (or CrazyNinja row), else off-board."""
+    if args.placed.strip().lower().startswith("parlay"):
+        try:
+            b = parse_parlay(args.placed)
+        except ValueError as e:
+            sys.exit(f"Can't read that parlay: {e}")
+        led = bp_learn._read(bp_learn.LEDGER)
+        legs = []
+        for g in b["legs"]:
+            nm = norm(g["name"])
+            cand = [r for r in led if r["date"] == args.date and (nm in norm(r["player"]) or norm(r["player"]).endswith(nm))]
+            legs.append(dict(g, player=cand[0]["player"] if cand else g["name"]))
+        txt = " + ".join(f"{g['player']} {g['market']} {g['side'][0]}{g['line']:g}" for g in legs)
+        row = {"date": args.date, "placed_at": bp_learn.utc_now(), "player": f"Parlay ({len(legs)} legs)", "market": "PARLAY",
+               "side": "", "line": "", "odds": b["odds"], "stake_u": b["stake"], "match": "parlay", "rule_stake": 0,
+               "rule_odds": "", "event_id": "", "tip": "", "raw": json.dumps({"legs": legs, "text": args.placed})}
+        bp_learn._write(bp_learn.PLACED, bp_learn._read(bp_learn.PLACED) + [row], bp_learn.PLACED_FIELDS)
+        print(f"Logged parlay: {txt} at {b['odds']:+g} for {b['stake']:g}u (graded leg by leg from box scores; "
+              f"win = all legs hit, any leg lost = parlay lost).")
+        return
     try:
         b = parse_placed(args.placed)
     except ValueError as e:
