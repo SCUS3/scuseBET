@@ -11,7 +11,7 @@ Python tools that price every FanDuel NBA player prop against BettingPros projec
 ## Scheduled runs
 
 - **4:00 AM ET** `scripts/nightly.sh`: grade last night from free box scores, adapt the Sam score, rebuild notes and the site.
-- **2:00 PM ET** `scripts/pregame.sh pull`: BettingPros pull (capped at 60 requests a day) + one Unabated board call, rebuild.
+- **2:00 PM ET** `scripts/pregame.sh pull`: one BettingPros pull using the whole daily allowance (all books, every projected player) + one Unabated board call, rebuild. Results come from ESPN, so no requests are kept back.
 - **6:30 PM ET** `scripts/pregame.sh close`: one Unabated close call (CLV), rebuild.
 
 ## Rules v2.2 (from 11/28)

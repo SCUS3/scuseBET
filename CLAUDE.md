@@ -16,8 +16,9 @@ tip-time (`/events`) checks, regrades, market or book lookups, and one-off diagn
   scores from ESPN / NBA.com (`bp_boxscore.py`; `--grade DATE --max-requests 0` grades with no BettingPros calls).
 
 **Standing approval (owner, 2026-11-28): scheduled pregame runs.** `scripts/pregame.sh` runs by launchd every day:
-`pull` at 2:00 PM ET (a BettingPros pull for today's slate, capped so scheduled + manual requests that UTC day stay at or
-under **60**, then one Unabated board call with `--max-credits 0`) and `close` at 6:30 PM ET (one Unabated close call).
+`pull` at 2:00 PM ET (one BettingPros pull for today's slate with `--unfiltered-props`, using the **whole daily allowance**:
+100 per UTC day minus anything already used; owner, 2026-11-28: "use all of the daily allowed" since it is one run a day and
+results come from ESPN; then one Unabated board call with `--max-credits 0`) and `close` at 6:30 PM ET (one Unabated close call).
 This approval covers only those scheduled jobs; every other BettingPros, Unabated or Odds API call still needs asking.
 
 The daily limit is 100 requests (Free/Plus) and resets at midnight UTC (7 PM ET in winter, 8 PM in summer).
