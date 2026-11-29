@@ -88,6 +88,11 @@ SCREENER_MIN_EV = 0.02         # screener record bar
 SAM_GATE_MIN_N = 200           # v2.2: under-50 Sam scores are held out only once this many graded scored props exist
 STEAM_MIN = 0.01               # Steam: fair probability moved toward the side by 1+ point since its first sighting
 REDDIT_ACTIVE = False          # Reddit picks paused (no app; paste-only) -- hidden from the note and the Record tab
+# Live Sam score v1 (owner, 2026-11-29): live rows get their own parts. +EV, the Projection Model agreeing, a slow start
+# the projection still backs (the price is a discount), a close game, no foul trouble and normal minutes = a high score.
+LIVE_SAM_WEIGHTS = {"edge": 25, "proj": 20, "discount": 15, "game": 15, "fouls": 10, "minutes": 10, "books": 5}
+LIVE_SAM_MIN_N = 40            # graded live rows with parts before the weights start adapting
+LIVE_SAM_SHRINK = 200          # adapt by n / (n + 200) toward the observed lift
 EV10_MIN = 0.10                # "10%+ EV" record (any source, each prop once): rare, usually right as lines post
 SCREENER_FIXED = {"devig": "LW-M", "min_books": 4, "max_odds": 500.0, "book": "FanDuel", "league": "NBA"}
 SCREENER_ALT_GAP = 2.0         # a line this far from the pull's FanDuel main line is an alternate (dropped)

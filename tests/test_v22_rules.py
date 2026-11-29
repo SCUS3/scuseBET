@@ -76,3 +76,24 @@ def test_projection_beats_label(tmp_path, monkeypatch):
     assert P.context("2026-11-29", "Trey Murphy III", "R+A", "under", 7.5)["tag"] == "lean disagrees"
     on_line = P.context("2026-11-29", "Trey Murphy III", "R+A", "under", 8.0)
     assert on_line["tag"] == "none"                     # exactly on the line: no side, the label is ignored
+
+
+def test_live_sam_v1(monkeypatch):
+    from nbaprops.rules import livepastes as LP
+    monkeypatch.setattr(LP, "tags", lambda r: ("agrees", "hurts"))
+    monkeypatch.setattr(LP, "live_weights", lambda: {"edge": 25, "proj": 20, "discount": 15, "game": 15, "fouls": 10, "minutes": 10, "books": 5})
+    tatum = {"date": "2026-11-29", "player": "Jayson Tatum", "market": "PTS", "side": "over", "line": "24.5", "odds": "+250",
+             "ev": "4.07", "books": "7", "bp_proj": "25", "live_now": "4", "elapsed": "19.7", "margin": "5", "period": "2", "pf": "0", "min": "15"}
+    p = LP.live_parts(tatum)
+    assert p["discount"] == 1.0 and p["game"] == 1.0 and p["fouls"] == 1.0 and p["minutes"] == 1.0
+    assert LP.live_sam(tatum)[1] == "A"
+    blow = dict(tatum, margin="22", pf="4", period="3")         # blowout + foul trouble drags it down
+    assert LP.live_sam(blow)[0] < LP.live_sam(tatum)[0] - 20
+    bench = dict(tatum, min="9", elapsed="26")
+    assert LP.live_parts(bench, prev=dict(tatum, min="9", elapsed="18"))["minutes"] == 0.0     # minutes frozen = benched
+
+
+def test_elapsed_min():
+    from nbaprops.rules import livepastes as LP
+    assert LP.elapsed_min(2, "4:17 - 2nd") == 12 + 12 - (4 + 17 / 60)
+    assert LP.elapsed_min(2, "Halftime") == 24.0 and LP.elapsed_min(1, "End of 1st") == 12.0

@@ -1386,19 +1386,28 @@ def run_cno_paste(args):
         lrows, _ = S.live_compare(text, args.date)
         lrows = [r for r in lrows if not r["live"].startswith("LIVE: no live")]
         from nbaprops.rules import livepastes as LP
-        LP.add(args.date, [dict(r, ev=str(r.get("ev") or "").replace("%", "")) for r in lrows], bp_learn.utc_now())
+        _new = LP.add(args.date, [dict(r, ev=str(r.get("ev") or "").replace("%", "")) for r in lrows], bp_learn.utc_now())
+        _byk = {(x["player"], x["market"], x["side"], str(_f(x["line"]))): x for x in LP.read(args.date)}   # latest saved row
         if lrows:
             print(f"Live rows ({len(lrows)}, games under way; display only):")
             from nbaprops.rules import livepastes as _LPo
             for r in lrows:
                 both = r["half_tag"] == "agrees" and r["bp_tag"] in ("agrees", "lean agrees")
-                _lr = {"date": args.date, "player": r["player"], "market": r["market"], "side": r["side"], "line": r["line"],
-                       "odds": r["odds"], "ev": r["ev"], "books": r["books"], "fair": r.get("fair")}
+                _lr = _byk.get((r["player"], r["market"], r["side"], str(_f(r["line"])))) or \
+                    {"date": args.date, "player": r["player"], "market": r["market"], "side": r["side"], "line": r["line"],
+                     "odds": r["odds"], "ev": str(r["ev"]).replace("%", ""), "books": r["books"], "fair": r.get("fair")}
                 _s, _t = _LPo.live_sam(_lr)
+                try:
+                    import json as _j
+                    _pp = _j.loads(_lr.get("live_parts") or "{}")
+                except ValueError:
+                    _pp = {}
+                _why = ", ".join(f"{k} {v:g}" for k, v in _pp.items())
                 _pt = _LPo.playable_to(_lr)
                 print(f"  {r['player']} {r['market']} {r['side']} {r['line']:g} {r['odds']} ({r['ev']} LW-M, {r['books']} books)"
-                      + (f" | Sam {_s:g} ({_t})" if _s is not None else "") + (f" | bet to {_pt:+d}" if _pt is not None else "")
-                      + f"{'  <- both models agree' if both else ''}\n      BP: {r['bp']} | Halftime: {r['half']} ({r['half_tag']})\n      {r['live']}")
+                      + (f" | Live Sam {_s:g} ({_t})" if _s is not None else "") + (f" | bet to {_pt:+d}" if _pt is not None else "")
+                      + f"{'  <- both models agree' if both else ''}\n      BP: {r['bp']} | Halftime: {r['half']} ({r['half_tag']})\n      {r['live']}"
+                      + (f"\n      Live Sam parts (0-1): {_why}" if _why else ""))
     for p in plays:
         print(f"  {p['player']} {p['market']} {p['side']} {p['line']:g} {p['odds']:+g}: CNO EV {100 * p['ev']:+.1f}%, "
               f"fair {p['fair']:.3f}" + (f", {p['books']} books" if p["books"] else "") + f"  |  {p.get('proj_note', '–')}"

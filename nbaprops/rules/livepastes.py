@@ -21,7 +21,8 @@ from nbaprops.sources.rotowire import norm
 
 PATH = os.path.join(L.HERE, "live_pastes.csv")
 FIELDS = ["date", "at", "game", "player", "market", "side", "line", "odds", "ev", "fair", "books", "bp_proj", "bp_tag",
-          "half_exp", "live_now", "clock", "source", "result", "actual", "profit_u", "clv_ev", "next_at"]
+          "half_exp", "live_now", "clock", "source", "result", "actual", "profit_u", "clv_ev", "next_at",
+          "min", "pf", "margin", "period", "elapsed", "live_score", "live_parts"]
 
 
 def _num(v):
@@ -61,9 +62,22 @@ def add(date, rows, at, source="screener"):
     old = read()
     have = {key(r) for r in old}
     new = []
+    import json
     for x in rows:
         r = {k: x.get(k, "") for k in FIELDS}
         r.update(date=date, at=at, source=source)
+        if r.get("elapsed") in ("", None) and r.get("period") not in ("", None):
+            e = elapsed_min(r.get("period"), r.get("clock"))
+            r["elapsed"] = "" if e is None else round(e, 1)
+        if r.get("live_parts") in ("", None) and r.get("period") not in ("", None):
+            prev = next((o for o in reversed(old + new) if o["date"] == date and norm(o["player"]) == norm(r["player"])
+                         and o.get("min") not in ("", None)), None)
+            try:
+                parts = live_parts(dict(r, flags=x.get("flags", "")), prev)
+                r["live_parts"] = json.dumps(parts)
+                r["live_score"] = live_sam(dict(r, flags=x.get("flags", "")))[0]
+            except Exception:  # noqa: BLE001
+                pass
         if key(r) not in have:
             have.add(key(r))
             new.append(r)
@@ -305,6 +319,8 @@ if __name__ == "__main__":
         print(f"{d}: {enrich(d)} live rows filled (live stat at paste, halftime expected)")
         g, p = grade(d)
         print(f"{d}: {g} live rows graded, {p} pending")
+        a = adapt_live()
+        print(f"Live Sam weights ({a['n']} graded rows with parts): " + ", ".join(f"{k} {v}" for k, v in a["weights"].items()))
 
 
 def fair_prob(v):
@@ -326,7 +342,7 @@ def playable_to(r, margin=0.02):
     return round((dec - 1) * 100) if dec >= 2 else round(-100 / (dec - 1))
 
 
-def live_sam(r):
+def live_sam_pregame_style(r):
     """Sam score for a live paste row: the same parts as pregame (market edge, quality, Projection Model, DvP, role, form,
     consensus), with line movement held neutral (a live price moves with the game, not with the market's opinion).
     -> (score, tier) or (None, None)."""
@@ -409,3 +425,137 @@ def algo_records(version=None):
                     "l": sum(r["result"] == "L" for r in g), "p": sum(r["result"] == "P" for r in g),
                     "units": round(sum(_num(r.get("profit_u")) or 0 for r in g), 2)})
     return res
+
+
+
+# ------------------------------------------------------------------ live Sam score v1 (2026-11-29)
+LIVE_W_PATH = os.path.join(L.HERE, "live_sam_weights.json")
+LIVE_PART_LABEL = {"edge": "CrazyNinja EV (6%+ = full)", "proj": "Projection Model agrees", "discount": "slow start the projection still backs",
+                   "game": "close game (no blowout)", "fouls": "no foul trouble", "minutes": "normal minutes (not benched)",
+                   "books": "books in the market (8+ = full)"}
+
+
+def elapsed_min(period, detail):
+    """Game minutes played from ESPN's period + short detail ('8:30 - 2nd', 'Halftime', 'End of 1st')."""
+    d = (detail or "").lower()
+    try:
+        per = int(period or 0)
+    except (TypeError, ValueError):
+        per = 0
+    if "half" in d:
+        return 24.0
+    if d.startswith("end of"):
+        return 12.0 * per
+    m = re.match(r"(\d+):(\d+)", d)
+    if m and per:
+        return 12.0 * (per - 1) + 12.0 - (int(m.group(1)) + int(m.group(2)) / 60)
+    return None
+
+
+def live_weights():
+    """Current live Sam weights: adapted (live_sam_weights.json) once enough graded rows, else the hand-set ones."""
+    from nbaprops import config as C
+    try:
+        import json
+        w = json.load(open(LIVE_W_PATH)).get("weights")
+        if w and set(w) == set(C.LIVE_SAM_WEIGHTS):
+            return w
+    except (OSError, ValueError):
+        pass
+    return dict(C.LIVE_SAM_WEIGHTS)
+
+
+def live_parts(r, prev=None):
+    """0-1 fraction per live part for one row; missing data = 0.5 (neutral). `prev` = an earlier paste of the same
+    player tonight (minutes unchanged while the clock ran 4+ minutes = benched)."""
+    ev = (_num(r.get("ev")) or 0) / 100
+    t, _d = tags(r)
+    f = {"edge": max(0.0, min(ev / 0.06, 1.0))}
+    f["proj"] = 1.0 if t in ("agrees", "lean agrees") else 0.0 if t in ("disagrees", "lean disagrees") else 0.4
+    proj, line, now = _num(r.get("bp_proj")), _num(r.get("line")), _num(r.get("live_now"))
+    el = _num(r.get("elapsed"))
+    if proj is None:
+        try:
+            from nbaprops.pricing import projctx as _P
+            proj = _P.context(r["date"], r["player"], r["market"], r["side"], float(r["line"])).get("proj")
+        except Exception:  # noqa: BLE001
+            proj = None
+    if None in (proj, line, now, el) or el <= 0 or t not in ("agrees", "lean agrees"):
+        f["discount"] = 0.5 if t not in ("disagrees", "lean disagrees") else 0.0
+    else:                                              # behind the projection's pace (over) / ahead of it (under) = a discount
+        pace = proj * min(el, 48) / 48
+        behind = (pace - now) / max(proj, 1) if r["side"] == "over" else (now - pace) / max(proj, 1)
+        f["discount"] = max(0.0, min(0.5 + behind * 2.5, 1.0))
+    m = _num(r.get("margin"))
+    per = _num(r.get("period")) or 0
+    if m is None:
+        f["game"] = 0.5
+    else:
+        f["game"] = 1.0 if m <= 8 else 0.7 if m <= 12 else 0.35 if m <= 16 else 0.0
+        if per >= 4 and m > 12:
+            f["game"] = 0.0
+    pf = _num(r.get("pf"))
+    if pf is None:
+        f["fouls"] = 0.5
+    else:
+        f["fouls"] = 1.0 if pf <= 2 else (0.6 if per >= 3 else 0.3) if pf == 3 else (0.35 if per >= 4 else 0.1) if pf == 4 else 0.0
+    mins = _num(r.get("min"))
+    if mins is None or el is None:
+        f["minutes"] = 0.5
+    elif el < 6:
+        f["minutes"] = 0.6
+    else:
+        share = mins / el
+        f["minutes"] = max(0.0, min((share - 0.3) / 0.3, 1.0))
+        if prev and _num(prev.get("min")) == mins and (el - (_num(prev.get("elapsed")) or el)) >= 4:
+            f["minutes"] = 0.0                          # same minutes while the clock ran: on the bench
+    b = _num(r.get("books")) or 0
+    f["books"] = 1.0 if b >= 8 else 0.7 if b >= 6 else 0.4 if b >= 4 else 0.1
+    return {k: round(v, 3) for k, v in f.items()}
+
+
+def live_sam(r, prev=None):
+    """Live Sam score v1 (0-100, tiers as pregame) -> (score, tier). Uses the row's saved parts when it has them."""
+    from nbaprops.pricing import samscore as SS
+    import json
+    parts = None
+    if r.get("live_parts") and prev is None:
+        try:
+            parts = json.loads(r["live_parts"])
+        except ValueError:
+            parts = None
+    if parts is None:
+        try:
+            parts = live_parts(r, prev)
+        except Exception:  # noqa: BLE001
+            return None, None
+    w = live_weights()
+    s = round(sum(w[k] * parts.get(k, 0.5) for k in w) / sum(w.values()) * 100, 1)
+    if "ejected" in str(r.get("flags") or "").lower():
+        s = 0.0
+    return s, SS.tier(s)
+
+
+def adapt_live(min_n=None, shrink=None):
+    """Nightly: move each live part's weight toward its observed lift (units per 1u, high part vs. low part) on graded
+    live rows that have saved parts, by n / (n + shrink); no change under min_n rows. Writes live_sam_weights.json."""
+    import json
+    from nbaprops import config as C
+    min_n = C.LIVE_SAM_MIN_N if min_n is None else min_n
+    shrink = C.LIVE_SAM_SHRINK if shrink is None else shrink
+    rows = [r for r in read() if r.get("result") in ("W", "L") and r.get("live_parts")]
+    base = dict(C.LIVE_SAM_WEIGHTS)
+    out = {"n": len(rows), "weights": base, "lift": {}, "updated": L.utc_now()}
+    if len(rows) >= min_n:
+        k = len(rows) / (len(rows) + shrink)
+        new = {}
+        for part, w in base.items():
+            hi = [_num(r["profit_u"]) or 0 for r in rows if json.loads(r["live_parts"]).get(part, 0.5) >= 0.67]
+            lo = [_num(r["profit_u"]) or 0 for r in rows if json.loads(r["live_parts"]).get(part, 0.5) <= 0.33]
+            lift = (sum(hi) / len(hi) - sum(lo) / len(lo)) if len(hi) >= 8 and len(lo) >= 8 else 0.0
+            out["lift"][part] = {"lift": round(lift, 3), "hi": len(hi), "lo": len(lo)}
+            new[part] = w * (1 + max(-0.5, min(lift, 0.5)) * k)
+        tot = sum(new.values())
+        out["weights"] = {p: round(100 * v / tot, 1) for p, v in new.items()}
+    json.dump(out, open(LIVE_W_PATH, "w"), indent=1)
+    return out
