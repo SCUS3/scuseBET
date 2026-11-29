@@ -53,7 +53,9 @@ def _write(rows):
 
 
 def key(r):
-    return (r["date"], r["at"][:16], norm(r["player"]), r["market"], r["side"], str(_num(r["line"])))
+    """Same prop, same minute AND same price/EV = a repeat (an updated price in the same minute is kept)."""
+    return (r["date"], r["at"][:16], norm(r["player"]), r["market"], r["side"], str(_num(r["line"])),
+            str(_num(r.get("odds"))), str(_num(r.get("ev"))))
 
 
 def add(date, rows, at, source="screener"):
