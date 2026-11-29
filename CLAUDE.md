@@ -19,6 +19,7 @@ tip-time (`/events`) checks, regrades, market or book lookups, and one-off diagn
 `pull` at 2:00 PM ET (one BettingPros pull for today's slate with `--unfiltered-props`, using the **whole daily allowance**:
 100 per UTC day minus anything already used; owner, 2026-11-28: "use all of the daily allowed" since it is one run a day and
 results come from ESPN; then one Unabated board call with `--max-credits 0`) and `close` at 6:30 PM ET (one Unabated close call).
+The 2 PM board call also uses **The Odds API as its fallback** (owner, 2026-11-29: "add it with 25 credit daily cap"): only for shortlist plays Unabated can't price, at most 25 credits per ET day minus anything already spent that day, never in the close job.
 This approval covers only those scheduled jobs; every other BettingPros, Unabated or Odds API call still needs asking.
 
 The daily limit is 100 requests (Free/Plus) and resets at midnight UTC (7 PM ET in winter, 8 PM in summer).
@@ -49,6 +50,20 @@ that source's "bet side/other side", FinalOdds = FanDuel's price; never several 
 prices as a parlay). DevigMethod=4 with all four WorstCase flags. Throttled to 1 call per second, cached in
 `cno_cache.json`, errors skipped silently. Part of the BET rule (median worst-case EV > 0); if CNO is down the BET
 is flagged "no CNO check". No permission needed for CNO calls; `bp_boost.py --go` makes one Unabated odds call (ask).
+
+## SharpAPI (FanDuel prices, nbaprops/sources/sharpapi.py)
+
+Free tier (owner's key, 2026-11-29): DraftKings + FanDuel only, 60 s delayed, 12 calls a minute, no daily or monthly cap;
+no Pinnacle and no no-vig / EV feed, so it is a price source, not a fair-price source. `python3 -m nbaprops.sources.sharpapi
+--date D` pulls FanDuel's NBA prop main lines (about 6 calls, 5 s apart) and prices board rows that have no FanDuel price
+(a pasted cheat sheet), moving a row to FanDuel's line when it differs. Raw rows go to `history/D/sharpapi_fanduel.json`.
+Key `SHARPAPI_KEY` in `.env` (X-API-Key), never printed. Terms: no redistribution of raw data; from 12/1/2026 odds shown
+to others credit "Data provided by SharpAPI". Not in the scheduled jobs unless the owner says so.
+
+## TheRundown (not used)
+
+Key `RUNDOWN_API_KEY` is in `.env`, but the free plan has no player props (Starter, $69/mo, is the lowest tier with them) and
+is for internal use only. Nothing calls it.
 
 ## Reddit (picks threads, nbaprops/sources/reddit.py)
 

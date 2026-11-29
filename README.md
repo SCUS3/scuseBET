@@ -11,7 +11,7 @@ Python tools that price every FanDuel NBA player prop against BettingPros projec
 ## Scheduled runs
 
 - **4:00 AM ET** `scripts/nightly.sh`: grade last night from free box scores, adapt the Sam score, rebuild notes and the site.
-- **2:00 PM ET** `scripts/pregame.sh pull`: one BettingPros pull using the whole daily allowance (all books, every projected player) + one Unabated board call, rebuild. Results come from ESPN, so no requests are kept back.
+- **2:00 PM ET** `scripts/pregame.sh pull`: one BettingPros pull using the whole daily allowance (all books, every projected player) + one Unabated board call (with The Odds API as fallback for shortlist plays Unabated can't price, at most 25 credits a day), rebuild. Results come from ESPN, so no requests are kept back.
 - **6:30 PM ET** `scripts/pregame.sh close`: one Unabated close call (CLV), rebuild.
 
 ## Rules v2.2 (from 11/28)
@@ -31,6 +31,7 @@ Markets (full game): Points, Rebounds, Assists, Threes, Pts + Ast, Pts + Reb, Pt
 ## Features
 
 - **Every FanDuel line**: `/offers` (FanDuel main lines, all games in one query) first, then `/props` projections only for the players FanDuel prices. Side, gap, EV, Kelly and placeholder status are computed at FanDuel's line; when BettingPros' line differs, both are shown.
+- **FanDuel prices for a pasted board** (`python3 -m nbaprops.sources.sharpapi --date D`): SharpAPI's free FanDuel main lines price a cheat-sheet board (about 6 calls); rows move to FanDuel's line when it differs and are re-sided by the projection.
 - **Market fair price**: Unabated consensus (median of devigged DraftKings, BetMGM, Caesars, Fanatics, theScore, Novig, ProphetX, Kalshi and Polymarket at FanDuel's line, 3+ sources; pick'em apps excluded), with The Odds API as fallback.
 - **BET tags**: "+EV + proj agrees" vs. "+EV only", with form and DvP for the bet side. Both are recorded separately so the record shows which does better.
 - **Pull timing from the schedule**: `bp_schedule.py` reads ESPN's schedule (free) and suggests the first pull at the earliest tip − 90 min.
@@ -78,6 +79,7 @@ Markets (full game): Points, Rebounds, Assists, Threes, Pts + Ast, Pts + Reb, Pt
 - **BettingPros Consumer API (v3)**: projections, FanDuel lines, final stats
 - **Unabated API**: market fair prices (primary)
 - **The Odds API (v4)**: market fair prices (fallback)
+- **SharpAPI (free tier)**: FanDuel prop prices for a pasted cheat-sheet board (60 s delayed)
 - **Rotowire** public NBA lineups page
 
 ## Getting Started
@@ -88,7 +90,8 @@ Markets (full game): Points, Rebounds, Assists, Threes, Pts + Ast, Pts + Reb, Pt
 | --- | --- | --- |
 | BettingPros | 100 requests per day on Free/Plus (1,000 on Elite), reset at midnight UTC | `BP_API_KEY` |
 | Unabated | 1 odds call every 5 s per key (Free API); discovery calls don't count | `UNABATED_API_KEY` |
-| The Odds API | 500 credits per month | `ODDS_API_KEY` |
+| The Odds API | 500 credits per month (scheduled fallback: 25 a day) | `ODDS_API_KEY` |
+| SharpAPI | Free: 12 calls a minute, FanDuel + DraftKings, 60 s delay | `SHARPAPI_KEY` |
 
 Only `BP_API_KEY` is required; without the others the market check is skipped or falls back.
 
