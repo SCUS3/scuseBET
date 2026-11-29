@@ -28,7 +28,7 @@ OA_CAP=25                                 # The Odds API: most credits per ET da
     OA_USED=$("$PY" -c "import json,datetime as d,zoneinfo as z;t=d.datetime.now(z.ZoneInfo('America/New_York')).date();print(sum(c.get('cost',0) for c in json.load(open('odds_credits.json')).get('calls',[]) if d.datetime.fromisoformat(c['at'].replace('Z','+00:00')).astimezone(z.ZoneInfo('America/New_York')).date()==t))" 2>/dev/null || echo "$OA_CAP")
     OA_LEFT=$((OA_CAP - OA_USED)); [ "$OA_LEFT" -lt 0 ] && OA_LEFT=0
     echo "The Odds API: $OA_USED of $OA_CAP credits used today; fallback may spend up to $OA_LEFT."
-    "$PY" bp_value.py --date "$D" --board --go --top 20 --budget "$OA_LEFT" --max-credits "$OA_LEFT" | tail -10
+    "$PY" bp_value.py --date "$D" --board --go --shortlist 20 --budget "$OA_LEFT" --max-credits "$OA_LEFT" | tail -10
   elif [ "$1" = "close" ]; then
     "$PY" bp_value.py --date "$D" --close --go | tail -6
   fi
