@@ -391,7 +391,7 @@ def write_top_by_market(rows: list[dict], date: str, n: int = 10, kelly_note: st
               "Every +EV prop from Unabated, CrazyNinja pastes and the alt ladder, once each at its first sighting (entry price and "
               "EV frozen; later sources noted). Logged as the 'All +EV' research record.", ""]
     if allev:
-        body = [[str(i), r["player"] + (" ⚡" if [k for k in _LP.algos(r) if k != "allev"] else ""), r["market"], side_s(r["side"]), f"{float(r['line']):g}", odds_s(r.get("entry_price") or r["odds"]),
+        body = [[str(i), r["player"], r["market"], side_s(r["side"]), f"{float(r['line']):g}", odds_s(r.get("entry_price") or r["odds"]),
                  f"{100 * (_num(r.get('entry_ev')) or 0):+.2f}%", r.get("fair_src") or "", (r.get("cap_note") or "").replace("also ", ""),
                  bp_dot({"player": r["player"], "market": r["market"], "rec_side": r["side"], "line": _num(r["line"])}),
                  status(r.get("tip"), r.get("team"))] for i, r in enumerate(allev, 1)]
@@ -417,7 +417,7 @@ def write_top_by_market(rows: list[dict], date: str, n: int = 10, kelly_note: st
                   "at the pasted fair price. Algorithms = which pregame rules this live row also meets at the live price (Your rule, CNO "
                   "screener, 2 of 3, All +EV, 10%+); each has its own live record (flat 1u, never staked). ⚡ = meets at least one of them (All +EV alone doesn't count).", ""]
         _AL = dict(_LP.LIVE_ALGOS)
-        body = [[str(i), r["player"], r["market"], side_s(r["side"]), f"{float(r['line']):g}", odds_s(r.get("odds")),
+        body = [[str(i), r["player"] + (" ⚡" if [k for k in _LP.algos(r) if k != "allev"] else ""), r["market"], side_s(r["side"]), f"{float(r['line']):g}", odds_s(r.get("odds")),
                  f"{_num(r.get('ev')):+.2f}%", str(r.get("books") or ""),
                  (bp_dot({"player": r["player"], "market": r["market"], "rec_side": r["side"], "line": _num(r["line"])}) + " "
                   + str(r.get("bp_proj") or "")).strip(),
