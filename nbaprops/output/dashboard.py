@@ -136,7 +136,7 @@ def _today_lists(date):
                   player=r["player"], market=r["market"], side=r["side"], line=bp_learn._num(r["line"]), price=bp_learn._num(r.get("odds")),
                   ev=(bp_learn._num(r.get("ev")) or 0) / 100, books=r.get("books") or "", live_now=r.get("live_now"), clock=r.get("clock") or "",
                   result=r.get("result") or "") for r in live.values()]
-    lrows.sort(key=lambda x: -(x["ev"] or 0))
+    lrows.sort(key=lambda x: -(x["score"] if x.get("score") is not None else -1))   # Live Sam score, high to low
     seen10, hot10 = set(), []
     for x in sorted(hot + [dict(x, live=True) for x in lrows if x["ev"] >= 0.10], key=lambda x: -(x["ev"] or 0)):
         k = (x["player"], x["market"], x["side"], x["line"])
@@ -144,7 +144,7 @@ def _today_lists(date):
             seen10.add(k)
             hot10.append(x)
     try:                                               # live rows through each algorithm's own rule (owner, 11/29)
-        by_algo = LP.algo_rows(date)
+        by_algo = LP.algo_rows(date, latest=True)
     except Exception:  # noqa: BLE001
         by_algo = {}
     for l in out:
@@ -160,7 +160,7 @@ def _today_lists(date):
                                   price=bp_learn._num(r.get("odds")), ev=(bp_learn._num(r.get("ev")) or 0) / 100,
                                   books=r.get("books") or "", stake=None, score=LP.live_sam(r)[0], tier=LP.live_sam(r)[1] or "",
                                   why="live paste" + (f" ({r['clock']})" if r.get("clock") else ""), result=r.get("result") or ""))
-        l["rows"].sort(key=lambda x: -(x["ev"] or 0))
+        l["rows"].sort(key=lambda x: (0 if x.get("live") else -1, -(x["ev"] or 0) if not x.get("live") else -(x.get("score") or -1)))
     out.insert(0, {"key": "live", "label": "Live +EV", "rows": lrows, "live": True})
     out.append({"key": "ev10", "label": "10%+ EV", "rows": hot10})
     return out

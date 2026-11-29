@@ -71,6 +71,53 @@ def order_sections(lines: list[str]) -> list[str]:
     return out[:first] + block + out[first:]
 
 
+LIVE_SECTIONS = {"Top 10 by your score": "rule", "CNO screener": "scr", "2 of 3": "two3"}
+
+
+def inject_live(lines, date, side_s, odds_s, bp_dot):
+    """Add a 'Live (in-game pastes)' table to the end of Your rule, CNO screener and 2 of 3: the live rows that meet that
+    algorithm's rule at the live price, Live Sam score high to low (owner, 11/29)."""
+    try:
+        from nbaprops.rules import livepastes as LP
+        _num = LP._num
+        by = LP.algo_rows(date, latest=True)
+    except Exception:  # noqa: BLE001
+        return lines
+    out, i = [], 0
+    while i < len(lines):
+        ln = lines[i]
+        out.append(ln)
+        i += 1
+        if not ln.startswith("## "):
+            continue
+        title = ln.split(". ", 1)[1] if ". " in ln[:7] else ln[3:]
+        key = next((v for k, v in LIVE_SECTIONS.items() if title.startswith(k)), None)
+        if not key:
+            continue
+        while i < len(lines) and not lines[i].startswith(("## ", "# ")) and lines[i] != "---":
+            out.append(lines[i])
+            i += 1
+        rows = sorted(by.get(key) or [], key=lambda r: -((LP.live_sam(r)[0]) or -1))
+        if not rows:
+            continue
+        body = []
+        for n, r in enumerate(rows, 1):
+            sc, tier = LP.live_sam(r)
+            pt = LP.playable_to(r)
+            body.append([str(n), r["player"], r["market"], side_s(r["side"]), f"{float(r['line']):g}", odds_s(r.get("odds")),
+                         f"{_num(r.get('ev')):+.2f}%",
+                         (bp_dot({"player": r["player"], "market": r["market"], "rec_side": r["side"], "line": _num(r["line"])}) + " "
+                          + str(r.get("bp_proj") or "")).strip(),
+                         "–" if sc is None else f"{sc:.0f} ({tier})", "–" if pt is None else f"{pt:+d}",
+                         (str(r.get("live_now")) if r.get("live_now") not in (None, "") else "–") + (f" ({r['clock']})" if r.get("clock") else ""),
+                         r.get("result") or ""])
+        out += ["**Live (in-game pastes):** rows you pasted during games that meet this rule at the live price, latest "
+                "paste of each, Live Sam high to low. Own live record (graded at the first qualifying paste, flat 1u), never staked.", ""]
+        out += md_table([("#", "r"), ("Player", "l"), ("Mkt", "l"), ("Side", "l"), ("Line", "r"), ("FD", "r"), ("EV", "r"),
+                         ("BP proj", "r"), ("Live Sam ▼", "r"), ("Bet to", "r"), ("Live at paste", "l"), ("Result", "c")], body) + [""]
+    return out
+
+
 def records_to_bottom(lines):
     """Move the record blocks (the last night / 7 nights / all-time table and the full '## Record' section) to the end of the
     note, so the slip opens with Tonight's bets and the algorithm lists."""
@@ -406,16 +453,16 @@ def write_top_by_market(rows: list[dict], date: str, n: int = 10, kelly_note: st
         for r in sorted(_LP.read(date), key=lambda r: r["at"]):
             if (_num(r.get("ev")) or 0) > 0:
                 live[(r["player"], r["market"], r["side"], r["line"])] = r
-        live = sorted(live.values(), key=lambda r: -(_num(r.get("ev")) or 0))
+        live = sorted(live.values(), key=lambda r: -((_LP.live_sam(r)[0]) or -1))     # Live Sam score, high to low
     except Exception:  # noqa: BLE001
         live = []
     if live:
         lines += ["### Live +EV tonight (in-game pastes)", "",
                   f"Every +EV row from your screener pastes while its game was under way: {len(live)} props, latest paste of each, "
-                  "EV high to low. Display only (never staked); graded from the final box score in the Live pastes log. Sam = the Sam score "
+                  "Live Sam score high to low. Display only (never staked); graded from the final box score in the Live pastes log. Sam = the Sam score "
                   "with line movement held neutral (a live price moves with the game); Bet to = the worst FanDuel price still +2% EV "
-                  "at the pasted fair price. Algorithms = which pregame rules this live row also meets at the live price (Your rule, CNO "
-                  "screener, 2 of 3, All +EV, 10%+); each has its own live record (flat 1u, never staked). ⚡ = meets at least one of them (All +EV alone doesn't count).", ""]
+                  "at the pasted fair price. ⚡ = this live row also meets an algorithm (Your rule, CNO screener, 2 of 3 or 10%+) and is listed "
+                  "in that algorithm's section; each algorithm keeps its own live record (flat 1u, never staked).", ""]
         _AL = dict(_LP.LIVE_ALGOS)
         body = [[str(i), r["player"] + (" ⚡" if [k for k in _LP.algos(r) if k != "allev"] else ""), r["market"], side_s(r["side"]), f"{float(r['line']):g}", odds_s(r.get("odds")),
                  f"{_num(r.get('ev')):+.2f}%", str(r.get("books") or ""),
@@ -425,12 +472,11 @@ def write_top_by_market(rows: list[dict], date: str, n: int = 10, kelly_note: st
                  (lambda st: "–" if st[0] is None else f"{st[0]:.0f} ({st[1]})")(_LP.live_sam(r)),
                  (lambda pt: "–" if pt is None else f"{pt:+d}")(_LP.playable_to(r)),
                  (str(r.get("live_now")) if r.get("live_now") not in (None, "") else "–") + (f" ({r['clock']})" if r.get("clock") else ""),
-                 ", ".join(_AL[k].replace(" (live)", "") for k in _LP.algos(r) if k != "allev") or "–",
                  _LP.dt.datetime.fromisoformat(r["at"].replace("Z", "+00:00")).astimezone(_LP.dt.timezone(_LP.dt.timedelta(hours=-5))).strftime("%-I:%M %p")]
                 for i, r in enumerate(live, 1)]
-        lines += md_table([("#", "r"), ("Player", "l"), ("Mkt", "l"), ("Side", "l"), ("Line", "r"), ("FD", "r"), ("EV ▼", "r"),
-                           ("Books", "r"), ("BP proj", "r"), ("DvP", "r"), ("Sam", "r"), ("Bet to", "r"), ("Live at paste", "l"),
-                           ("Algorithms", "l"), ("Pasted (ET)", "r")], body) + [""]
+        lines += md_table([("#", "r"), ("Player", "l"), ("Mkt", "l"), ("Side", "l"), ("Line", "r"), ("FD", "r"), ("EV", "r"),
+                           ("Books", "r"), ("BP proj", "r"), ("DvP", "r"), ("Sam ▼", "r"), ("Bet to", "r"), ("Live at paste", "l"),
+                           ("Pasted (ET)", "r")], body) + [""]
     try:
         from nbaprops.pricing import alts as _alts
         cand = sorted(json.load(open(_alts.candidates_path(date))).values(), key=lambda e: -e["ev"])
@@ -570,6 +616,7 @@ def write_top_by_market(rows: list[dict], date: str, n: int = 10, kelly_note: st
         lines += [f"### {tag}: by projection gap", ""]
         lines += table(ranked(group, lambda r: abs(r["pct_gap"])), "gap")
 
+    lines = inject_live(lines, date, side_s, odds_s, bp_dot)
     lines = order_sections(lines)
     lines = records_to_bottom(lines)
     lines = [ln for k, ln in enumerate(lines) if not (ln == "" and k and lines[k - 1] == "")]   # one blank line max

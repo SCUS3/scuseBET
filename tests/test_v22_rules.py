@@ -97,3 +97,16 @@ def test_elapsed_min():
     from nbaprops.rules import livepastes as LP
     assert LP.elapsed_min(2, "4:17 - 2nd") == 12 + 12 - (4 + 17 / 60)
     assert LP.elapsed_min(2, "Halftime") == 24.0 and LP.elapsed_min(1, "End of 1st") == 12.0
+
+
+def test_inject_live_into_sections(monkeypatch):
+    from nbaprops.output import note as N
+    from nbaprops.rules import livepastes as LP
+    row = {"date": "2026-11-29", "player": "Jayson Tatum", "market": "PTS", "side": "over", "line": "24.5", "odds": "+250",
+           "ev": "4.07", "fair": "+236", "books": "7", "bp_proj": "25", "live_now": "4", "clock": "4:17 - 2nd", "result": ""}
+    monkeypatch.setattr(LP, "algo_rows", lambda d, latest=False: {"rule": [row], "scr": [row], "two3": []})
+    monkeypatch.setattr(LP, "live_sam", lambda r, prev=None: (90.5, "A"))
+    lines = ["## 2. Top 10 by your score", "text", "## 3. CNO screener", "x", "## 4. 2 of 3: ...", "y"]
+    out = N.inject_live(lines, "2026-11-29", lambda s: s.title(), lambda o: str(o), lambda r: "🟢")
+    txt = "\n".join(out)
+    assert txt.count("**Live (in-game pastes):**") == 2 and "90 (A)" in txt

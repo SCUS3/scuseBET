@@ -404,12 +404,16 @@ def algos(r, t=None, d=None):
     return out
 
 
-def algo_rows(date=None):
-    """{algo key: [row]} - each prop once per algorithm, at its first qualifying live paste (rows get 'algos')."""
+def algo_rows(date=None, latest=False):
+    """{algo key: [row]} - each prop once per algorithm, at its first qualifying live paste (the record), or with
+    latest=True its most recent qualifying paste (for display: the current price and Live Sam). Rows get 'algos'."""
     out = {k: {} for k, _ in LIVE_ALGOS}
     for r in sorted(read(date), key=lambda r: r["at"]):
         ks = algos(r)
         for k in ks:
+            if latest:
+                out[k][(r["date"], norm(r["player"]), r["market"], r["side"], str(_num(r["line"])))] = dict(r, algos=ks)
+                continue
             out[k].setdefault((r["date"], norm(r["player"]), r["market"], r["side"], str(_num(r["line"]))), dict(r, algos=ks))
     return {k: list(v.values()) for k, v in out.items()}
 
