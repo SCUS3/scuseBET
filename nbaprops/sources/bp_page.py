@@ -17,7 +17,7 @@ import sys
 MARKETS = {frozenset({"pts"}): "PTS", frozenset({"reb"}): "REB", frozenset({"ast"}): "AST", frozenset({"3pts"}): "3PM",
            frozenset({"pts", "ast"}): "P+A", frozenset({"pts", "reb"}): "P+R", frozenset({"reb", "ast"}): "R+A",
            frozenset({"pts", "ast", "reb"}): "PRA"}
-ESPN_TEAM = {"GSW": "GS", "PHO": "PHX", "NYK": "NY", "SAS": "SA", "NOP": "NO", "WAS": "WSH", "UTA": "UTAH", "BRK": "BKN"}
+ESPN_TEAM = {"GSW": "GS", "PHO": "PHX", "NYK": "NY", "SAS": "SA", "NOP": "NO", "WAS": "WSH", "UTA": "UTAH", "UTH": "UTAH", "NOR": "NO", "BRK": "BKN"}
 HEAD = re.compile(r"^(.+?)Logo for ([A-Z]{2,4})$")
 
 
