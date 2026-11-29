@@ -40,5 +40,5 @@ def test_live_bet_to_price():
     from nbaprops.rules import livepastes as LP
     assert LP.fair_prob("+100") == 0.5 and round(LP.fair_prob("-150"), 3) == 0.6
     assert LP.playable_to({"fair": "+100"}) == 104           # 1.02 / 0.5 = 2.04 decimal = +104 (anything worse is under +2% EV)
-    assert LP.playable_to({"fair": "-150"}) == -147          # 1.02 / 0.6 = 1.70 decimal
+    assert LP.playable_to({"fair": "-150"}) == -143          # 1.02 / 0.6 = 1.70 decimal = -143
     assert LP.playable_to({"fair": ""}) is None
