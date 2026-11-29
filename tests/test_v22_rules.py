@@ -126,3 +126,13 @@ def test_live_candidates_gate(monkeypatch):
     got = T.live_candidates("2026-11-29")
     assert [x["player"] for x in got] == ["Jayson Tatum"]          # thin EV and low live Sam are not staked
     assert got[0]["stake"] > 0 and got[0]["live"] and got[0]["records"] == ["Your rule (live)"]
+
+
+def test_record_rows_with_live_bets(monkeypatch):
+    from nbaprops.rules import tonight as T
+    live = {"player": "Jayson Tatum", "market": "PTS", "side": "over", "line": 24.5, "stake": 0.42, "live": True, "rows": [],
+            "held": "", "case": "", "live_row": {"player": "Jayson Tatum", "market": "PTS", "side": "over", "line": "24.5",
+                                                  "odds": "+250", "fair": "+236", "result": "W", "profit_u": "2.5"}}
+    monkeypatch.setattr(T, "build", lambda date, led=None, now=None: [live])
+    rows, _ = T.record_rows()                          # must not crash on a live bet (no ledger rows)
+    assert all(r["strategy"] == "tonight" for r in rows)

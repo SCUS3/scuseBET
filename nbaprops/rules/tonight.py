@@ -289,6 +289,8 @@ def record_rows(version: str | None = None) -> tuple[list[dict], list]:
     out, clvs = [], []
     for date in sorted({r["date"] for r in led if r["strategy"] in sources_for(r["date"])}):
         for x in build(date, led):
+            if x.get("live"):
+                continue                                   # live bets: graded from the live log below
             best = max(x["rows"], key=lambda r: L._num(r["kelly_u"]))
             c, v = ok.get(id(best), (False, None))
             if not c or best.get("result") not in ("W", "L", "P") or (version and not L.in_version(best, version)):
