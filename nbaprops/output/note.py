@@ -118,6 +118,23 @@ def inject_live(lines, date, side_s, odds_s, bp_dot):
     return out
 
 
+def bet_block_down(lines):
+    """Move the '## BET' block (the Unabated board's raw market check: its BETs already feed Tonight's bets, plus a watch
+    list of mostly -EV shortlist props) from under Tonight's bets to after the numbered sections (owner, 11/29)."""
+    try:
+        i = lines.index("## BET")
+    except ValueError:
+        return lines
+    j = i + 1
+    while j < len(lines) and not lines[j].startswith(("## ", "# ")) and lines[j] != "---":
+        j += 1
+    block, rest = lines[i:j], lines[:i] + lines[j:]
+    k = next((n for n, ln in enumerate(rest) if ln.startswith(("## FanDuel line differs", "## Points (PTS)", "## Records", "## Record"))),
+             len(rest))
+    block[0] = "## BET detail (Unabated market check)"
+    return rest[:k] + block + rest[k:]
+
+
 def records_to_bottom(lines):
     """Move the record blocks (the last night / 7 nights / all-time table and the full '## Record' section) to the end of the
     note, so the slip opens with Tonight's bets and the algorithm lists."""
@@ -310,7 +327,9 @@ def write_top_by_market(rows: list[dict], date: str, n: int = 10, kelly_note: st
     bets = value_bets(date)
     watch = [r for r in rows if r.get("decision") == "watch"]
     if bets or watch:
-        lines += ["## BET", "", "Every FanDuel line priced against the market (Unabated consensus of devigged books and exchanges; "
+        lines += ["## BET", "", "The raw output of the Unabated board run: its BETs are already in Tonight's bets at the capped stakes "
+                  "(this block shows them uncapped), and the watch list is the Balanced shortlist with its market EV, mostly -EV. "
+                  "Every FanDuel line priced against the market (Unabated consensus of devigged books and exchanges; "
                   "The Odds API only for shortlist plays Unabated can't price). BET = market EV +2% or more at FanDuel's line "
                   "with 3+ sources (Unabated) or 4+ books (The Odds API). Stake = quarter-Kelly (¼K) on the fair probability. "
                   + ((load_value(date).get("_meta") or {}).get("bet_cap_note") or "") + " "
@@ -619,6 +638,7 @@ def write_top_by_market(rows: list[dict], date: str, n: int = 10, kelly_note: st
 
     lines = inject_live(lines, date, side_s, odds_s, bp_dot)
     lines = order_sections(lines)
+    lines = bet_block_down(lines)
     lines = records_to_bottom(lines)
     lines = [ln for k, ln in enumerate(lines) if not (ln == "" and k and lines[k - 1] == "")]   # one blank line max
     with open(out, "w") as f:

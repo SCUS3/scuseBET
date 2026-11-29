@@ -136,3 +136,11 @@ def test_record_rows_with_live_bets(monkeypatch):
     monkeypatch.setattr(T, "build", lambda date, led=None, now=None: [live])
     rows, _ = T.record_rows()                          # must not crash on a live bet (no ledger rows)
     assert all(r["strategy"] == "tonight" for r in rows)
+
+
+def test_bet_block_moves_down():
+    from nbaprops.output import note as N
+    lines = ["## Tonight's bets", "t", "## BET", "b1", "b2", "## 1. Your rule", "r", "## FanDuel line differs from x", "f", "## Points (PTS)"]
+    out = N.bet_block_down(lines)
+    assert out.index("## BET detail (Unabated market check)") > out.index("## 1. Your rule")
+    assert out.index("## BET detail (Unabated market check)") < out.index("## FanDuel line differs from x")
