@@ -576,13 +576,13 @@ footer .brandline { font-family: var(--display); font-size: 16px; letter-spacing
         '</td><td class="l"><span class="mk">' + esc(x.market) + "</span> " + (x.side === "over" ? "o" : "u") + x.line + "</td><td>" + odds(x.price) + "</td><td>" +
         (x.ev == null ? "–" : '<span class="' + (x.ev > 0 ? "pos" : "neg") + '">' + (x.ev > 0 ? "+" : "") + (Math.round(x.ev * 1000) / 10).toFixed(1) + "%</span>") + "</td><td>" +
         dot(x.bp) + (x.bp_proj == null ? '<span class="dim">–</span>' : Number(x.bp_proj).toFixed(1)) + "</td><td>" + dot(x.dvp_dot) + (x.dvp == null ? '<span class="dim">–</span>' : x.dvp) + "</td><td>" +
-        (live ? (x.live_now == null || x.live_now === "" ? "–" : esc(String(x.live_now))) + (x.clock ? ' <span class="dim">' + esc(x.clock) + "</span>" : "")
-              : (x.score == null ? '<span class="dim">–</span>' : Number(x.score).toFixed(0) + (x.tier ? " (" + esc(x.tier) + ")" : ""))) +
+        (x.score == null ? '<span class="dim">–</span>' : Number(x.score).toFixed(0) + (x.tier ? " (" + esc(x.tier) + ")" : "")) +
+        (live ? "</td><td>" + (x.bet_to == null ? "–" : odds(x.bet_to)) + "</td><td>" + (x.live_now == null || x.live_now === "" ? "–" : esc(String(x.live_now))) + (x.clock ? ' <span class="dim">' + esc(x.clock) + "</span>" : "") : "") +
         '</td><td class="hide-sm">' + esc(String(x.books || "")) + "</td></tr>";
     }).join("");
     document.getElementById("today-lists").innerHTML = board("Tonight's lists", TL_DESC[tlKey] || "",
-      th([["#", "l"], ["Player", "l"], ["Prop", "l"], ["FD"], ["EV"], ["Proj Model"], ["DvP"], [live ? "Live" : "Sam"], ["Books", "hide-sm"]]),
-      rows || '<tr><td class="l dim" colspan="9">Nothing in this list tonight.</td></tr>').replace('<div class="board-head">', tabs + '<div class="board-head">');
+      th([["#", "l"], ["Player", "l"], ["Prop", "l"], ["FD"], ["EV"], ["Proj Model"], ["DvP"]].concat(live ? [["Sam"], ["Bet to"], ["Live"]] : [["Sam"]]).concat([["Books", "hide-sm"]])),
+      rows || '<tr><td class="l dim" colspan="11">Nothing in this list tonight.</td></tr>').replace('<div class="board-head">', tabs + '<div class="board-head">');
     var el = document.getElementById("today-lists");
     var tbl = el.querySelector("table"); if (tbl) { var w = document.createElement("div"); w.className = "tl-body"; tbl.parentNode.insertBefore(w, tbl); w.appendChild(tbl); }
     el.querySelectorAll("[data-tl]").forEach(function (b) { b.addEventListener("click", function () { tlKey = b.getAttribute("data-tl"); tlPicked = true; renderTodayLists(); }); });
@@ -1095,17 +1095,19 @@ footer .brandline { font-family: var(--display); font-size: 16px; letter-spacing
           var pctx = function (v) { if (v === "" || v == null) return '<span class="dim">–</span>'; var x = Number(v); return '<span class="' + (x > 0 ? "pos" : x < 0 ? "neg" : "") + '">' + (x > 0 ? "+" : "") + x.toFixed(2) + "%</span>"; };
           var ER = LPS.ev_record || {};
           hh += board("Live pastes · " + LPS.n + " rows",
-            (ER.n ? "<b>Live +EV record</b> (each +EV prop once, at its first live paste, flat 1u): " + ER.w + "-" + ER.l + "-" + ER.p + ", " + (ER.units > 0 ? "+" : "") + ER.units + "u from " + ER.graded + " graded of " + ER.n + " props; average EV at paste " + (ER.avg_ev == null ? "–" : (ER.avg_ev > 0 ? "+" : "") + ER.avg_ev + "%") + ". " : "") +
+            (ER.n ? "<b>Live +EV record</b> (each +EV prop once, at its first live paste, flat 1u): " + ER.w + "-" + ER.l + "-" + ER.p + ", " + (ER.units > 0 ? "+" : "") + ER.units + "u from " + ER.graded + " graded of " + ER.n + " props; average EV at paste " + (ER.avg_ev == null ? "–" : (ER.avg_ev > 0 ? "+" : "") + ER.avg_ev + "%") + ". " +
+              (ER.splits || []).filter(function (x) { return x.w + x.l + x.p; }).map(function (x) { return "<b>" + esc(x.label) + "</b> " + x.w + "-" + x.l + "-" + x.p + " (" + (x.units > 0 ? "+" : "") + x.units + "u)"; }).join(" · ") + ". " : "") +
             "Every screener row you pasted while its game was under way, graded from the final box score at the pasted price (flat 1u, never staked). " +
             "Record " + LPS.w + "-" + LPS.l + "-" + LPS.p + ", " + (LPS.units > 0 ? "+" : "") + LPS.units + "u flat; average CrazyNinja EV at paste " +
             (LPS.avg_ev == null ? "–" : (LPS.avg_ev > 0 ? "+" : "") + LPS.avg_ev + "%") + "; average CLV " + (LPS.avg_clv == null ? "–" : (LPS.avg_clv > 0 ? "+" : "") + LPS.avg_clv + "%") +
             " (" + LPS.clv_n + " rows seen again in a later paste). Highest +EV first; sort any column.",
-            th([["Time", "l"], ["Player", "l"], ["Prop", "l"], ["FD"], ["+EV"], ["Units"], ["Books", "hide-sm"],
+            th([["Time", "l"], ["Player", "l"], ["Prop", "l"], ["FD"], ["+EV"], ["Sam"], ["Bet to"], ["Units"], ["Books", "hide-sm"],
                 ["Proj Model", "hide-sm"], ["DvP", "hide-sm"], ["HT exp", "hide-sm"], ["Live", "hide-sm"], ["Final"], ["Result"], ["CLV"]]),
             LPS.rows.slice().sort(function (a, b) { return (Number(b.ev) || -1e9) - (Number(a.ev) || -1e9); }).map(function (r) {
               var res = r.result ? '<span class="res ' + esc(r.result) + '">' + esc(r.result) + "</span>" : '<span class="res pend">·</span>';
               return '<tr><td class="l">' + esc(etTime(r.at)) + '</td><td class="l"><span class="player">' + esc(r.player) + '</span></td><td class="l"><span class="mk">' + esc(r.market) + "</span> " +
-                (r.side === "over" ? "o" : "u") + esc(r.line) + "</td><td>" + n2(r.odds) + "</td><td>" + pctx(r.ev) + "</td><td>" +
+                (r.side === "over" ? "o" : "u") + esc(r.line) + "</td><td>" + n2(r.odds) + "</td><td>" + pctx(r.ev) + "</td><td>" + (r.sam == null ? '<span class="dim">–</span>' : Math.round(r.sam) + " (" + esc(r.sam_tier || "") + ")") +
+                "</td><td>" + (r.bet_to == null ? '<span class="dim">–</span>' : odds(r.bet_to)) + "</td><td>" +
                 (r.profit_u === "" || r.profit_u == null ? '<span class="dim">–</span>' : units(Number(r.profit_u))) + '</td><td class="hide-sm">' + n2(r.books) + '</td><td class="hide-sm">' + (r.bp_dot ? esc(r.bp_dot) + " " : "") + n2(r.bp_proj) +
                 '</td><td class="hide-sm">' + n2(r.dvp_dot) +
                 '</td><td class="hide-sm">' + n2(r.half_exp) + '</td><td class="hide-sm">' + n2(r.live_now) + (r.clock ? ' <span class="dim">' + esc(r.clock) + "</span>" : "") +

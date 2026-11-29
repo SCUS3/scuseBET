@@ -130,7 +130,8 @@ def _today_lists(date):
     for r in sorted(LP.read(date), key=lambda r: r["at"]):
         if (bp_learn._num(r.get("ev")) or 0) > 0:
             live[(r["player"], r["market"], r["side"], r["line"])] = r
-    lrows = [dict(dots(r), player=r["player"], market=r["market"], side=r["side"], line=bp_learn._num(r["line"]), price=bp_learn._num(r.get("odds")),
+    lrows = [dict(dots(r), score=LP.live_sam(r)[0], tier=LP.live_sam(r)[1] or "", bet_to=LP.playable_to(r),
+                  player=r["player"], market=r["market"], side=r["side"], line=bp_learn._num(r["line"]), price=bp_learn._num(r.get("odds")),
                   ev=(bp_learn._num(r.get("ev")) or 0) / 100, books=r.get("books") or "", live_now=r.get("live_now"), clock=r.get("clock") or "",
                   result=r.get("result") or "") for r in live.values()]
     lrows.sort(key=lambda x: -(x["ev"] or 0))
@@ -151,7 +152,12 @@ def _live_pastes():
         from nbaprops.rules import livepastes as LP
         from nbaprops.pricing import projctx as P
         s = LP.summary()
-        for r in s.get("rows", []):                  # side-aware dots: BP projection vs. the line, DvP for the side
+        for r in s.get("rows", []):
+            try:
+                r["sam"], r["sam_tier"] = LP.live_sam(r)
+                r["bet_to"] = LP.playable_to(r)
+            except Exception:  # noqa: BLE001
+                r["sam"], r["sam_tier"], r["bet_to"] = None, "", None                  # side-aware dots: BP projection vs. the line, DvP for the side
             try:
                 t = P.context(r["date"], r["player"], r["market"], r["side"], float(r["line"]))["tag"]
                 r["bp_dot"] = "🟢" if t in ("agrees", "lean agrees") else "🔴" if t in ("disagrees", "lean disagrees") else ""

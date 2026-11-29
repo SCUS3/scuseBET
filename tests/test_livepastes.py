@@ -34,3 +34,11 @@ def test_stats_at_counts_plays_up_to_the_paste_time(monkeypatch):
     st, clock = LP.stats_at("g", "2026-11-25T03:10:00Z")
     assert st["kyrie irving"] == {"PTS": 3, "REB": 0, "AST": 0, "3PM": 1} and st["cooper flagg"]["AST"] == 1 and st["cooper flagg"]["REB"] == 1
     assert clock == "10:20 Q1"
+
+
+def test_live_bet_to_price():
+    from nbaprops.rules import livepastes as LP
+    assert LP.fair_prob("+100") == 0.5 and round(LP.fair_prob("-150"), 3) == 0.6
+    assert LP.playable_to({"fair": "+100"}) == 104           # 1.02 / 0.5 = 2.04 decimal = +104 (anything worse is under +2% EV)
+    assert LP.playable_to({"fair": "-150"}) == -147          # 1.02 / 0.6 = 1.70 decimal
+    assert LP.playable_to({"fair": ""}) is None

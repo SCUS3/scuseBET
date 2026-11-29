@@ -1153,7 +1153,8 @@ def record(version: str = "v2") -> dict:
 PERIOD_RECORDS = [("Tonight's bets (what you bet)", None), ("Your rule", {"my_rule"}), ("CNO screener", {"cno_scr"}),
                   ("BETs (Unabated)", {"bet_agree", "bet_only"}), ("Alt ladder", {"alt_mkt", "alt_proj"}),
                   ("Unabated + Proj Model", {"ua_agree"}), ("Steam", {"steam"}), ("2 of 3", {"two_of_three"}),
-                  ("All +EV", {"all_ev"}), ("10%+ EV", "ev10"), ("Live +EV", "live")]
+                  ("All +EV", {"all_ev"}), ("10%+ EV", "ev10"), ("Live +EV", "live"),
+                  ("Live + Proj Model", "live_pm"), ("Live + Proj Model + DvP", "live_pmdvp")]
 
 
 def period_records(date: str) -> list[dict]:
@@ -1173,12 +1174,25 @@ def period_records(date: str) -> list[dict]:
         if r["date"] < date and r["date"] >= V2_START and (_num(r.get("ev")) or 0) > 0:
             first.setdefault((r["date"], r["player"], r["market"], r["side"], r["line"]), r)
     live = [(r, None) for r in first.values() if r.get("result") in ("W", "L", "P")]
+    from nbaprops.pricing import projctx as _P
+
+    def _live_tags(r):
+        try:
+            t = _P.context(r["date"], r["player"], r["market"], r["side"], float(r["line"]))["tag"]
+        except Exception:  # noqa: BLE001
+            t = "none"
+        return t in ("agrees", "lean agrees"), _P.dvp_effect(r["side"], _P.dvp_of(r["date"], r["player"], r["market"])) == "helps"
+    live_t = [(r, v) + _live_tags(r) for r, v in live]
     out = []
     for label, keys in PERIOD_RECORDS:
         if keys is None:
             pairs = tb
         elif keys == "live":
             pairs = live
+        elif keys == "live_pm":
+            pairs = [(r, v) for r, v, pm, dv in live_t if pm]
+        elif keys == "live_pmdvp":
+            pairs = [(r, v) for r, v, pm, dv in live_t if pm and dv]
         elif keys == "ev10":
             pairs = _uniq(sorted([(r, v) for r, v in graded if r["strategy"] in VALUE_KEYS and (_num(r.get("entry_ev")) or -1) >= EV10_MIN],
                                  key=lambda p: -(_num(p[0].get("entry_ev")) or 0)))

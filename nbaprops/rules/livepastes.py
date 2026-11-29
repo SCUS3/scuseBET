@@ -264,6 +264,26 @@ def summary(version=None):
     ev_rec = {"n": len(first), "graded": len(eg), "w": sum(r["result"] == "W" for r in eg), "l": sum(r["result"] == "L" for r in eg),
               "p": sum(r["result"] == "P" for r in eg), "units": round(sum(_num(r.get("profit_u")) or 0 for r in eg), 2),
               "avg_ev": round(sum(_num(r["ev"]) for r in first.values()) / len(first), 2) if first else None}
+    def _rec(sub):
+        g = [r for r in sub if r.get("result") in ("W", "L", "P")]
+        return {"n": len(sub), "w": sum(r["result"] == "W" for r in g), "l": sum(r["result"] == "L" for r in g),
+                "p": sum(r["result"] == "P" for r in g), "units": round(sum(_num(r.get("profit_u")) or 0 for r in g), 2)}
+    from nbaprops.pricing import projctx as _P
+    def _tags(r):
+        try:
+            t = _P.context(r["date"], r["player"], r["market"], r["side"], float(r["line"]))["tag"]
+        except Exception:  # noqa: BLE001
+            t = "none"
+        d = _P.dvp_effect(r["side"], _P.dvp_of(r["date"], r["player"], r["market"]))
+        return t, d
+    tagged = [(r,) + _tags(r) for r in first.values()]
+    ev_rec["splits"] = [
+        dict(_rec([r for r, t, d in tagged if t in ("agrees", "lean agrees")]), label="Live + Proj Model agrees"),
+        dict(_rec([r for r, t, d in tagged if t in ("disagrees", "lean disagrees")]), label="Live, Proj Model disagrees"),
+        dict(_rec([r for r, t, d in tagged if d == "helps"]), label="Live + DvP helps"),
+        dict(_rec([r for r, t, d in tagged if t in ("agrees", "lean agrees") and d == "helps"]), label="Live + Proj Model + DvP"),
+        dict(_rec([r for r, t, d in tagged if (_num(r.get("ev")) or 0) >= 10]), label="Live 10%+ EV"),
+        dict(_rec([r for r, t, d in tagged if (_num(r.get("ev")) or 0) < 10]), label="Live under 10% EV")]
     return {"ev_record": ev_rec, "rows": sorted(rows, key=lambda r: r["at"], reverse=True), "n": len(rows),
             "w": sum(r["result"] == "W" for r in graded), "l": sum(r["result"] == "L" for r in graded),
             "p": sum(r["result"] == "P" for r in graded), "units": round(units, 2),
@@ -281,3 +301,38 @@ if __name__ == "__main__":
         print(f"{d}: {enrich(d)} live rows filled (live stat at paste, halftime expected)")
         g, p = grade(d)
         print(f"{d}: {g} live rows graded, {p} pending")
+
+
+def fair_prob(v):
+    """Fair odds as pasted ('+113', '-148') -> probability; None if missing."""
+    a = _num(v)
+    if a is None or a == 0:
+        return None
+    return 100 / (a + 100) if a > 0 else -a / (-a + 100)
+
+
+def playable_to(r, margin=0.02):
+    """Worst FanDuel price (American) still +margin EV at the row's fair probability, or None."""
+    p = fair_prob(r.get("fair"))
+    if not p or not 0 < p < 1:
+        return None
+    dec = (1 + margin) / p
+    if dec <= 1:
+        return None
+    return round((dec - 1) * 100) if dec >= 2 else round(-100 / (dec - 1))
+
+
+def live_sam(r):
+    """Sam score for a live paste row: the same parts as pregame (market edge, quality, Projection Model, DvP, role, form,
+    consensus), with line movement held neutral (a live price moves with the game, not with the market's opinion).
+    -> (score, tier) or (None, None)."""
+    from nbaprops.pricing import samscore as SS
+    row = {"date": r["date"], "player": r["player"], "market": r["market"], "side": r["side"], "line": r["line"],
+           "odds": r.get("odds"), "entry_ev": (_num(r.get("ev")) or 0) / 100, "sources": r.get("books") or 0}
+    try:
+        feat = SS.features(row)
+    except Exception:  # noqa: BLE001
+        return None, None
+    feat["parts"]["move"] = 0.5
+    s = SS.total(feat, SS.active_weights())
+    return s, SS.tier(s)

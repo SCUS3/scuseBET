@@ -1389,10 +1389,16 @@ def run_cno_paste(args):
         LP.add(args.date, [dict(r, ev=str(r.get("ev") or "").replace("%", "")) for r in lrows], bp_learn.utc_now())
         if lrows:
             print(f"Live rows ({len(lrows)}, games under way; display only):")
+            from nbaprops.rules import livepastes as _LPo
             for r in lrows:
                 both = r["half_tag"] == "agrees" and r["bp_tag"] in ("agrees", "lean agrees")
+                _lr = {"date": args.date, "player": r["player"], "market": r["market"], "side": r["side"], "line": r["line"],
+                       "odds": r["odds"], "ev": r["ev"], "books": r["books"], "fair": r.get("fair")}
+                _s, _t = _LPo.live_sam(_lr)
+                _pt = _LPo.playable_to(_lr)
                 print(f"  {r['player']} {r['market']} {r['side']} {r['line']:g} {r['odds']} ({r['ev']} LW-M, {r['books']} books)"
-                      f"{'  <- both models agree' if both else ''}\n      BP: {r['bp']} | Halftime: {r['half']} ({r['half_tag']})\n      {r['live']}")
+                      + (f" | Sam {_s:g} ({_t})" if _s is not None else "") + (f" | bet to {_pt:+d}" if _pt is not None else "")
+                      + f"{'  <- both models agree' if both else ''}\n      BP: {r['bp']} | Halftime: {r['half']} ({r['half_tag']})\n      {r['live']}")
     for p in plays:
         print(f"  {p['player']} {p['market']} {p['side']} {p['line']:g} {p['odds']:+g}: CNO EV {100 * p['ev']:+.1f}%, "
               f"fair {p['fair']:.3f}" + (f", {p['books']} books" if p["books"] else "") + f"  |  {p.get('proj_note', '–')}"
