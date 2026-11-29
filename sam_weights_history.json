@@ -68,5 +68,31 @@
    "down": 2,
    "avg": -2.1
   }
+ },
+ {
+  "date": "2026-11-27",
+  "n": 243.0,
+  "props": 402,
+  "s": 0.327,
+  "weights": {
+   "edge": 20.2,
+   "quality": 16.6,
+   "bp": 16.6,
+   "dvp": 6.7,
+   "move": 13.9,
+   "role": 11.1,
+   "form": 7.5,
+   "consensus": 7.5,
+   "threes": 0.0
+  },
+  "at": "2026-11-28T11:01:23Z",
+  "rescore": {
+   "n": 51,
+   "changed": 2,
+   "crossed": 2,
+   "up": 0,
+   "down": 2,
+   "avg": -1.4
+  }
  }
 ]

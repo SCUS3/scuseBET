@@ -8,6 +8,12 @@ ScuseBET is the platform and model family (Sam score, Triple green, 2 of 3, Your
 
 Python tools that price every FanDuel NBA player prop against BettingPros projections and the wider market, pick bets with a market edge, and grade every pick after the games so the model learns what actually wins.
 
+## Scheduled runs
+
+- **4:00 AM ET** `scripts/nightly.sh`: grade last night from free box scores, adapt the Sam score, rebuild notes and the site.
+- **2:00 PM ET** `scripts/pregame.sh pull`: BettingPros pull (capped at 60 requests a day) + one Unabated board call, rebuild.
+- **6:30 PM ET** `scripts/pregame.sh close`: one Unabated close call (CLV), rebuild.
+
 ## Rules v2.2 (from 11/28)
 
 Tonight's bets = BETs + alt BETs + Your rule + CNO screener; Triple green retired into Your rule's DvP flag; the Sam score only ranks until 200 graded props; new research records Steam and Live +EV; 2 of 3 counts only +EV pairs; Reddit paused. Details in RECORDS.md.
