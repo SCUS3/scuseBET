@@ -129,8 +129,7 @@ def bet_block_down(lines):
     while j < len(lines) and not lines[j].startswith(("## ", "# ")) and lines[j] != "---":
         j += 1
     block, rest = lines[i:j], lines[:i] + lines[j:]
-    k = next((n for n, ln in enumerate(rest) if ln.startswith(("## FanDuel line differs", "## Points (PTS)", "## Records", "## Record"))),
-             len(rest))
+    k = next((n for n, ln in enumerate(rest) if ln.startswith(("## FanDuel line differs", "## Points (PTS)"))), len(rest))
     block[0] = "## BET detail (Unabated market check)"
     return rest[:k] + block + rest[k:]
 
@@ -638,8 +637,8 @@ def write_top_by_market(rows: list[dict], date: str, n: int = 10, kelly_note: st
 
     lines = inject_live(lines, date, side_s, odds_s, bp_dot)
     lines = order_sections(lines)
-    lines = bet_block_down(lines)
     lines = records_to_bottom(lines)
+    lines = bet_block_down(lines)
     lines = [ln for k, ln in enumerate(lines) if not (ln == "" and k and lines[k - 1] == "")]   # one blank line max
     with open(out, "w") as f:
         f.write("\n".join(lines))
