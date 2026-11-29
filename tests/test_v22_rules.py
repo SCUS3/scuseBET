@@ -144,3 +144,11 @@ def test_bet_block_moves_down():
     out = N.bet_block_down(lines)
     assert out.index("## BET detail (Unabated market check)") > out.index("## 1. Your rule")
     assert out.index("## BET detail (Unabated market check)") < out.index("## FanDuel line differs from x")
+
+
+def test_live_ev_capped_by_fair():
+    from nbaprops.rules import livepastes as LP
+    glitch = {"odds": "+124", "fair": "+142", "ev": "23.99"}
+    assert LP.ev_pct(glitch) < 0                      # its own fair says -EV
+    ok = {"odds": "-110", "fair": "-120", "ev": "4.20"}
+    assert 3.5 < LP.ev_pct(ok) <= 4.2

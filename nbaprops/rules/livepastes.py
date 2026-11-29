@@ -369,6 +369,17 @@ LIVE_ALGOS = [("rule", "Your rule (live)"), ("scr", "CNO screener (live)"), ("tw
 _TAGS: dict = {}
 
 
+def ev_pct(r):
+    """EV % for a live row: the pasted EV column, but never above the EV its own fair odds imply at the pasted price
+    (a row like 'Goodwin o5.5 +124, fair +142, 23.99%' is a CrazyNinja glitch: the fair says it's -EV)."""
+    col = _num(r.get("ev"))
+    p, odds = fair_prob(r.get("fair")), _num(r.get("odds"))
+    if p and odds is not None and 0 < p < 1:
+        implied = 100 * (p * _dec(odds) - 1)
+        return implied if col is None else min(col, implied)
+    return col
+
+
 def tags(r):
     """(Projection Model tag, DvP effect) for a live row: side-aware, from the pregame board (cached per process)."""
     k = (r.get("date"), norm(r.get("player") or ""), r.get("market"), r.get("side"), str(_num(r.get("line"))))
@@ -395,7 +406,7 @@ def algos(r, t=None, d=None):
     from nbaprops import config as C
     if t is None and d is None:
         t, d = tags(r)
-    ev = (_num(r.get("ev")) or 0) / 100
+    ev = (ev_pct(r) or 0) / 100
     odds, books = _num(r.get("odds")), _num(r.get("books"))
     agrees, helps = t in ("agrees", "lean agrees"), d == "helps"
     out = []
@@ -482,7 +493,7 @@ def live_weights():
 def live_parts(r, prev=None):
     """0-1 fraction per live part for one row; missing data = 0.5 (neutral). `prev` = an earlier paste of the same
     player tonight (minutes unchanged while the clock ran 4+ minutes = benched)."""
-    ev = (_num(r.get("ev")) or 0) / 100
+    ev = (ev_pct(r) or 0) / 100
     t, _d = tags(r)
     f = {"edge": max(0.0, min(ev / 0.06, 1.0))}
     f["proj"] = 1.0 if t in ("agrees", "lean agrees") else 0.0 if t in ("disagrees", "lean disagrees") else 0.4

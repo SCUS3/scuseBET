@@ -110,7 +110,7 @@ def live_candidates(date: str) -> list[dict]:
     for key, g in groups.items():
         r = lat.get(key) or min((x[1] for x in g), key=lambda r: r["at"])   # the latest qualifying paste: the price you can get
         fair, odds = LP.fair_prob(r.get("fair")), L._num(r.get("odds"))
-        if not fair or odds is None or (L._num(r.get("ev")) or 0) / 100 < C.LIVE_BET_MIN_EV:
+        if not fair or odds is None or (LP.ev_pct(r) or 0) / 100 < C.LIVE_BET_MIN_EV:
             continue
         if (LP.live_sam(r)[0] or 0) < C.LIVE_BET_MIN_SAM:
             continue
@@ -121,7 +121,7 @@ def live_candidates(date: str) -> list[dict]:
         t, d = LP.tags(r)
         now_r = lat.get(key) or r
         out.append({"player": r["player"], "team": b.get("team"), "market": r["market"], "side": r["side"], "line": key[3],
-                    "price": odds, "ev": (L._num(r.get("ev")) or 0) / 100, "sources": int(L._num(r.get("books")) or 0),
+                    "price": odds, "ev": (LP.ev_pct(r) or 0) / 100, "sources": int(L._num(r.get("books")) or 0),
                     "price_at": r["at"], "entry_at": r["at"], "price_now": L._num(now_r.get("odds")), "line_now": key[3],
                     "fair_entry": fair, "fair_now": LP.fair_prob(now_r.get("fair")),
                     "bp_agrees": t in ("agrees", "lean agrees"), "dvp_tag": d, "stake_raw": stake, "stake": stake,
