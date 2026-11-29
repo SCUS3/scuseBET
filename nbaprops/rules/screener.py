@@ -92,6 +92,11 @@ def _dec(a):
 
 MIN_EV = C.SCREENER_MIN_EV  # nbaprops/config.py
 ALT_GAP = C.SCREENER_ALT_GAP  # nbaprops/config.py
+
+
+def alt_gap(market):
+    """Distance from FanDuel's main line at which a pasted line counts as an alternate (3PM: 1.0, others 2.0)."""
+    return C.SCREENER_ALT_GAP_BY_MARKET.get(market, ALT_GAP)
 # The user's fixed screener settings: rows that break them are dropped.
 FIXED = C.SCREENER_FIXED  # nbaprops/config.py
 PASTE_LOG = os.path.join(HERE, "cno_screener_log.json")
@@ -280,7 +285,7 @@ def _parse_table(tbl, date, min_ev=MIN_EV):
             continue
         main = mains.get((norm(player), mk))
         line_note = ""
-        if main is not None and abs(float(sm.group(2)) - main) >= ALT_GAP:
+        if main is not None and abs(float(sm.group(2)) - main) >= alt_gap(mk):
             drop(f"alt line (FanDuel main {main:g} at the pull)")
             continue
         if main is not None and float(sm.group(2)) != main:
@@ -374,7 +379,7 @@ def _parse_loose(text, date, min_ev=MIN_EV):
             continue
         main = mains.get((norm(player), mk))
         line_note = ""
-        if main is not None and abs(line - main) >= ALT_GAP:
+        if main is not None and abs(line - main) >= alt_gap(mk):
             drop(f"alt line (FanDuel main {main:g} at the pull)")
             continue
         if main is not None and line != main:

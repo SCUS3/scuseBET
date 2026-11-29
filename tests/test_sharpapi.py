@@ -37,3 +37,10 @@ def test_fill_prices_and_moves_line(tmp_path, monkeypatch):
     tj = out["Ty Jerome"]                     # FanDuel's 21.5 < proj 22.0: moved and re-sided to the over
     assert tj["line"] == "21.5" and tj["rec_side"] == "over" and tj["fd_odds_rec"] == "-115.0" and tj["bp_line"] == "22.5"
     assert out["Nobody"]["price_is_fanduel"] == "False"
+
+
+def test_screener_alt_gap_by_market():
+    from nbaprops.rules import screener as SC
+    assert SC.alt_gap("3PM") == 1.0          # Harper 3PM main 0.5, paste 1.5: alt
+    assert SC.alt_gap("AST") == 2.0          # Giannis AST main 5.5, paste 7.5: alt; a 1-point move is not
+    assert SC.alt_gap("PTS") == 2.0

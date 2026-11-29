@@ -91,6 +91,7 @@ REDDIT_ACTIVE = False          # Reddit picks paused (no app; paste-only) -- hid
 EV10_MIN = 0.10                # "10%+ EV" record (any source, each prop once): rare, usually right as lines post
 SCREENER_FIXED = {"devig": "LW-M", "min_books": 4, "max_odds": 500.0, "book": "FanDuel", "league": "NBA"}
 SCREENER_ALT_GAP = 2.0         # a line this far from the pull's FanDuel main line is an alternate (dropped)
+SCREENER_ALT_GAP_BY_MARKET = {"3PM": 1.0}   # threes: one make off the main line is already an alt rung (11/29)
 NEAR_MISS_LOW_EV = -0.01       # "EV short" near misses: CNO EV in [-1%, 0] with BettingPros agreeing
 
 # ---------------------------------------------------------------- alt ladder
