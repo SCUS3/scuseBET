@@ -563,3 +563,15 @@ def adapt_live(min_n=None, shrink=None):
         out["weights"] = {p: round(100 * v / tot, 1) for p, v in new.items()}
     json.dump(out, open(LIVE_W_PATH, "w"), indent=1)
     return out
+
+
+def units(r):
+    """Quarter-Kelly stake (u) for a live row at its pasted price and CrazyNinja fair, same cap as BETs; 0 if not +EV."""
+    from nbaprops.app import value as V
+    p, odds = fair_prob(r.get("fair")), _num(r.get("odds"))
+    if not p or odds is None:
+        return 0.0
+    try:
+        return round(V.bet_kelly(p, odds, V.bet_cap()[0]), 2)
+    except Exception:  # noqa: BLE001
+        return 0.0

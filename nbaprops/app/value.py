@@ -1346,12 +1346,14 @@ def run_cno_paste(args):
     """--cno-paste: parse a screener paste, update the daily store, log your rule / screener / near misses."""
     from nbaprops.rules import screener as S
     text = sys.stdin.read() if args.cno_paste == "-" else open(args.cno_paste).read()
+    _m = re.search(r"([A-Z][A-Za-z-]*) EV%", text)
+    _dv = _m.group(1) if _m else "LW-M"                  # the devig your EV column names (LW-M, LW-WC, ...)
     if args.live:
         rows, skipped = S.live_compare(text, args.date)
         print(f"Live screener rows vs. both models ({len(rows)} NBA FanDuel props; {skipped} other rows skipped). Display only.")
         for r in rows:
             both = r["half_tag"] == "agrees" and r["bp_tag"] in ("agrees", "lean agrees")
-            print(f"  {r['player']} {r['market']} {r['side']} {r['line']:g} {r['odds']} ({r['ev']} LW-M, {r['books']} books)"
+            print(f"  {r['player']} {r['market']} {r['side']} {r['line']:g} {r['odds']} ({r['ev']} {_dv}, {r['books']} books)"
                   f"{'  <- both models agree' if both else ''}\n      BP: {r['bp']} | Halftime: {r['half']} ({r['half_tag']})\n      {r['live']}")
         return
     every, _ = S.parse(text, args.date, S.NEAR_LOW)     # every row from -1% EV up (fixed settings) feeds the daily store
@@ -1404,8 +1406,8 @@ def run_cno_paste(args):
                     _pp = {}
                 _why = ", ".join(f"{k} {v:g}" for k, v in _pp.items())
                 _pt = _LPo.playable_to(_lr)
-                print(f"  {r['player']} {r['market']} {r['side']} {r['line']:g} {r['odds']} ({r['ev']} LW-M, {r['books']} books)"
-                      + (f" | Live Sam {_s:g} ({_t})" if _s is not None else "") + (f" | bet to {_pt:+d}" if _pt is not None else "")
+                print(f"  {r['player']} {r['market']} {r['side']} {r['line']:g} {r['odds']} ({r['ev']} {_dv}, {r['books']} books)"
+                      + (f" | Live Sam {_s:g} ({_t})" if _s is not None else "") + (f" | bet to {_pt:+d}" if _pt is not None else "") + f" | ¼K {_LPo.units(_lr):.2f}u"
                       + f"{'  <- both models agree' if both else ''}\n      BP: {r['bp']} | Halftime: {r['half']} ({r['half_tag']})\n      {r['live']}"
                       + (f"\n      Live Sam parts (0-1): {_why}" if _why else ""))
     for p in plays:

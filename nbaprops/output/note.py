@@ -108,13 +108,13 @@ def inject_live(lines, date, side_s, odds_s, bp_dot):
                          f"{_num(r.get('ev')):+.2f}%",
                          (bp_dot({"player": r["player"], "market": r["market"], "rec_side": r["side"], "line": _num(r["line"])}) + " "
                           + str(r.get("bp_proj") or "")).strip(),
-                         "–" if sc is None else f"{sc:.0f} ({tier})", "–" if pt is None else f"{pt:+d}",
+                         "–" if sc is None else f"{sc:.0f} ({tier})", f"{LP.units(r):.2f}u", "–" if pt is None else f"{pt:+d}",
                          (str(r.get("live_now")) if r.get("live_now") not in (None, "") else "–") + (f" ({r['clock']})" if r.get("clock") else ""),
                          r.get("result") or ""])
         out += ["**Live (in-game pastes):** rows you pasted during games that meet this rule at the live price, latest "
                 "paste of each, Live Sam high to low. Own live record (graded at the first qualifying paste, flat 1u), never staked.", ""]
         out += md_table([("#", "r"), ("Player", "l"), ("Mkt", "l"), ("Side", "l"), ("Line", "r"), ("FD", "r"), ("EV", "r"),
-                         ("BP proj", "r"), ("Live Sam ▼", "r"), ("Bet to", "r"), ("Live at paste", "l"), ("Result", "c")], body) + [""]
+                         ("BP proj", "r"), ("Live Sam ▼", "r"), ("¼K", "r"), ("Bet to", "r"), ("Live at paste", "l"), ("Result", "c")], body) + [""]
     return out
 
 
@@ -470,12 +470,13 @@ def write_top_by_market(rows: list[dict], date: str, n: int = 10, kelly_note: st
                   + str(r.get("bp_proj") or "")).strip(),
                  bp_projctx.dvp_dot(r["side"], bp_projctx.dvp_of(date, r["player"], r["market"])) or "–",
                  (lambda st: "–" if st[0] is None else f"{st[0]:.0f} ({st[1]})")(_LP.live_sam(r)),
+                 f"{_LP.units(r):.2f}u",
                  (lambda pt: "–" if pt is None else f"{pt:+d}")(_LP.playable_to(r)),
                  (str(r.get("live_now")) if r.get("live_now") not in (None, "") else "–") + (f" ({r['clock']})" if r.get("clock") else ""),
                  _LP.dt.datetime.fromisoformat(r["at"].replace("Z", "+00:00")).astimezone(_LP.dt.timezone(_LP.dt.timedelta(hours=-5))).strftime("%-I:%M %p")]
                 for i, r in enumerate(live, 1)]
         lines += md_table([("#", "r"), ("Player", "l"), ("Mkt", "l"), ("Side", "l"), ("Line", "r"), ("FD", "r"), ("EV", "r"),
-                           ("Books", "r"), ("BP proj", "r"), ("DvP", "r"), ("Sam ▼", "r"), ("Bet to", "r"), ("Live at paste", "l"),
+                           ("Books", "r"), ("BP proj", "r"), ("DvP", "r"), ("Sam ▼", "r"), ("¼K", "r"), ("Bet to", "r"), ("Live at paste", "l"),
                            ("Pasted (ET)", "r")], body) + [""]
     try:
         from nbaprops.pricing import alts as _alts

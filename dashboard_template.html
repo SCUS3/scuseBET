@@ -577,11 +577,12 @@ footer .brandline { font-family: var(--display); font-size: 16px; letter-spacing
         (x.ev == null ? "–" : '<span class="' + (x.ev > 0 ? "pos" : "neg") + '">' + (x.ev > 0 ? "+" : "") + (Math.round(x.ev * 1000) / 10).toFixed(1) + "%</span>") + "</td><td>" +
         dot(x.bp) + (x.bp_proj == null ? '<span class="dim">–</span>' : Number(x.bp_proj).toFixed(1)) + "</td><td>" + dot(x.dvp_dot) + (x.dvp == null ? '<span class="dim">–</span>' : x.dvp) + "</td><td>" +
         (x.score == null ? '<span class="dim">–</span>' : Number(x.score).toFixed(0) + (x.tier ? " (" + esc(x.tier) + ")" : "")) +
+        "</td><td>" + (x.stake == null || x.stake === "" ? '<span class="dim">–</span>' : Number(x.stake).toFixed(2) + "u") +
         (live ? "</td><td>" + (x.bet_to == null ? "–" : odds(x.bet_to)) + "</td><td>" + (x.live_now == null || x.live_now === "" ? "–" : esc(String(x.live_now))) + (x.clock ? ' <span class="dim">' + esc(x.clock) + "</span>" : "") : "") +
         '</td><td class="hide-sm">' + esc(String(x.books || "")) + "</td></tr>";
     }).join("");
     document.getElementById("today-lists").innerHTML = board("Tonight's lists", TL_DESC[tlKey] || "",
-      th([["#", "l"], ["Player", "l"], ["Prop", "l"], ["FD"], ["EV"], ["Proj Model"], ["DvP"]].concat(live ? [["Sam"], ["Bet to"], ["Live"]] : [["Sam"]]).concat([["Books", "hide-sm"]])),
+      th([["#", "l"], ["Player", "l"], ["Prop", "l"], ["FD"], ["EV"], ["Proj Model"], ["DvP"]].concat(live ? [["Sam"], ["¼K"], ["Bet to"], ["Live"]] : [["Sam"], ["¼K"]]).concat([["Books", "hide-sm"]])),
       rows || '<tr><td class="l dim" colspan="11">Nothing in this list tonight.</td></tr>').replace('<div class="board-head">', tabs + '<div class="board-head">');
     var el = document.getElementById("today-lists");
     var tbl = el.querySelector("table"); if (tbl) { var w = document.createElement("div"); w.className = "tl-body"; tbl.parentNode.insertBefore(w, tbl); w.appendChild(tbl); }

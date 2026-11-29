@@ -132,7 +132,7 @@ def _today_lists(date):
             live[(r["player"], r["market"], r["side"], r["line"])] = r
     _AL = dict(LP.LIVE_ALGOS)
     _algos = lambda r: [_AL[k].replace(" (live)", "") for k in LP.algos(r) if k != "allev"]   # noqa: E731
-    lrows = [dict(dots(r), algos=_algos(r), score=LP.live_sam(r)[0], tier=LP.live_sam(r)[1] or "", bet_to=LP.playable_to(r),
+    lrows = [dict(dots(r), algos=_algos(r), stake=LP.units(r), score=LP.live_sam(r)[0], tier=LP.live_sam(r)[1] or "", bet_to=LP.playable_to(r),
                   player=r["player"], market=r["market"], side=r["side"], line=bp_learn._num(r["line"]), price=bp_learn._num(r.get("odds")),
                   ev=(bp_learn._num(r.get("ev")) or 0) / 100, books=r.get("books") or "", live_now=r.get("live_now"), clock=r.get("clock") or "",
                   result=r.get("result") or "") for r in live.values()]
@@ -158,7 +158,7 @@ def _today_lists(date):
             have.add(k)
             l["rows"].append(dict(dots(r), live=True, algos=[dict(LP.LIVE_ALGOS)[k].replace(" (live)", "") for k in r.get("algos", []) if k != "allev"], player=r["player"], market=r["market"], side=r["side"], line=k[3],
                                   price=bp_learn._num(r.get("odds")), ev=(bp_learn._num(r.get("ev")) or 0) / 100,
-                                  books=r.get("books") or "", stake=None, score=LP.live_sam(r)[0], tier=LP.live_sam(r)[1] or "",
+                                  books=r.get("books") or "", stake=LP.units(r), score=LP.live_sam(r)[0], tier=LP.live_sam(r)[1] or "",
                                   why="live paste" + (f" ({r['clock']})" if r.get("clock") else ""), result=r.get("result") or ""))
         l["rows"].sort(key=lambda x: (0 if x.get("live") else -1, -(x["ev"] or 0) if not x.get("live") else -(x.get("score") or -1)))
     out.insert(0, {"key": "live", "label": "Live +EV", "rows": lrows, "live": True})
