@@ -50,3 +50,14 @@ def test_player_cap_joins_name_variants():
          for n, e, s in (("Trey Murphy III", 0.069, 1.47), ("Trey Murphy", 0.046, 1.07))]
     V.apply_exposure(c, [], lambda r: r["game"])
     assert round(sum(x["stake"] for x in c), 2) <= 1.5
+
+
+def test_live_rows_run_through_algorithms():
+    from nbaprops.rules import livepastes as LP
+    r = {"date": "2026-11-29", "player": "Jayson Tatum", "market": "PTS", "side": "over", "line": "24.5", "odds": "+235",
+         "ev": "4.49", "books": "8"}
+    assert LP.algos(r, "agrees", "hurts") == ["allev", "rule", "scr", "two3"]
+    assert LP.algos(dict(r, ev="10.87", odds="+194"), "disagrees", None) == ["allev", "scr", "ev10"]
+    assert LP.algos(dict(r, ev="2.5", books="3"), "none", "helps") == ["allev", "two3"]      # 3 books: not the screener
+    assert LP.algos(dict(r, ev="-1"), "agrees", "helps") == []
+    assert "scr" not in LP.algos(dict(r, odds="+600"), "agrees", None)                        # longer than +500

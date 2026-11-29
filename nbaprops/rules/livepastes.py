@@ -284,6 +284,10 @@ def summary(version=None):
         dict(_rec([r for r, t, d in tagged if t in ("agrees", "lean agrees") and d == "helps"]), label="Live + Proj Model + DvP"),
         dict(_rec([r for r, t, d in tagged if (_num(r.get("ev")) or 0) >= 10]), label="Live 10%+ EV"),
         dict(_rec([r for r, t, d in tagged if (_num(r.get("ev")) or 0) < 10]), label="Live under 10% EV")]
+    try:
+        ev_rec["algos"] = algo_records(version)
+    except Exception:  # noqa: BLE001
+        ev_rec["algos"] = []
     return {"ev_record": ev_rec, "rows": sorted(rows, key=lambda r: r["at"], reverse=True), "n": len(rows),
             "w": sum(r["result"] == "W" for r in graded), "l": sum(r["result"] == "L" for r in graded),
             "p": sum(r["result"] == "P" for r in graded), "units": round(units, 2),
@@ -336,3 +340,72 @@ def live_sam(r):
     feat["parts"]["move"] = 0.5
     s = SS.total(feat, SS.active_weights())
     return s, SS.tier(s)
+
+
+# Live rows through the same algorithms as pregame (owner, 2026-11-29: "add live bets I send ... to the algorithms").
+# Each algorithm's own rule applied to the live paste row (CrazyNinja's EV at the pasted FanDuel price, the Projection
+# Model's pregame projection, DvP). Kept as separate live records (flat 1u at the pasted price, each prop once at its
+# first qualifying paste), so the pregame records keep their "logged before tip" meaning. Never staked.
+LIVE_ALGOS = [("rule", "Your rule (live)"), ("scr", "CNO screener (live)"), ("two3", "2 of 3 (live)"),
+              ("allev", "All +EV (live)"), ("ev10", "10%+ EV (live)")]
+
+
+def tags(r):
+    """(Projection Model tag, DvP effect) for a live row: side-aware, from the pregame board."""
+    from nbaprops.pricing import projctx as _P
+    try:
+        t = _P.context(r["date"], r["player"], r["market"], r["side"], float(r["line"]))["tag"]
+    except Exception:  # noqa: BLE001
+        t = "none"
+    try:
+        d = _P.dvp_effect(r["side"], _P.dvp_of(r["date"], r["player"], r["market"]))
+    except Exception:  # noqa: BLE001
+        d = None
+    return t, d
+
+
+def algos(r, t=None, d=None):
+    """Algorithm keys a live paste row qualifies for (same rules as pregame, applied to the live price)."""
+    from nbaprops import config as C
+    if t is None and d is None:
+        t, d = tags(r)
+    ev = (_num(r.get("ev")) or 0) / 100
+    odds, books = _num(r.get("odds")), _num(r.get("books"))
+    agrees, helps = t in ("agrees", "lean agrees"), d == "helps"
+    out = []
+    if ev <= 0:
+        return out
+    out.append("allev")
+    if agrees:
+        out.append("rule")
+    if ev >= C.SCREENER_MIN_EV and (books or 0) >= C.SCREENER_FIXED["min_books"] and odds is not None \
+            and odds <= C.SCREENER_FIXED["max_odds"]:
+        out.append("scr")
+    if agrees or helps:
+        out.append("two3")
+    if ev >= C.EV10_MIN:
+        out.append("ev10")
+    return out
+
+
+def algo_rows(date=None):
+    """{algo key: [row]} - each prop once per algorithm, at its first qualifying live paste (rows get 'algos')."""
+    out = {k: {} for k, _ in LIVE_ALGOS}
+    for r in sorted(read(date), key=lambda r: r["at"]):
+        ks = algos(r)
+        for k in ks:
+            out[k].setdefault((r["date"], norm(r["player"]), r["market"], r["side"], str(_num(r["line"]))), dict(r, algos=ks))
+    return {k: list(v.values()) for k, v in out.items()}
+
+
+def algo_records(version=None):
+    """Live record per algorithm (flat 1u): [{key, label, n, w, l, p, units}]."""
+    rows = algo_rows()
+    res = []
+    for k, label in LIVE_ALGOS:
+        sub = [r for r in rows[k] if version is None or L.in_version({"date": r["date"]}, version)]
+        g = [r for r in sub if r.get("result") in ("W", "L", "P")]
+        res.append({"key": k, "label": label, "n": len(sub), "w": sum(r["result"] == "W" for r in g),
+                    "l": sum(r["result"] == "L" for r in g), "p": sum(r["result"] == "P" for r in g),
+                    "units": round(sum(_num(r.get("profit_u")) or 0 for r in g), 2)})
+    return res

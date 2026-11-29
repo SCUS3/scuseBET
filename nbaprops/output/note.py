@@ -414,7 +414,9 @@ def write_top_by_market(rows: list[dict], date: str, n: int = 10, kelly_note: st
                   f"Every +EV row from your screener pastes while its game was under way: {len(live)} props, latest paste of each, "
                   "EV high to low. Display only (never staked); graded from the final box score in the Live pastes log. Sam = the Sam score "
                   "with line movement held neutral (a live price moves with the game); Bet to = the worst FanDuel price still +2% EV "
-                  "at the pasted fair price.", ""]
+                  "at the pasted fair price. Algorithms = which pregame rules this live row also meets at the live price (Your rule, CNO "
+                  "screener, 2 of 3, All +EV, 10%+); each has its own live record (flat 1u, never staked).", ""]
+        _AL = dict(_LP.LIVE_ALGOS)
         body = [[str(i), r["player"], r["market"], side_s(r["side"]), f"{float(r['line']):g}", odds_s(r.get("odds")),
                  f"{_num(r.get('ev')):+.2f}%", str(r.get("books") or ""),
                  (bp_dot({"player": r["player"], "market": r["market"], "rec_side": r["side"], "line": _num(r["line"])}) + " "
@@ -423,11 +425,12 @@ def write_top_by_market(rows: list[dict], date: str, n: int = 10, kelly_note: st
                  (lambda st: "–" if st[0] is None else f"{st[0]:.0f} ({st[1]})")(_LP.live_sam(r)),
                  (lambda pt: "–" if pt is None else f"{pt:+d}")(_LP.playable_to(r)),
                  (str(r.get("live_now")) if r.get("live_now") not in (None, "") else "–") + (f" ({r['clock']})" if r.get("clock") else ""),
+                 ", ".join(_AL[k].replace(" (live)", "") for k in _LP.algos(r) if k != "allev") or "–",
                  _LP.dt.datetime.fromisoformat(r["at"].replace("Z", "+00:00")).astimezone(_LP.dt.timezone(_LP.dt.timedelta(hours=-5))).strftime("%-I:%M %p")]
                 for i, r in enumerate(live, 1)]
         lines += md_table([("#", "r"), ("Player", "l"), ("Mkt", "l"), ("Side", "l"), ("Line", "r"), ("FD", "r"), ("EV ▼", "r"),
                            ("Books", "r"), ("BP proj", "r"), ("DvP", "r"), ("Sam", "r"), ("Bet to", "r"), ("Live at paste", "l"),
-                           ("Pasted (ET)", "r")], body) + [""]
+                           ("Algorithms", "l"), ("Pasted (ET)", "r")], body) + [""]
     try:
         from nbaprops.pricing import alts as _alts
         cand = sorted(json.load(open(_alts.candidates_path(date))).values(), key=lambda e: -e["ev"])

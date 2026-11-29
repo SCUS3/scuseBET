@@ -1097,6 +1097,8 @@ footer .brandline { font-family: var(--display); font-size: 16px; letter-spacing
           hh += board("Live pastes · " + LPS.n + " rows",
             (ER.n ? "<b>Live +EV record</b> (each +EV prop once, at its first live paste, flat 1u): " + ER.w + "-" + ER.l + "-" + ER.p + ", " + (ER.units > 0 ? "+" : "") + ER.units + "u from " + ER.graded + " graded of " + ER.n + " props; average EV at paste " + (ER.avg_ev == null ? "–" : (ER.avg_ev > 0 ? "+" : "") + ER.avg_ev + "%") + ". " +
               (ER.splits || []).filter(function (x) { return x.w + x.l + x.p; }).map(function (x) { return "<b>" + esc(x.label) + "</b> " + x.w + "-" + x.l + "-" + x.p + " (" + (x.units > 0 ? "+" : "") + x.units + "u)"; }).join(" · ") + ". " : "") +
+            ((ER.algos || []).some(function (x) { return x.n; }) ? "<b>Live, by algorithm</b> (same rule as pregame, applied at the live price; each prop once, flat 1u): " +
+              ER.algos.filter(function (x) { return x.n; }).map(function (x) { return "<b>" + esc(x.label) + "</b> " + x.w + "-" + x.l + "-" + x.p + " (" + (x.units > 0 ? "+" : "") + x.units + "u, " + x.n + " props)"; }).join(" · ") + ". " : "") +
             "Every screener row you pasted while its game was under way, graded from the final box score at the pasted price (flat 1u, never staked). " +
             "Record " + LPS.w + "-" + LPS.l + "-" + LPS.p + ", " + (LPS.units > 0 ? "+" : "") + LPS.units + "u flat; average CrazyNinja EV at paste " +
             (LPS.avg_ev == null ? "–" : (LPS.avg_ev > 0 ? "+" : "") + LPS.avg_ev + "%") + "; average CLV " + (LPS.avg_clv == null ? "–" : (LPS.avg_clv > 0 ? "+" : "") + LPS.avg_clv + "%") +

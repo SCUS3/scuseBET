@@ -141,6 +141,24 @@ def _today_lists(date):
         if k not in seen10:
             seen10.add(k)
             hot10.append(x)
+    try:                                               # live rows through each algorithm's own rule (owner, 11/29)
+        by_algo = LP.algo_rows(date)
+    except Exception:  # noqa: BLE001
+        by_algo = {}
+    for l in out:
+        if l["key"] not in by_algo:
+            continue
+        have = {(x["player"], x["market"], x["side"], x["line"]) for x in l["rows"]}
+        for r in by_algo[l["key"]]:
+            k = (r["player"], r["market"], r["side"], bp_learn._num(r["line"]))
+            if k in have:
+                continue
+            have.add(k)
+            l["rows"].append(dict(dots(r), live=True, player=r["player"], market=r["market"], side=r["side"], line=k[3],
+                                  price=bp_learn._num(r.get("odds")), ev=(bp_learn._num(r.get("ev")) or 0) / 100,
+                                  books=r.get("books") or "", stake=None, score=LP.live_sam(r)[0], tier=LP.live_sam(r)[1] or "",
+                                  why="live paste" + (f" ({r['clock']})" if r.get("clock") else ""), result=r.get("result") or ""))
+        l["rows"].sort(key=lambda x: -(x["ev"] or 0))
     out.insert(0, {"key": "live", "label": "Live +EV", "rows": lrows, "live": True})
     out.append({"key": "ev10", "label": "10%+ EV", "rows": hot10})
     return out
