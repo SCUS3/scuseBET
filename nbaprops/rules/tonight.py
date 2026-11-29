@@ -177,7 +177,7 @@ def build(date: str, led: list[dict] | None = None, now=None) -> list[dict]:
         o["flags"] = ", ".join(f for f in (o["flags"], f"contradicts {u['side'][0]}{u['line']:g}") if f)
         u["flags"] = ", ".join(f for f in (u["flags"], f"contradicts {o['side'][0]}{o['line']:g}") if f)
     act = [x for x in out if not x["held"]]
-    cands = [{"player": x["player"], "game": x["game"], "ev": x["ev"] or 0, "stake": x["stake"]} for x in act]
+    cands = [{"player": norm(x["player"]), "game": x["game"], "ev": x["ev"] or 0, "stake": x["stake"]} for x in act]
     V.apply_exposure(cands, [], lambda r: r["game"])
     for x, c in zip(act, cands):
         x["stake"], x["cap"] = round(c["stake"], 2), c["cap"]

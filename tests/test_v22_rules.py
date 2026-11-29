@@ -41,3 +41,12 @@ def test_period_records_split_last_night_week_all(monkeypatch):
     assert (scr["last"]["w"], scr["last"]["l"]) == (1, 0)
     assert (scr["week"]["w"], scr["week"]["l"]) == (1, 1)
     assert (scr["all"]["w"], scr["all"]["l"]) == (1, 1)          # 11/10 is before v2 (11/24)
+
+
+def test_player_cap_joins_name_variants():
+    from nbaprops.app import value as V
+    from nbaprops.sources.rotowire import norm
+    c = [{"player": norm(n), "game": "NO@POR", "ev": e, "stake": s}
+         for n, e, s in (("Trey Murphy III", 0.069, 1.47), ("Trey Murphy", 0.046, 1.07))]
+    V.apply_exposure(c, [], lambda r: r["game"])
+    assert round(sum(x["stake"] for x in c), 2) <= 1.5
