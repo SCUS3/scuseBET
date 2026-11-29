@@ -527,9 +527,27 @@ def log_picks(rows, date):
     return len(new)
 
 
+_CF_CACHE: dict = {}
+
+
 def counted_flags(ledger):
     """counted[i] = True when ledger row i came from the last run before its game's tip.
-    clv[i] = closing-line value in points for counted rows seen in an earlier pre-tip run."""
+    clv[i] = closing-line value in points for counted rows seen in an earlier pre-tip run.
+    Memoized on the ledger's contents (the note and dashboard call this hundreds of times per rebuild)."""
+    fp = hash(tuple((r.get("date"), r.get("pulled_at"), r.get("strategy"), r.get("player"), r.get("market"), r.get("side"),
+                     r.get("line"), r.get("tip"), r.get("event_id"), r.get("odds"), r.get("nv_prob"), r.get("result"))
+                    for r in ledger))
+    hit = _CF_CACHE.get(fp)
+    if hit is not None:
+        return list(hit[0]), list(hit[1])
+    out = _counted_flags(ledger)
+    if len(_CF_CACHE) > 32:
+        _CF_CACHE.clear()
+    _CF_CACHE[fp] = (tuple(out[0]), tuple(out[1]))
+    return out
+
+
+def _counted_flags(ledger):
     runs, cover = {}, {}
     for r in ledger:                  # runs = real pulls; watch/board BET rows carry their own scan time
         if r.get("pulled_at") and r.get("strategy") not in VALUE_KEYS:

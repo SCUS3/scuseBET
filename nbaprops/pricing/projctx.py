@@ -117,12 +117,32 @@ def page_rows(date):
         return []
 
 
+_DVP: dict = {}
+
+
+def _dvp_index(date):
+    """{(norm player, market): softness} from the day's board, rebuilt only when the file changes."""
+    import csv
+    path = os.path.join(HERE, f"bp_props_{date}.csv")
+    stamp = os.path.getmtime(path) if os.path.exists(path) else None
+    hit = _DVP.get(date)
+    if hit and hit[0] == stamp:
+        return hit[1]
+    idx = {}
+    if stamp is not None:
+        for r in csv.DictReader(open(path)):
+            k = (norm(r["player"]), r["market"])
+            if k not in idx and r.get("dvp_softness") not in (None, ""):
+                idx[k] = float(r["dvp_softness"])
+    _DVP[date] = (stamp, idx)
+    return idx
+
+
 def dvp_of(date: str, player: str, market: str) -> float | None:
     """DvP softness for a player/market from today's pull (any row, projection or not), or None."""
-    import csv
-    for r in csv.DictReader(open(os.path.join(HERE, f"bp_props_{date}.csv"))) if os.path.exists(os.path.join(HERE, f"bp_props_{date}.csv")) else []:
-        if norm(r["player"]) == norm(player) and r["market"] == market and r.get("dvp_softness") not in (None, ""):
-            return float(r["dvp_softness"])
+    v = _dvp_index(date).get((norm(player), market))
+    if v is not None:
+        return v
     for r in page_rows(date):                          # fallback: the pasted cheat-sheet page
         if norm(r["player"]) == norm(player) and r["market"] == market and r.get("dvp_softness") is not None:
             return float(r["dvp_softness"])

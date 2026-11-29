@@ -366,8 +366,18 @@ LIVE_ALGOS = [("rule", "Your rule (live)"), ("scr", "CNO screener (live)"), ("tw
               ("allev", "All +EV (live)"), ("ev10", "10%+ EV (live)")]
 
 
+_TAGS: dict = {}
+
+
 def tags(r):
-    """(Projection Model tag, DvP effect) for a live row: side-aware, from the pregame board."""
+    """(Projection Model tag, DvP effect) for a live row: side-aware, from the pregame board (cached per process)."""
+    k = (r.get("date"), norm(r.get("player") or ""), r.get("market"), r.get("side"), str(_num(r.get("line"))))
+    if k not in _TAGS:
+        _TAGS[k] = _tags(r)
+    return _TAGS[k]
+
+
+def _tags(r):
     from nbaprops.pricing import projctx as _P
     try:
         t = _P.context(r["date"], r["player"], r["market"], r["side"], float(r["line"]))["tag"]
