@@ -1410,9 +1410,25 @@ def run_cno_paste(args):
                       + (f" | Live Sam {_s:g} ({_t})" if _s is not None else "") + (f" | bet to {_pt:+d}" if _pt is not None else "") + f" | ¼K {_LPo.units(_lr):.2f}u"
                       + f"{'  <- both models agree' if both else ''}\n      BP: {r['bp']} | Halftime: {r['half']} ({r['half_tag']})\n      {r['live']}"
                       + (f"\n      Live Sam parts (0-1): {_why}" if _why else ""))
+    try:                                                 # every pregame row with its Sam score (owner, 11/30)
+        from nbaprops.pricing import samscore as _SS
+        _ctx = _SS.stores(args.date)
+        _kept = {(p["player"], p["market"], p["side"], p["line"]) for p in plays}
+        _pre = [p for p in every if (p["player"], p["market"], p["side"], p["line"]) not in _kept]
+        if _pre:
+            print(f"Pregame rows not kept ({len(_pre)}), with Sam score:")
+            for p in sorted(_pre, key=lambda p: -(p.get("ev") or 0)):
+                _s, _t = _SS.for_paste(args.date, p, _ctx)
+                print(f"  {p['player']} {p['market']} {p['side']} {p['line']:g} {p['odds']:+g}: CNO EV {100 * (p.get('ev') or 0):+.2f}%"
+                      + (f", {p['books']} books" if p.get("books") else "") + (f" | Sam {_s:g} ({_t})" if _s is not None else "")
+                      + f"  |  {p.get('proj_note') or '–'}")
+    except Exception:  # noqa: BLE001
+        _SS, _ctx = None, None
     for p in plays:
+        _s, _t = _SS.for_paste(args.date, p, _ctx) if _SS else (None, "")
         print(f"  {p['player']} {p['market']} {p['side']} {p['line']:g} {p['odds']:+g}: CNO EV {100 * p['ev']:+.1f}%, "
-              f"fair {p['fair']:.3f}" + (f", {p['books']} books" if p["books"] else "") + f"  |  {p.get('proj_note', '–')}"
+              + (f"Sam {_s:g} ({_t}), " if _s is not None else "")
+              + f"fair {p['fair']:.3f}" + (f", {p['books']} books" if p["books"] else "") + f"  |  {p.get('proj_note', '–')}"
               + (f"  [{p['line_note']}]" if p.get("line_note") else "")
               + (f"  🔥 {100 * C.EV10_MIN:.0f}%+ EV" if p["ev"] >= C.EV10_MIN else ""))
     if args.dry or not plays:

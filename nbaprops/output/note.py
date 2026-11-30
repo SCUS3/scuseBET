@@ -439,15 +439,21 @@ def write_top_by_market(rows: list[dict], date: str, n: int = 10, kelly_note: st
               "next to your rule, so the record shows whether skipping them was right.", ""]
     if miss:
         body = []
+        from nbaprops.pricing import samscore as _SSm
+        try:
+            _mctx = _SSm.stores(date)
+        except Exception:  # noqa: BLE001
+            _mctx = None
         for i, e in enumerate(miss[:n], 1):
             r = by_pm.get((_norm(e["player"]), e["market"])) or {}
             pr = _num(e.get("proj_raw"))
             dot = "🟢" if e.get("proj_tag") in ("agrees", "lean agrees") else "🔴" if e.get("proj_tag") in ("disagrees", "lean disagrees") else "–"
             body.append([str(i), e["player"], e["market"], side_s(e["side"]), f"{float(e['line']):g}", dot,
-                         "" if pr is None else f"{pr:.1f}", odds_s(e.get("odds")), f"{100 * e['ev']:+.2f}%", e["why"],
+                         "" if pr is None else f"{pr:.1f}", odds_s(e.get("odds")), f"{100 * e['ev']:+.2f}%",
+                         (lambda st: "–" if st[0] is None else f"{st[0]:.0f} ({st[1]})")(_SSm.for_paste(date, e, _mctx)), e["why"],
                          str(e.get("books") or ""), dvp_s(r, e["side"]) if r else "", status(e.get("tip"), e.get("event"))])
         lines += md_table([("#", "r"), ("Player", "l"), ("Mkt", "l"), ("Side", "l"), ("Line", "r"), ("BP", "c"), ("BP proj", "r"),
-                           ("FD", "r"), ("CNO EV", "r"), ("Why it missed", "l"), ("Books", "r"), ("DvP", "r"), ("Game", "l")], body) + [""]
+                           ("FD", "r"), ("CNO EV", "r"), ("Sam", "r"), ("Why it missed", "l"), ("Books", "r"), ("DvP", "r"), ("Game", "l")], body) + [""]
     else:
         lines += ["_None right now._", ""]
     allev = [r for r in bp_learn._read(bp_learn.LEDGER) if r["date"] == date and r["strategy"] == "all_ev"]
@@ -596,9 +602,10 @@ def write_top_by_market(rows: list[dict], date: str, n: int = 10, kelly_note: st
                  bp_dot({"player": r["player"], "market": r["market"], "rec_side": r["side"], "line": _num(r["line"])}),
                  odds_s(r.get("entry_price") or r["odds"]), f"{100 * (_num(r.get('entry_ev') or r.get('oa_ev')) or 0):+.2f}%",
                  bp_projctx.dvp_dot(r["side"], bp_projctx.dvp_of(date, r["player"], r["market"])) or "–",
+                 ("–" if _num(r.get("score_entry")) is None else f"{_num(r['score_entry']):.0f} ({r.get('score_tier') or ''})"),
                  (extra(r) if extra else str(r.get("sources") or r.get("books") or ""))] for i, r in enumerate(rr, 1)]
         return out + md_table([("#", "r"), ("Player", "l"), ("Mkt", "l"), ("Side", "l"), ("Line", "r"), ("BP", "c"), ("FD", "r"),
-                               ("EV ▼", "r"), ("DvP", "r"), ("Note" if extra else "Books", "l")], body) + [""]
+                               ("EV ▼", "r"), ("DvP", "r"), ("Sam", "r"), ("Note" if extra else "Books", "l")], body) + [""]
     if date >= "2026-11-28":
         lines += _rec_section("CNO screener", "Your pasted CrazyNinja screener rows at +2% EV or more (fixed settings: 4+ books, +500 or "
                               "shorter, main line), whatever the Projection Model says. Part of Tonight's bets from 11/28 (¼K on CNO's fair).", "cno_scr")

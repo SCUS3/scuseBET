@@ -302,8 +302,9 @@ def record_rows(version: str | None = None) -> tuple[list[dict], list]:
             out.append(dict(best, strategy="tonight", kelly_u=x["stake"], profit_kelly=round(pu * x["stake"], 4),
                             tn_case=x["case"], tn_held=held))
             clvs.append(v)
+    led_dates = {r["date"] for r in led}                  # live bets belong to a slate in this ledger (sims/tests use their own)
     for date in sorted({r["date"] for r in __import__("nbaprops.rules.livepastes", fromlist=["read"]).read()
-                        if r["date"] >= C.LIVE_IN_TONIGHT}):
+                        if r["date"] >= C.LIVE_IN_TONIGHT and r["date"] in led_dates}):
         for x in build(date, led):
             r = x.get("live_row") if x.get("live") else None
             if not r or r.get("result") not in ("W", "L", "P") or (version and not L.in_version({"date": date}, version)):

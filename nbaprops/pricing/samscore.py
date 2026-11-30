@@ -305,3 +305,15 @@ def rescore_summary(rows=None):
     return {"n": len(pairs), "changed": sum(tier(a) != tier(b) for a, b in pairs),
             "crossed": sum((a >= 50) != (b >= 50) for a, b in pairs), "up": sum((a < 50) and (b >= 50) for a, b in pairs),
             "down": sum((a >= 50) and (b < 50) for a, b in pairs), "avg": round(sum(b - a for a, b in pairs) / len(pairs), 1)}
+
+
+def for_paste(date, r, ctx=None):
+    """(score, tier) for a pregame screener row (player, market, side, line, odds, ev as a fraction, books): the
+    regular Sam score with the paste's EV and books as the edge and quality inputs. (None, '') on any error."""
+    row = {"date": date, "player": r["player"], "market": r["market"], "side": r["side"], "line": r["line"],
+           "odds": r.get("odds"), "entry_price": r.get("odds"), "entry_ev": r.get("ev"), "sources": r.get("books") or 0}
+    try:
+        x = score(row, ctx=ctx)
+        return x["score"], x["tier"]
+    except Exception:  # noqa: BLE001
+        return None, ""
