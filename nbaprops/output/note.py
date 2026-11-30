@@ -362,7 +362,29 @@ def write_top_by_market(rows: list[dict], date: str, n: int = 10, kelly_note: st
     from nbaprops.pricing import samscore as _SSl
     _scmap = {(x["player"], x["market"], x["side"], float(x["line"]), x["strategy"]): _SSl.label(x["score_entry"], x.get("score_tier") or None)
               for x in _led if x["date"] == date and x.get("score_entry") not in (None, "")}
-    sc_of = lambda e, strat: _scmap.get((e["player"], e["market"], e["side"], float(e["line"]), strat), "")
+    try:
+        _samctx = _SSl.stores(date)
+    except Exception:  # noqa: BLE001
+        _samctx = None
+
+    def sam_led(r, strat=None):
+        """Sam score label for any algorithm row: the score frozen when it was logged, else the latest score computed
+        from the row (EV, sources, projection, DvP, role, form...). '' only if it can't be scored."""
+        k = (r["player"], r["market"], r["side"], float(r["line"]), strat or r.get("strategy"))
+        if k in _scmap:
+            return _scmap[k]
+        if r.get("score_entry") not in (None, ""):
+            return _SSl.label(r["score_entry"], r.get("score_tier") or None)
+        row = {"date": date, "player": r["player"], "market": r["market"], "side": r["side"], "line": r["line"],
+               "entry_price": r.get("entry_price") or r.get("odds") or r.get("price"),
+               "entry_ev": r.get("entry_ev") or r.get("oa_ev") or r.get("ev"),
+               "entry_sources": r.get("entry_sources") or r.get("sources") or r.get("books")}
+        try:
+            x = _SSl.score(row, ctx=_samctx)
+            return _SSl.label(x["score"], x["tier"])
+        except Exception:  # noqa: BLE001
+            return ""
+    sc_of = lambda e, strat: sam_led(e, strat)   # noqa: E731
     _rr = [x for x in rec["strategies"] if x.get("key") == "my_rule"]
     lines += ["## 2. Top 10 by your score", "",
               "Your rule: on a CrazyNinja screener paste with any +EV (FanDuel, NBA player props, 4+ books, +500 or shorter, "
@@ -428,7 +450,7 @@ def write_top_by_market(rows: list[dict], date: str, n: int = 10, kelly_note: st
                          odds_s(e.get("price")), f"{100 * e['ev']:+.2f}%", str(e.get("books") or ""), dvp_s(r, e["side"]) if r else "",
                          inj(r) if r else "", sc_of(e, "ua_agree"), status(e.get("tip"), e.get("team"))])
         lines += md_table([("#", "r"), ("Player", "l"), ("Mkt", "l"), ("Side", "l"), ("Line", "r"), ("BP", "c"), ("BP proj", "r"),
-                           ("Gap", "r"), ("FD", "r"), ("Mkt EV ▼", "r"), ("Sources", "r"), ("DvP", "r"), ("Inj", "c"), ("Score", "r"),
+                           ("Gap", "r"), ("FD", "r"), ("Mkt EV ▼", "r"), ("Sources", "r"), ("DvP", "r"), ("Inj", "c"), ("Sam", "r"),
                            ("Game", "l")], body) + [""]
     else:
         lines += ["_None saved for this date (this record starts with the 11/24 slate; on 11/23 a scan after the last tip wiped the file, since fixed)._", ""]
@@ -465,9 +487,9 @@ def write_top_by_market(rows: list[dict], date: str, n: int = 10, kelly_note: st
         body = [[str(i), r["player"], r["market"], side_s(r["side"]), f"{float(r['line']):g}", odds_s(r.get("entry_price") or r["odds"]),
                  f"{100 * (_num(r.get('entry_ev')) or 0):+.2f}%", r.get("fair_src") or "", (r.get("cap_note") or "").replace("also ", ""),
                  bp_dot({"player": r["player"], "market": r["market"], "rec_side": r["side"], "line": _num(r["line"])}),
-                 status(r.get("tip"), r.get("team"))] for i, r in enumerate(allev, 1)]
+                 sam_led(r), status(r.get("tip"), r.get("team"))] for i, r in enumerate(allev, 1)]
         lines += md_table([("#", "r"), ("Player", "l"), ("Mkt", "l"), ("Side", "l"), ("Line", "r"), ("FD", "r"), ("Entry EV ▼", "r"),
-                           ("First source", "l"), ("Also", "l"), ("BP", "c"), ("Game", "l")], body)
+                           ("First source", "l"), ("Also", "l"), ("BP", "c"), ("Sam", "r"), ("Game", "l")], body)
         lines += [""]
     else:
         lines += ["_None logged for this date yet (the log starts with the 11/24 slate)._", ""]
@@ -587,9 +609,9 @@ def write_top_by_market(rows: list[dict], date: str, n: int = 10, kelly_note: st
             bpd = "🟢" if (r.get("proj_tag") or "") in ("agrees", "lean agrees") else "🔴" if "disagrees" in (r.get("proj_tag") or "") else "–"
             body.append([str(i), r["player"], r["market"], side_s(r["side"]), f"{ln:g}", r.get("fair_src") or "", bpd,
                          "" if pr is None else f"{pr:.1f}", "" if pr is None else f"{pr - ln:+.1f}", odds_s(r.get("entry_price") or r["odds"]),
-                         "" if ev is None else f"{100 * ev:+.2f}%", bp_projctx.dvp_dot(r["side"], r.get("dvp"))])
+                         "" if ev is None else f"{100 * ev:+.2f}%", bp_projctx.dvp_dot(r["side"], r.get("dvp")), sam_led(r)])
         lines += md_table([("#", "r"), ("Player", "l"), ("Mkt", "l"), ("Side", "l"), ("Line", "r"), ("Checks", "l"), ("BP", "c"),
-                           ("BP proj", "r"), ("Gap", "r"), ("FD", "r"), ("EV", "r"), ("DvP", "r")], body)
+                           ("BP proj", "r"), ("Gap", "r"), ("FD", "r"), ("EV", "r"), ("DvP", "r"), ("Sam", "r")], body)
         lines += ([f"_{len(_t23) - 15} more in the ledger (strategy two_of_three)._"] if len(_t23) > 15 else []) + [""]
     else:
         lines += ["_None yet (checked on every CrazyNinja paste, board run and watch scan from 11/24)._", ""]
@@ -602,7 +624,7 @@ def write_top_by_market(rows: list[dict], date: str, n: int = 10, kelly_note: st
                  bp_dot({"player": r["player"], "market": r["market"], "rec_side": r["side"], "line": _num(r["line"])}),
                  odds_s(r.get("entry_price") or r["odds"]), f"{100 * (_num(r.get('entry_ev') or r.get('oa_ev')) or 0):+.2f}%",
                  bp_projctx.dvp_dot(r["side"], bp_projctx.dvp_of(date, r["player"], r["market"])) or "–",
-                 ("–" if _num(r.get("score_entry")) is None else f"{_num(r['score_entry']):.0f} ({r.get('score_tier') or ''})"),
+                 (sam_led(r) or "–"),
                  (extra(r) if extra else str(r.get("sources") or r.get("books") or ""))] for i, r in enumerate(rr, 1)]
         return out + md_table([("#", "r"), ("Player", "l"), ("Mkt", "l"), ("Side", "l"), ("Line", "r"), ("BP", "c"), ("FD", "r"),
                                ("EV ▼", "r"), ("DvP", "r"), ("Sam", "r"), ("Note" if extra else "Books", "l")], body) + [""]

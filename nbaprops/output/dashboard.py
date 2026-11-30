@@ -109,6 +109,21 @@ def _today_lists(date):
         except Exception:  # noqa: BLE001
             return {"bp": "", "bp_proj": None, "dvp": None, "dvp_dot": ""}
     ledger = [r for r in bp_learn._read(bp_learn.LEDGER) if r["date"] == date]
+    from nbaprops.pricing import samscore as _SS
+    try:
+        _ctx = _SS.stores(date)
+    except Exception:  # noqa: BLE001
+        _ctx = None
+
+    def _sam(r):
+        """(score, tier) for any list row: frozen at logging, else computed from the row (owner, 11/30: Sam on every list)."""
+        if bp_learn._num(r.get("score_entry")) is not None:
+            return bp_learn._num(r["score_entry"]), r.get("score_tier") or _SS.tier(bp_learn._num(r["score_entry"]))
+        try:
+            x = _SS.score(r, ctx=_ctx)
+            return x["score"], x["tier"]
+        except Exception:  # noqa: BLE001
+            return None, ""
     out = []
     for key, label, strats in TODAY_LISTS:
         rows, seen = [], set()
@@ -120,7 +135,7 @@ def _today_lists(date):
             rows.append(dict(dots(r), player=r["player"], market=r["market"], side=r["side"], line=bp_learn._num(r["line"]),
                              price=bp_learn._num(r.get("entry_price") or r.get("odds")), ev=bp_learn._num(r.get("entry_ev") or r.get("oa_ev")),
                              books=r.get("books") or r.get("sources") or "", stake=bp_learn._num(r.get("kelly_u")),
-                             score=bp_learn._num(r.get("score_entry")), tier=r.get("score_tier") or "", why=r.get("cap_note") or "",
+                             score=_sam(r)[0], tier=_sam(r)[1] or "", why=r.get("cap_note") or "",
                              result=r.get("result") or ""))
         if key == "triple" and date >= "2026-11-28" and not rows:
             continue                                   # retired 11/28 (merged into Your rule as a DvP flag)
