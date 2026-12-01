@@ -1,0 +1,75 @@
+"""Tonight's bets, checked against the CURRENT box score (owner, 11/30: "pull up the box score for each before the final
+rating"). For every staked prop: the stat now vs. the line, clock, score margin, fouls, minutes (ESPN, free), and the live
+Sam score re-computed from that state at the prop's latest pasted price. Pregame props whose game hasn't started show
+'not started'. Display only: stakes and records are not changed here.
+
+    python3 -m nbaprops.rules.betsnow [--date YYYY-MM-DD]
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+from zoneinfo import ZoneInfo
+
+from nbaprops.sources.rotowire import norm
+
+ET = ZoneInfo("America/New_York")
+
+
+def rows(date):
+    from nbaprops.rules import halftime as H
+    from nbaprops.rules import livepastes as LP
+    from nbaprops.rules import screener as S
+    from nbaprops.rules import tonight as T
+    stats = S.live_stats(date)                              # {name key: (live box, game)} for games under way
+    finals = {}
+    for g in H.games(date):
+        if g["status"] == "STATUS_FINAL":
+            for k, p in H.half_box(g["id"]).items():
+                finals[k] = (p, g)
+    names = S.names_map(date)
+    out = []
+    for x in T.build(date):
+        if (x.get("stake") or 0) <= 0:
+            continue
+        k = norm(names.get(norm(x["player"]), x["player"]))
+        lv = stats.get(k) or finals.get(k)
+        r = {"player": x["player"], "market": x["market"], "side": x["side"], "line": x["line"], "stake": x["stake"],
+             "price": x.get("price_now") or x.get("price"), "live": bool(x.get("live")), "sam_then": x.get("score")}
+        if not lv:
+            r.update(now=None, status="not started", sam_now=None)
+            out.append(r)
+            continue
+        p, g = lv
+        now = sum(p.get(m) or 0 for m in H.PARTS[x["market"]])
+        el = LP.elapsed_min(g.get("period"), g.get("detail")) or 0
+        done = g.get("status") == "STATUS_FINAL"
+        res = ("✅ cashed" if (now > x["line"]) == (x["side"] == "over") else "❌ lost") if done else (
+            "✅ cashed" if x["side"] == "over" and now > x["line"] else "❌ lost" if x["side"] == "under" and now > x["line"] else "")
+        base = dict(x.get("live_row") or {}, date=date, player=x["player"], market=x["market"], side=x["side"], line=x["line"])
+        if not base.get("odds"):
+            base.update(odds=x.get("price"), ev=100 * (x.get("ev") or 0), books=x.get("sources"))
+        base.update(live_now=now, min=p.get("MIN"), pf=p.get("PF"), margin=g.get("margin"), period=g.get("period"),
+                    elapsed=el, live_parts="")
+        sc = LP.live_sam(base)[0] if not done else None
+        need = (x["line"] + 0.5 - now) if x["side"] == "over" else (x["line"] - now)
+        r.update(now=now, need=need, clock=g.get("detail") or "", margin=g.get("margin"), pf=p.get("PF"), min=p.get("MIN"),
+                 status=res or ("final" if done else "live"), sam_now=sc, score=" - ".join(f"{t} {v}" for t, v in g.get("score", {}).items()))
+        out.append(r)
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--date", default=dt.datetime.now(ET).date().isoformat())
+    for r in rows(ap.parse_args().date):
+        if r["now"] is None:
+            print(f"{r['player']}|{r['market']} {r['side'][0]}{r['line']:g}|{r['price']}|{r['stake']}|not started|||||{r['sam_then']}|")
+            continue
+        need = (f"needs {r['need']:g}" if r["side"] == "over" else f"{r['need']:g} room") if r["status"] in ("live",) else r["status"]
+        print(f"{r['player']}|{r['market']} {r['side'][0]}{r['line']:g}|{r['price']}|{r['stake']}|{r['now']}|{need}|{r['clock']}|"
+              f"{r['score']}|{r['pf']} PF, {r['min']} min|{r['sam_then']}|{'' if r['sam_now'] is None else r['sam_now']}")
+
+
+if __name__ == "__main__":
+    main()
