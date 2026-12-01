@@ -8,7 +8,11 @@
 #                        board call (BETs, alt ladder, Unabated + Proj Model, Steam) with The Odds API as its fallback
 #                        (<= 25 credits per ET day), and a note / site rebuild.
 #   pregame.sh pull     the old API-first run (manual use / emergencies): API pull + the same board call.
-#   pregame.sh close    (6:30 PM ET) ONE Unabated call for closing prices / CLV, then a rebuild.
+#   pregame.sh scan     (every 45 min after the primary run until the last tip; firsttip.sh decides) ONE Unabated board
+#                        call: the free pregame +EV screen (Unabated consensus + CrazyNinja worst case, logged into every
+#                        algorithm like a paste). Never uses The Odds API (--max-credits 0).
+#   pregame.sh close    (6:30 PM ET) ONE Unabated call for closing prices / CLV, the RotoWire lineup re-check (flags any
+#                        of Tonight's bets whose player or teammate changed status), then a rebuild.
 # Nothing runs if there is no slate.
 cd /Users/sambucks/Documents/BettingProsAPI || exit 1
 PY=/Library/Frameworks/Python.framework/Versions/3.11/bin/python3
@@ -47,8 +51,11 @@ board_call() {
   elif [ "$1" = "pull" ]; then
     api_pull
     board_call
+  elif [ "$1" = "scan" ]; then
+    "$PY" bp_value.py --date "$D" --board --go --shortlist 20 --max-credits 0 | grep -E "BET|Daily counts|CrazyNinja|Unabated priced" | tail -8
   elif [ "$1" = "close" ]; then
     "$PY" bp_value.py --date "$D" --close --go | tail -6
+    "$PY" -m nbaprops.rules.lineupcheck --date "$D"
   fi
   [ -f "bp_props_$D.csv" ] && "$PY" bp_props.py --from-csv --date "$D" | tail -1
   "$PY" bp_site.py --publish | tail -1

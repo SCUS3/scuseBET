@@ -12,7 +12,8 @@ Python tools that price every FanDuel NBA player prop against BettingPros projec
 
 - **4:00 AM ET** `scripts/nightly.sh`: grade last night from free box scores, adapt the Sam score, rebuild notes and the site.
 - **One hour before the day's first tip** (`scripts/firsttip.sh` every 15 min → `scripts/pregame.sh primary`): the BettingPros cheat sheet is scraped headless (`nbaprops/sources/bp_scrape.py`; it must load 95%+ of the page's own prop total) and priced at FanDuel via SharpAPI; if that fails, one BettingPros API pull is the fallback. Then one Unabated board call (The Odds API fallback, at most 25 credits a day), rebuild and publish. One-time setup: `python3 -m nbaprops.sources.bp_scrape --login` and sign in to BettingPros in the window that opens. Results come from ESPN, so no requests are kept back.
-- **6:30 PM ET** `scripts/pregame.sh close`: one Unabated close call (CLV), rebuild.
+- **Every 45 min after that until the last tip** (`pregame.sh scan`): one free Unabated board call, a pregame +EV screen (Unabated consensus + CrazyNinja worst case) that logs new BETs into every algorithm without a paste.
+- **6:30 PM ET** `scripts/pregame.sh close`: one Unabated close call (CLV), then the RotoWire lineup re-check: any of Tonight's bets whose player is now Out/Doubtful/Questionable, or whose teammate was newly ruled out, is flagged under Tonight's bets.
 
 ## Rules v2.2 (from 11/28)
 

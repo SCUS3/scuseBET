@@ -21,7 +21,36 @@ from zoneinfo import ZoneInfo
 
 ET = ZoneInfo("America/New_York")
 LEAD_MIN = 60
+SCAN_MIN = 45                           # after the primary run: one free Unabated +EV scan every 45 min until the last tip
 EARLIEST = dt.time(10, 0)               # never before 10 AM ET (the cheat sheet fills in during the day)
+
+
+def last_open_tip(date):
+    """Latest start among games still scheduled (aware datetime), or None."""
+    from nbaprops.rules import halftime as H
+    tips = [dt.datetime.fromisoformat(str(g["tip"]).replace("Z", "+00:00")) for g in H.games(date)
+            if g.get("tip") and g.get("status") == "STATUS_SCHEDULED"]
+    return max(tips) if tips else None
+
+
+def scan_due(now=None):
+    """-> (run a scan now?, date, reason): only after today's primary run, while a game is still to tip, every SCAN_MIN."""
+    now = now or dt.datetime.now(ET)
+    date = now.date().isoformat()
+    try:
+        st = json.load(open(state_path(date)))
+    except (OSError, ValueError):
+        return False, date, "primary run not done yet"
+    if not str(st.get("started", "")).startswith("20"):
+        return False, date, "no primary run today"
+    last_tip = last_open_tip(date)
+    if last_tip is None or now >= last_tip.astimezone(ET):
+        return False, date, "no game left to tip"
+    prev = max([st["started"]] + st.get("scans", []))
+    since = (now - dt.datetime.fromisoformat(prev)).total_seconds() / 60
+    if since < SCAN_MIN:
+        return False, date, f"next scan in {SCAN_MIN - since:.0f} min"
+    return True, date, "scan due"
 
 
 def first_tip(date):
@@ -68,6 +97,16 @@ def main():
     tip_s = tip.astimezone(ET).strftime("%-I:%M %p ET") if tip else "–"
     start_s = start.strftime("%-I:%M %p ET") if start else "–"
     print(f"{date}: first tip {tip_s}, primary run at {start_s}: {why}")
+    if not run and why == "already ran today":
+        sr, _, swhy = scan_due()
+        print(f"  +EV scan: {swhy}")
+        if sr and not a.status:
+            st = json.load(open(state_path(date)))
+            st.setdefault("scans", []).append(dt.datetime.now(ET).isoformat())
+            json.dump(st, open(state_path(date), "w"))
+            from nbaprops.rules import ledger as L
+            subprocess.run(["/bin/bash", os.path.join(L.HERE, "scripts", "pregame.sh"), "scan"], check=False)
+        return
     if a.status or not run:
         return
     os.makedirs(os.path.dirname(state_path(date)), exist_ok=True)

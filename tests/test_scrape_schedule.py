@@ -27,3 +27,33 @@ def test_firsttip_due(monkeypatch, tmp_path):
     monkeypatch.setattr(F, "first_tip", lambda d: (dt.datetime(2026, 12, 6, 12, 0, tzinfo=F.ET), True))
     monkeypatch.setattr(F, "state_path", lambda d: str(tmp_path / "x.json"))
     assert F.due(dt.datetime(2026, 12, 6, 10, 30, tzinfo=F.ET))[3].hour == 11   # noon tip: run at 11
+
+
+def test_scan_due(monkeypatch, tmp_path):
+    import json
+    sp = tmp_path / "primary_run.json"
+    monkeypatch.setattr(F, "state_path", lambda d: str(sp))
+    monkeypatch.setattr(F, "last_open_tip", lambda d: dt.datetime(2026, 12, 1, 22, 0, tzinfo=F.ET))
+    now = dt.datetime(2026, 12, 1, 18, 30, tzinfo=F.ET)
+    assert F.scan_due(now)[0] is False                                    # no primary run yet
+    sp.write_text(json.dumps({"started": "2026-12-01T18:00:00-05:00"}))
+    assert F.scan_due(now)[0] is False                                    # 30 min after the primary run
+    assert F.scan_due(dt.datetime(2026, 12, 1, 18, 50, tzinfo=F.ET))[0] is True
+    sp.write_text(json.dumps({"started": "2026-12-01T18:00:00-05:00", "scans": ["2026-12-01T18:50:00-05:00"]}))
+    assert F.scan_due(dt.datetime(2026, 12, 1, 19, 10, tzinfo=F.ET))[0] is False
+    assert F.scan_due(dt.datetime(2026, 12, 1, 22, 5, tzinfo=F.ET))[0] is False   # last game tipped
+    sp.write_text(json.dumps({"started": "manual: skipped"}))
+    assert F.scan_due(dt.datetime(2026, 12, 1, 20, 0, tzinfo=F.ET))[0] is False
+
+
+def test_lineup_check_flags():
+    from nbaprops.rules import lineupcheck as LC
+    before = [{"name": "Ausar Thompson", "team": "DET", "status": ""}, {"name": "Kevin Huerter", "team": "DET", "status": ""},
+              {"name": "Jayson Tatum", "team": "BOS", "status": ""}]
+    now = [{"name": "Ausar Thompson", "team": "DET", "status": ""}, {"name": "Kevin Huerter", "team": "DET", "status": "Out"},
+           {"name": "Jayson Tatum", "team": "BOS", "status": "Ques"}]
+    bets = [{"player": "Ausar Thompson", "market": "AST", "side": "under", "line": 5.5, "stake": 0.2, "team": "DET"},
+            {"player": "Jayson Tatum", "market": "PTS", "side": "over", "line": 24.5, "stake": 0.4, "team": "BOS"}]
+    res = {r["player"]: r["flags"] for r in LC.check("2026-11-30", now_rw=now, before_rw=before, bets=bets)}
+    assert "teammate out: Kevin Huerter" in res["Ausar Thompson"][0] and "hurts an under" in res["Ausar Thompson"][0]
+    assert res["Jayson Tatum"] == ["player now Questionable"]

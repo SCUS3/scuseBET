@@ -293,6 +293,14 @@ def write_top_by_market(rows: list[dict], date: str, n: int = 10, kelly_note: st
         tot, pre, scaled = _tn.totals(tball)
         how = "trimmed lowest Sam score first" if date >= bp_learn.SAM_START else "scaled"
         lines += [f"**Total {tot:.2f}u on {len(tb)} props" + (f" ({how}: {pre:.2f}u -> nightly cap {_tn.C.NIGHT_CAP:g}u)" if scaled else "") + "**", ""]
+        try:                                           # 6:30 PM lineup re-check (RotoWire): changes since the board's snapshot
+            from nbaprops.rules import lineupcheck as _LC
+            _lc = _LC.load(date)
+        except Exception:  # noqa: BLE001
+            _lc = None
+        if _lc:
+            lines += [f"**Lineup re-check ({_lc['at']}):** " + ("no changes for Tonight's bets." if not _lc["flags"] else
+                      " · ".join(f"⚠️ {f['player']} {f['market']} {f['side']} {f['line']:g}: {', '.join(f['flags'])}" for f in _lc["flags"])), ""]
         lines += md_table([("#", "r"), ("Player", "l"), ("Mkt", "l"), ("Side", "l"), ("Line", "r"), ("BP", "c"), ("BP proj", "r"),
                            ("Gap", "r"), ("FD", "r"), ("Entry EV", "r"), ("DvP", "r"), ("Stake" + ("" if show_sc else " ▼"), "r")]
                           + ([("Sam score ▼", "r")] if show_sc else []) + ([("Check", "l")] if show_chk else []), body)
