@@ -1,6 +1,7 @@
 """Tonight's bets, checked against the CURRENT box score (owner, 11/30: "pull up the box score for each before the final
-rating"). For every staked prop: the stat now vs. the line, clock, score margin, fouls, minutes (ESPN, free), and the live
-Sam score re-computed from that state at the prop's latest pasted price. Pregame props whose game hasn't started show
+rating"). For every staked prop: the stat now vs. the line, clock, score margin, fouls, minutes (ESPN, free), BettingPros'
+pregame projection, a projection from the current stats (stat now + pregame projection x share of the game left), and the
+live Sam score re-computed from that state at the prop's latest pasted price. Pregame props whose game hasn't started show
 'not started'. Display only: stakes and records are not changed here.
 
     python3 -m nbaprops.rules.betsnow [--date YYYY-MM-DD]
@@ -28,6 +29,7 @@ def rows(date):
             for k, p in H.half_box(g["id"]).items():
                 finals[k] = (p, g)
     names = S.names_map(date)
+    from nbaprops.pricing import projctx as P
     out = []
     for x in T.build(date):
         if (x.get("stake") or 0) <= 0:
@@ -36,6 +38,11 @@ def rows(date):
         lv = stats.get(k) or finals.get(k)
         r = {"player": x["player"], "market": x["market"], "side": x["side"], "line": x["line"], "stake": x["stake"],
              "price": x.get("price_now") or x.get("price"), "live": bool(x.get("live")), "sam_then": x.get("score")}
+        try:
+            r["proj"] = P.context(date, x["player"], x["market"], x["side"], float(x["line"])).get("proj")
+        except Exception:  # noqa: BLE001
+            r["proj"] = None
+        r["proj_now"] = None
         if not lv:
             r.update(now=None, status="not started", sam_now=None)
             out.append(r)
@@ -52,6 +59,8 @@ def rows(date):
         base.update(live_now=now, min=p.get("MIN"), pf=p.get("PF"), margin=g.get("margin"), period=g.get("period"),
                     elapsed=el, live_parts="")
         sc = LP.live_sam(base)[0] if not done else None
+        if r["proj"] is not None:                          # stat now + the projection's rate over the game time left
+            r["proj_now"] = round(now if done else now + float(r["proj"]) * max(0.0, 48 - el) / 48, 1)
         need = (x["line"] + 0.5 - now) if x["side"] == "over" else (x["line"] - now)
         r.update(now=now, need=need, clock=g.get("detail") or "", margin=g.get("margin"), pf=p.get("PF"), min=p.get("MIN"),
                  status=res or ("final" if done else "live"), sam_now=sc, score=" - ".join(f"{t} {v}" for t, v in g.get("score", {}).items()))
@@ -62,13 +71,19 @@ def rows(date):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--date", default=dt.datetime.now(ET).date().isoformat())
+    fmt = lambda v: "–" if v is None else f"{float(v):g}"   # noqa: E731
     for r in rows(ap.parse_args().date):
+        lean = ""
+        if r.get("proj_now") is not None:
+            lean = "on track" if (r["proj_now"] > r["line"]) == (r["side"] == "over") else "behind"
         if r["now"] is None:
-            print(f"{r['player']}|{r['market']} {r['side'][0]}{r['line']:g}|{r['price']}|{r['stake']}|not started|||||{r['sam_then']}|")
+            print(f"{r['player']}|{r['market']} {r['side'][0]}{r['line']:g}|{r['price']}|{r['stake']}|not started|||||"
+                  f"{fmt(r.get('proj'))}|–|{r['sam_then']}|")
             continue
         need = (f"needs {r['need']:g}" if r["side"] == "over" else f"{r['need']:g} room") if r["status"] in ("live",) else r["status"]
         print(f"{r['player']}|{r['market']} {r['side'][0]}{r['line']:g}|{r['price']}|{r['stake']}|{r['now']}|{need}|{r['clock']}|"
-              f"{r['score']}|{r['pf']} PF, {r['min']} min|{r['sam_then']}|{'' if r['sam_now'] is None else r['sam_now']}")
+              f"{r['score']}|{r['pf']} PF, {r['min']} min|{fmt(r.get('proj'))}|{fmt(r.get('proj_now'))} {lean}|{r['sam_then']}|"
+              f"{'' if r['sam_now'] is None else r['sam_now']}")
 
 
 if __name__ == "__main__":
