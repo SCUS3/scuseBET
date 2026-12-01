@@ -507,11 +507,13 @@ def live_parts(r, prev=None):
             proj = _P.context(r["date"], r["player"], r["market"], r["side"], float(r["line"])).get("proj")
         except Exception:  # noqa: BLE001
             proj = None
+    if r.get("side") == "under" and None not in (proj, now) and now >= proj:
+        f["proj"] = 0.0                                 # already past his own projection: it no longer backs the under
     if None in (proj, line, now, el) or el <= 0 or t not in ("agrees", "lean agrees"):
         f["discount"] = 0.5 if t not in ("disagrees", "lean disagrees") else 0.0
-    else:                                              # behind the projection's pace (over) / ahead of it (under) = a discount
-        pace = proj * min(el, 48) / 48
-        behind = (pace - now) / max(proj, 1) if r["side"] == "over" else (now - pace) / max(proj, 1)
+    else:                                              # behind the projection's pace = a discount for an OVER (slow start,
+        pace = proj * min(el, 48) / 48                 # longer price) and more room for an UNDER; ahead of pace = neither
+        behind = (pace - now) / max(proj, 1)
         f["discount"] = max(0.0, min(0.5 + behind * 2.5, 1.0))
     m = _num(r.get("margin"))
     per = _num(r.get("period")) or 0

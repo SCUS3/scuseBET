@@ -11,5 +11,16 @@
  ],
  "2026-11-28": [
   "Rules v2.2: CNO screener joins Tonight's bets; Triple green retired (now the DvP dot on Your rule); the Sam score stops holding props out until 200 graded props have a score (it still ranks and trims); 2 of 3 counts only pairs with +EV (Proj Model + DvP pairs were 91-84, -13.3u); new research records Steam (+EV with the fair moving your way) and Live +EV (each live prop once); 10%+ EV stays research; Reddit paused."
+ ],
+ "2026-11-29": [
+  "Live Sam score v1: live rows get their own parts - CrazyNinja EV 25, Projection Model agrees 20, slow start the projection still backs (a discount) 15, close game 15, no foul trouble 10, normal minutes (benched = minutes frozen while the clock runs) 10, books 5. Weights adapt nightly from graded live rows (after 40 with parts, by n/(n+200)). Tatum o24.5 live (4 pts mid 2nd Q, proj 25, +4%, 5-point game) scores 90.5 (A).",
+  "The projection decides the side: BettingPros' over/under label is ignored (it showed 'under' with an 8.0 projection on Murphy R+A 7.5); a projection exactly on the line has no side.",
+  "CNO screener: for 3PM a line one make off FanDuel's main is an alt (was 2.0 for every market), so alt threes rungs stay out of the screener and Tonight's bets.",
+  "Live pastes run through every algorithm (Your rule, CNO screener, 2 of 3, All +EV, 10%+), with their own live records; \u26a1 marks a live row that meets one. Backfilled: Your rule (live) 30-16, +20.92u.",
+  "Live pastes are staked in Tonight's bets: Your rule or CNO screener at the live price, EV +2%+, live Sam 65+ (B or better); \u00bcK at the latest paste, same player/game/night caps, graded into the Tonight's bets record."
+ ],
+ "2026-11-30": [
+  "Schedule: the primary board is a headless scrape of BettingPros' cheat sheet one hour before the first tip (API pull only as fallback), then free Unabated +EV scans every 45 min until the last tip, and a RotoWire lineup re-check at 6:30 PM that flags Tonight's bets with a status change (first catch: Ausar Thompson u5.5 after Huerter and Reed were ruled out).",
+  "Live Sam, unders: the Projection Model only backs an under while the player is still below his projection, and a fast start counts against it (less room), not as a discount. Coby White u24.5 (20 pts vs an 18 projection) scored 90 under the old rule and lost; it now scores about 55 (C) and would not be staked."
  ]
 }

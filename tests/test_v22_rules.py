@@ -175,3 +175,16 @@ def test_live_game_part_is_side_aware(monkeypatch):
          "books": "8", "bp_proj": "18", "live_now": "20", "elapsed": "34", "margin": "18", "period": "3", "pf": "0", "min": "24"}
     assert LP.live_parts(dict(r, side="under"))["game"] == 1.0      # blowout helps an under
     assert LP.live_parts(dict(r, side="over"))["game"] == 0.0       # and hurts an over
+
+
+def test_live_under_past_projection_scores_low(monkeypatch):
+    from nbaprops.rules import livepastes as LP
+    monkeypatch.setattr(LP, "tags", lambda r: ("agrees", None))
+    white = {"date": "2026-11-30", "player": "Coby White", "market": "PTS", "side": "under", "line": "24.5", "odds": "-140",
+             "ev": "3.66", "fair": "-153", "books": "8", "bp_proj": "18", "live_now": "20", "elapsed": "34", "margin": "18",
+             "period": "3", "pf": "0", "min": "24"}
+    p = LP.live_parts(white)
+    assert p["proj"] == 0.0 and p["discount"] == 0.0           # past his projection, ahead of pace
+    assert LP.live_sam(white)[0] < 65                             # no longer a live bet (was 90)
+    slow = dict(white, live_now="8")                              # same under with a slow start: lots of room
+    assert LP.live_parts(slow)["proj"] == 1.0 and LP.live_parts(slow)["discount"] == 1.0
