@@ -517,6 +517,8 @@ def live_parts(r, prev=None):
     per = _num(r.get("period")) or 0
     if m is None:
         f["game"] = 0.5
+    elif r.get("side") == "under":                      # unders: a blowout benches the starters (helps); a close game
+        f["game"] = 0.6 if m <= 8 else 0.8 if m <= 12 else 1.0   # keeps them on the floor (owner, 11/30: Coby White u24.5)
     else:
         f["game"] = 1.0 if m <= 8 else 0.7 if m <= 12 else 0.35 if m <= 16 else 0.0
         if per >= 4 and m > 12:

@@ -166,3 +166,12 @@ def test_live_bet_uses_newest_paste_across_algorithms(monkeypatch):
     monkeypatch.setattr(LP, "tags", lambda r: ("agrees", None))
     monkeypatch.setattr(LP, "live_sam", lambda r, prev=None: (81.6, "A"))
     assert T.live_candidates("2026-11-30") == []          # newest paste is +0.6%: under the +2% bar, not staked
+
+
+def test_live_game_part_is_side_aware(monkeypatch):
+    from nbaprops.rules import livepastes as LP
+    monkeypatch.setattr(LP, "tags", lambda r: ("agrees", None))
+    r = {"date": "2026-11-30", "player": "Coby White", "market": "PTS", "line": "24.5", "odds": "-140", "ev": "3.66",
+         "books": "8", "bp_proj": "18", "live_now": "20", "elapsed": "34", "margin": "18", "period": "3", "pf": "0", "min": "24"}
+    assert LP.live_parts(dict(r, side="under"))["game"] == 1.0      # blowout helps an under
+    assert LP.live_parts(dict(r, side="over"))["game"] == 0.0       # and hurts an over
