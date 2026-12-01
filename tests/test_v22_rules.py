@@ -152,3 +152,17 @@ def test_live_ev_capped_by_fair():
     assert LP.ev_pct(glitch) < 0                      # its own fair says -EV
     ok = {"odds": "-110", "fair": "-120", "ev": "4.20"}
     assert 3.5 < LP.ev_pct(ok) <= 4.2
+
+
+def test_live_bet_uses_newest_paste_across_algorithms(monkeypatch):
+    from nbaprops.rules import livepastes as LP
+    from nbaprops.rules import tonight as T
+    base = {"date": "2026-11-30", "player": "Alperen Sengun", "market": "PTS", "side": "over", "line": "14.5", "books": "5",
+            "game": "LAL @ HOU"}
+    old = dict(base, at="2026-12-01T01:00:00Z", odds="-320", ev="3.44", fair="-372")
+    new = dict(base, at="2026-12-01T01:10:00Z", odds="-310", ev="0.63", fair="-318")
+    monkeypatch.setattr(LP, "algo_rows", lambda d, latest=False: {"rule": [new if latest else old], "scr": [old]})
+    monkeypatch.setattr(LP, "read", lambda d=None: [old, new])
+    monkeypatch.setattr(LP, "tags", lambda r: ("agrees", None))
+    monkeypatch.setattr(LP, "live_sam", lambda r, prev=None: (81.6, "A"))
+    assert T.live_candidates("2026-11-30") == []          # newest paste is +0.6%: under the +2% bar, not staked

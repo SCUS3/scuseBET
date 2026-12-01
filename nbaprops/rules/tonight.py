@@ -105,7 +105,16 @@ def live_candidates(date: str) -> list[dict]:
     for k in LIVE_SRC:
         for r in first.get(k) or []:
             groups.setdefault((norm(r["player"]), r["market"], r["side"], L._num(r["line"])), []).append((k, r))
-    lat = {(norm(r["player"]), r["market"], r["side"], L._num(r["line"])): r for k in LIVE_SRC for r in latest.get(k) or []}
+    lat: dict = {}                                       # the most recent paste of each prop across both algorithms
+    for k in LIVE_SRC:
+        for r in latest.get(k) or []:
+            kk = (norm(r["player"]), r["market"], r["side"], L._num(r["line"]))
+            if kk not in lat or r["at"] > lat[kk]["at"]:
+                lat[kk] = r
+    for r in LP.read(date):                              # a newer paste that no longer qualifies anywhere still wins
+        kk = (norm(r["player"]), r["market"], r["side"], L._num(r["line"]))
+        if kk in lat and r["at"] > lat[kk]["at"]:
+            lat[kk] = r
     out = []
     for key, g in groups.items():
         r = lat.get(key) or min((x[1] for x in g), key=lambda r: r["at"])   # the latest qualifying paste: the price you can get
