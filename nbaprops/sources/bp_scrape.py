@@ -108,6 +108,20 @@ def save(date, res) -> str:
     return rows_p
 
 
+def earlier_complete(date, max_age_h=10):
+    """Today's saved scrape if it was complete (95%+ of the page total) and is under max_age_h old (e.g. a scrape done in
+    your own Chrome), else None. The scheduled run uses it when its own headless scrape comes up short."""
+    _, meta_p = _paths(date)
+    try:
+        m = json.load(open(meta_p))
+    except (OSError, ValueError):
+        return None
+    if not m.get("total") or (m.get("on_page") or 0) < 0.95 * m["total"]:
+        return None
+    age = (dt.datetime.now(dt.UTC) - dt.datetime.fromisoformat(m["scraped_at"].replace("Z", "+00:00"))).total_seconds() / 3600
+    return m if age <= max_age_h else None
+
+
 def to_page_rows(lines) -> list[dict]:
     """Scrape lines -> the cheat-sheet importer's row dicts (bp_page). The side comes from the projection vs the line;
     BettingPros' label is used only when the projection sits exactly on the line (owner, 11/29)."""
@@ -185,7 +199,14 @@ def main():
         login()
         return
     res = scrape(a.date, headed=a.headed)
-    save(a.date, res)
+    keep = earlier_complete(a.date)
+    if keep and not (res["total"] and (res["on_page"] or 0) >= 0.95 * res["total"]):
+        print(f"Headless scrape incomplete ({res['on_page']} of {res['total']}); using today's complete scrape from "
+              f"{keep['scraped_at']} ({keep['source']}, {keep['on_page']} of {keep['total']})")
+        rows_p, _ = _paths(a.date)
+        res = dict(keep, rows=[ln.rstrip("\n") for ln in open(rows_p) if ln.strip()])
+    else:
+        save(a.date, dict(res, source="headless"))
     usable = len(to_page_rows(res["rows"]))
     print(f"Scrape {a.date}: page total {res['total']}, loaded {res['on_page']} ({'complete' if res['complete'] else 'INCOMPLETE'}), "
           f"{res['unique']} unique rows, {usable} usable props (steals/blocks skipped), {res['steps']} scrolls, {res['seconds']} s")

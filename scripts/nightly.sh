@@ -11,6 +11,9 @@ D=${1:-$(TZ=America/New_York date -v-1d +%Y-%m-%d)}
   "$PY" bp_halftime.py --grade "$D"
   "$PY" -m nbaprops.rules.livepastes --grade "$D"
   "$PY" -m nbaprops.pricing.samfit --adapt --date "$D"
+  if [ "$(TZ=America/New_York date +%d)" = "01" ]; then   # monthly recap for the month that just ended (owner, 12/01)
+    "$PY" -m nbaprops.rules.monthly
+  fi
   "$PY" bp_props.py --weekly --date "$D" > /dev/null && echo "weekly_$D.md written"
   if [ -f "bp_props_$D.csv" ]; then "$PY" bp_props.py --from-csv --date "$D" | tail -3; fi
   T=$(TZ=America/New_York date -v+1d -j -f %Y-%m-%d "$D" +%Y-%m-%d)          # today's slip: last night's results on top

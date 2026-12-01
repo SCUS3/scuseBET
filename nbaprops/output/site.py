@@ -244,7 +244,8 @@ from Google Fonts, which may log visits under their own privacy policies.</div>
 def page(title, active, body, updated, chips=()):
     cur = ' aria-current="page"'
     nav = "".join(f'<a href="{href}"{cur if active == key else ""}>{label}</a>'
-                  for key, href, label in (("index", "index.html", "Tonight"), ("records", "records.html", "Records")))
+                  for key, href, label in (("index", "index.html", "Tonight"), ("records", "records.html", "Records"),
+                                           ("monthly", "monthly.html", "Monthly")))
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow"><title>{e(title)}</title>
@@ -371,7 +372,7 @@ def render_learns():
 def render_404(updated):
     """Not-found page: a wrong-case address (phones capitalise typed URLs, e.g. /Records) goes to the right page."""
     fix = ('<script>(function(){var p=location.pathname,l=p.toLowerCase().replace(/\\/+$/,"");'
-           'var known={"/records":1,"/records.html":1,"/v1":1,"/v1.html":1,"/index.html":1,"":1};'
+           'var known={"/records":1,"/records.html":1,"/monthly":1,"/monthly.html":1,"/v1":1,"/v1.html":1,"/index.html":1,"":1};'
            'if(p!==l&&known[l]!==undefined){location.replace((l||"/")+location.hash);}})();</script>')
     body = (fix + '<section class="card"><h1>Page not found</h1><p class="lede">That address isn\'t on ScuseBET. '
             'Addresses are lowercase, for example scusebet.github.io/records.html.</p>'
@@ -391,6 +392,55 @@ def render_records(v2, days, v1_link, updated, title="Records", note="", learns_
     chips = (("nights", "Night by night"), ("records", "Every record")) + ((("learns", "Daily learns"),) if learns_html else ()) + \
         ((("archive", "v1 archive"),) if v1_link else ())
     return page(f"ScuseBET {title}", "records", body, updated, chips=chips)
+
+
+def _md_html(md):
+    """Small Markdown -> HTML for the monthly recaps: headings, pipe tables, bullet lists, bold, italics, paragraphs."""
+    import re as _re
+    def inline(t):
+        t = e(t)
+        t = _re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", t)
+        return _re.sub(r"(?<![\w*])_(.+?)_(?![\w*])", r"<i>\1</i>", t)
+    out, lines, i = [], md.splitlines(), 0
+    while i < len(lines):
+        ln = lines[i]
+        if ln.startswith("|") and i + 1 < len(lines) and set(lines[i + 1].replace("|", "").strip()) <= set("-: "):
+            head = [c.strip() for c in ln.strip("|").split("|")]
+            i += 2
+            body = []
+            while i < len(lines) and lines[i].startswith("|"):
+                body.append([c.strip() for c in lines[i].strip("|").split("|")])
+                i += 1
+            out.append('<div class="held-scroll"><table><thead><tr>' + "".join(f"<th>{inline(h)}</th>" for h in head) + "</tr></thead><tbody>"
+                       + "".join("<tr>" + "".join(f"<td>{inline(c)}</td>" for c in r) + "</tr>" for r in body) + "</tbody></table></div>")
+            continue
+        if ln.startswith("- "):
+            items = []
+            while i < len(lines) and lines[i].startswith("- "):
+                items.append(f"<li>{inline(lines[i][2:])}</li>")
+                i += 1
+            out.append("<ul>" + "".join(items) + "</ul>")
+            continue
+        if ln.startswith("## "):
+            out.append(f"<h3>{inline(ln[3:])}</h3>")
+        elif ln.startswith("# "):
+            out.append(f"<h2>{inline(ln[2:])}</h2>")
+        elif ln.strip():
+            out.append(f"<p>{inline(ln)}</p>")
+        i += 1
+    return "\n".join(out)
+
+
+def render_monthly(updated):
+    """Every monthly recap (history/monthly/recap_YYYY-MM.md), newest first."""
+    import glob as _glob
+    paths = sorted(_glob.glob(os.path.join(L.HERE, "history", "monthly", "recap_*.md")), reverse=True)
+    if not paths:
+        body = '<section class="card"><h2>Monthly recaps</h2><p>The first recap is written on the 1st of next month.</p></section>'
+    else:
+        body = "".join(f'<section class="card" id="m{os.path.basename(p)[6:13]}">{_md_html(open(p).read())}</section>' for p in paths)
+    return page("Monthly recaps", "monthly", body, updated,
+                chips=[(f"m{os.path.basename(p)[6:13]}", os.path.basename(p)[6:13]) for p in paths])
 
 
 def build(date=None) -> list[str]:
@@ -416,6 +466,7 @@ def build(date=None) -> list[str]:
                                        '<a href="v1.html">v1 archive</a>.</p></section>', updated, learns_html=render_learns()),
         "v1.html": render_records(records("v1"), daily("v1"), "", updated, title="v1 archive",
                                   note="Results under the first rule set, before November 24. Kept public for the full history."),
+        "monthly.html": render_monthly(updated),
         "robots.txt": "User-agent: *\nDisallow: /\n",
         "404.html": render_404(updated),
     }

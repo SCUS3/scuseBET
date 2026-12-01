@@ -1175,12 +1175,9 @@ PERIOD_RECORDS = [("Tonight's bets (what you bet)", None), ("Your rule", {"my_ru
                   ("Live + Proj Model", "live_pm"), ("Live + Proj Model + DvP", "live_pmdvp")]
 
 
-def period_records(date: str) -> list[dict]:
-    """For the slip on `date`: each record's last night (date - 1), last 7 nights and all-time (v2, from 11/24).
-    Same counting as the Record tab: only plays logged before tip, each prop once per record."""
-    import datetime as _dt
-    d = _dt.date.fromisoformat(date)
-    last, wk = (d - _dt.timedelta(days=1)).isoformat(), (d - _dt.timedelta(days=7)).isoformat()
+def record_pairs(date: str) -> list[tuple[str, list]]:
+    """[(label, [(graded row, clv), ...])] for every PERIOD_RECORDS record, slates before `date` (v2). Same counting as
+    the Record tab: only plays logged before tip, each prop once per record."""
     led = [r for r in _read(LEDGER) if in_version(r, "v2") and r["date"] < date]
     counted, clv = counted_flags(led)
     graded = [(r, v) for r, ok, v in zip(led, counted, clv) if ok and r.get("result") in ("W", "L", "P")]
@@ -1201,7 +1198,7 @@ def period_records(date: str) -> list[dict]:
             t = "none"
         return t in ("agrees", "lean agrees"), _P.dvp_effect(r["side"], _P.dvp_of(r["date"], r["player"], r["market"])) == "helps"
     live_t = [(r, v) + _live_tags(r) for r, v in live]
-    out = []
+    res = []
     for label, keys in PERIOD_RECORDS:
         if keys is None:
             pairs = tb
@@ -1219,10 +1216,24 @@ def period_records(date: str) -> list[dict]:
             if keys == {"two_of_three"}:
                 pairs = [(r, v) for r, v in pairs if r.get("fair_src") != "BP+DvP"]
             pairs = _uniq(pairs)
-        row = {"label": label}
-        for name, lo in (("last", last), ("week", wk), ("all", "0000")):
-            sub = [(r, v) for r, v in pairs if lo <= r["date"] and (name != "last" or r["date"] == last)]
-            row[name] = dict(_summ([r for r, _ in sub], [v for _, v in sub]), n=len(sub))
+        res.append((label, pairs))
+    return res
+
+
+def summarize(pairs, lo="0000", hi="9999"):
+    """Record summary (W-L-P, units, ¼K, CLV...) for the pairs with lo <= date <= hi."""
+    sub = [(r, v) for r, v in pairs if lo <= r["date"] <= hi]
+    return dict(_summ([r for r, _ in sub], [v for _, v in sub]), n=len(sub))
+
+
+def period_records(date: str) -> list[dict]:
+    """For the slip on `date`: each record's last night (date - 1), last 7 nights and all-time (v2, from 11/24)."""
+    import datetime as _dt
+    d = _dt.date.fromisoformat(date)
+    last, wk = (d - _dt.timedelta(days=1)).isoformat(), (d - _dt.timedelta(days=7)).isoformat()
+    out = []
+    for label, pairs in record_pairs(date):
+        row = {"label": label, "last": summarize(pairs, last, last), "week": summarize(pairs, wk), "all": summarize(pairs)}
         if row["all"]["n"]:
             out.append(row)
     return out

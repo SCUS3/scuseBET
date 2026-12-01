@@ -65,3 +65,23 @@ def test_lineup_check_flags_out_player_without_change():
     bets = [{"player": "Aaron Gordon", "market": "AST", "side": "over", "line": 2.5, "stake": 0.59, "team": "DEN"}]
     res = LC.check("2026-11-30", now_rw=rw, before_rw=rw, bets=bets)
     assert res and res[0]["flags"][0] == "player Out"
+
+
+def test_monthly_bounds_and_md():
+    from nbaprops.output import site as SITE
+    from nbaprops.rules import monthly as M
+    assert M.bounds("2026-11") == ("2026-11-01", "2026-11-30", "2026-12-01")
+    assert M.bounds("2027-02")[1] == "2027-02-28"
+    html = SITE._md_html("# T\n\n| A | B |\n| --: | :- |\n| 1 | **x** |\n\n- one\n- two")
+    assert "<h2>T</h2>" in html and "<td><b>x</b></td>" in html and html.count("<li>") == 2
+
+
+def test_earlier_complete_scrape(tmp_path, monkeypatch):
+    import json
+    meta = tmp_path / "meta.json"
+    monkeypatch.setattr(S, "_paths", lambda d: (str(tmp_path / "rows.txt"), str(meta)))
+    now = dt.datetime.now(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    meta.write_text(json.dumps({"total": 880, "on_page": 870, "scraped_at": now, "source": "chrome"}))
+    assert S.earlier_complete("2026-12-01")["source"] == "chrome"
+    meta.write_text(json.dumps({"total": 880, "on_page": 500, "scraped_at": now}))
+    assert S.earlier_complete("2026-12-01") is None              # incomplete: not reused
