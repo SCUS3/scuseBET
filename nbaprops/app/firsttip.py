@@ -23,6 +23,7 @@ ET = ZoneInfo("America/New_York")
 LEAD_MIN = 60
 SCAN_MIN = 45                           # after the primary run: one free Unabated +EV scan every 45 min until the last tip
 EARLIEST = dt.time(10, 0)               # never before 10 AM ET (the cheat sheet fills in during the day)
+EARLY = dt.time(12, 0)                  # the early run for the site (owner, 12/01: "12 PM for early bettors")
 
 
 def last_open_tip(date):
@@ -89,10 +90,40 @@ def due(now=None):
     return True, date, tip, start, "due"
 
 
+def early_path(date):
+    return state_path(date).replace("primary_run.json", "early_run.json")
+
+
+def early_due(now=None):
+    """-> (run the 12 PM early run now?, date, reason): once a day, from 12 PM ET, only if the day has games and the run
+    before first tip is still more than 30 minutes away (on a noon-tip day the primary run covers it)."""
+    now = now or dt.datetime.now(ET)
+    date = now.date().isoformat()
+    if os.path.exists(early_path(date)):
+        return False, date, "early run done"
+    if now.time() < EARLY:
+        return False, date, f"early run at {EARLY:%-I:%M %p} ET"
+    tip, open_ = first_tip(date)
+    if tip is None or not open_:
+        return False, date, "no games to come"
+    start = tip.astimezone(ET) - dt.timedelta(minutes=LEAD_MIN)
+    if now >= start - dt.timedelta(minutes=30):
+        return False, date, "the run before first tip is close; skipped"
+    return True, date, "early run due"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--status", action="store_true")
     a = ap.parse_args()
+    er, edate, ewhy = early_due()
+    print(f"{edate}: early run: {ewhy}")
+    if er and not a.status:
+        os.makedirs(os.path.dirname(early_path(edate)), exist_ok=True)
+        json.dump({"started": dt.datetime.now(ET).isoformat()}, open(early_path(edate), "w"))
+        from nbaprops.rules import ledger as L
+        subprocess.run(["/bin/bash", os.path.join(L.HERE, "scripts", "pregame.sh"), "early"], check=False)
+        return
     run, date, tip, start, why = due()
     tip_s = tip.astimezone(ET).strftime("%-I:%M %p ET") if tip else "–"
     start_s = start.strftime("%-I:%M %p ET") if start else "–"

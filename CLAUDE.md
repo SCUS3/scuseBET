@@ -27,6 +27,7 @@ tip** (ESPN, free; never before 10 AM ET). The primary run:
 - **Fallback:** if the scrape fails or is incomplete, ONE BettingPros API pull (`--unfiltered-props`, the whole daily
   allowance left: 100 per UTC day minus anything used; owner, 2026-11-28: "use all of the daily allowed").
 - Then ONE Unabated board call (`--max-credits` per the Odds API cap below) and a note / site rebuild and publish.
+**12 PM early run** (owner, 2026-12-01: "make first bettingpros free scrape 12pm for early bettors"): `pregame.sh early` once a day at 12 PM ET (skipped when the run before first tip is within 30 min): the same headless scrape (a partial scrape is still used; never an API fallback), SharpAPI FanDuel prices, ONE free Unabated board call (`--max-credits 0`), publish. **Every BettingPros scrape is followed by a free Unabated board call** (owner, 2026-12-01: "if free, run unabated after each bettingpros scrape"), including scrapes done in Chrome by hand.
 **Pregame +EV scans** (owner, 2026-11-30: option 3): after the primary run, `pregame.sh scan` every 45 min until the last game tips: ONE Unabated board call each (free, `--max-credits 0`, never The Odds API), the free stand-in for CrazyNinja's screener (Unabated consensus + CNO worst case), logged into every algorithm.
 `close` at 6:30 PM ET: one Unabated close call, then the RotoWire lineup re-check (free; flags Tonight's bets whose player or a teammate changed status).
 The 2 PM BettingPros API pull is no longer scheduled (`pregame.sh pull` stays for manual use).

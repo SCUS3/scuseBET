@@ -85,3 +85,15 @@ def test_earlier_complete_scrape(tmp_path, monkeypatch):
     assert S.earlier_complete("2026-12-01")["source"] == "chrome"
     meta.write_text(json.dumps({"total": 880, "on_page": 500, "scraped_at": now}))
     assert S.earlier_complete("2026-12-01") is None              # incomplete: not reused
+
+
+def test_early_due(monkeypatch, tmp_path):
+    monkeypatch.setattr(F, "early_path", lambda d: str(tmp_path / "early_run.json"))
+    monkeypatch.setattr(F, "first_tip", lambda d: (dt.datetime(2026, 12, 2, 19, 0, tzinfo=F.ET), True))
+    assert F.early_due(dt.datetime(2026, 12, 2, 11, 50, tzinfo=F.ET))[0] is False      # before noon
+    assert F.early_due(dt.datetime(2026, 12, 2, 12, 5, tzinfo=F.ET))[0] is True
+    monkeypatch.setattr(F, "first_tip", lambda d: (dt.datetime(2026, 12, 6, 13, 0, tzinfo=F.ET), True))
+    assert F.early_due(dt.datetime(2026, 12, 6, 12, 5, tzinfo=F.ET))[0] is False      # 1 PM tip: primary covers it
+    (tmp_path / "early_run.json").write_text("{}")
+    monkeypatch.setattr(F, "first_tip", lambda d: (dt.datetime(2026, 12, 2, 19, 0, tzinfo=F.ET), True))
+    assert F.early_due(dt.datetime(2026, 12, 2, 13, 0, tzinfo=F.ET))[0] is False      # once a day

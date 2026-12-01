@@ -194,6 +194,8 @@ def main():
     ap.add_argument("--board", action="store_true", help="also build today's board (+ SharpAPI FanDuel prices)")
     ap.add_argument("--headed", action="store_true")
     ap.add_argument("--min-rows", type=int, default=150, help="fewer usable props than this = failed (exit 2)")
+    ap.add_argument("--allow-partial", action="store_true",
+                    help="12 PM early run: build the board even from an incomplete scrape (marked partial), never fail over")
     a = ap.parse_args()
     if a.login:
         login()
@@ -214,8 +216,10 @@ def main():
         print(f"Scrape too thin ({usable} < {a.min_rows}): failed")
         raise SystemExit(2)
     if res["total"] and (res["on_page"] or 0) < 0.95 * res["total"]:
-        print(f"Scrape INCOMPLETE: {res['on_page']} of {res['total']} props loaded (logged out? run --login once); not used")
-        raise SystemExit(3)
+        if not a.allow_partial:
+            print(f"Scrape INCOMPLETE: {res['on_page']} of {res['total']} props loaded (logged out? run --login once); not used")
+            raise SystemExit(3)
+        print(f"Scrape partial ({res['on_page']} of {res['total']}): early board built from it; the run before first tip refreshes it")
     if a.board:
         path, n_fd = build_board(a.date)
         print(f"Board: {path} ({n_fd} FanDuel-priced via SharpAPI)")

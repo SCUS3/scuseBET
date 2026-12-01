@@ -115,12 +115,13 @@ def to_board(rows: list[dict], date: str, include_started: bool = False) -> str:
     for e in sb.get("events", []):
         comp = (e.get("competitions") or [{}])[0]
         abbr = frozenset(c["team"]["abbreviation"] for c in comp.get("competitors", []))
-        games[abbr] = (e["date"].replace("Z", ":00Z") if len(e["date"]) == 17 else e["date"], e.get("status", {}).get("type", {}).get("name"))
+        games[abbr] = (e["date"].replace("Z", ":00Z") if len(e["date"]) == 17 else e["date"], e.get("status", {}).get("type", {}).get("name"),
+                       e.get("id"))
     now = L.utc_now()
     out = []
     for r in rows:
         a, h = [ESPN_TEAM.get(t.strip(), t.strip()) for t in r["game"].split("@")]
-        tip, status = games.get(frozenset({a, h}), (None, None))
+        tip, status, espn_id = games.get(frozenset({a, h}), (None, None, None))
         if status and status != "STATUS_SCHEDULED" and not include_started:
             continue
         gap = r["bp_proj"] - r["line"]
@@ -129,7 +130,8 @@ def to_board(rows: list[dict], date: str, include_started: bool = False) -> str:
                     "price_book": r["price_book"], "price_is_fanduel": r["price_book"] == "FanDuel", "bp_proj": r["bp_proj"],
                     "diff": round(gap, 2), "pct_gap": round(100 * gap / r["line"], 1) if r["line"] else None,
                     "bp_line": r["line"], "noproj": False, "bp_rec_side": r["bp_rec_side"], "bp_book": r["price_book"],
-                    "opp_rank_raw": r["opp_rank_raw"], "dvp_softness": r["dvp_softness"], "event_id": "", "tip": tip or "",
+                    "opp_rank_raw": r["opp_rank_raw"], "dvp_softness": r["dvp_softness"],
+                    "event_id": f"espn{espn_id}" if espn_id else "", "tip": tip or "",   # one id per game (per-game caps)
                     "pulled_at": now, "lean_only": r["market"] not in ("3PM", "P+R"), "placeholder": False,
                     "source": "cheat sheet page"})
     enrich(out, date)
