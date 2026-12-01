@@ -972,11 +972,18 @@ def attach_value(rows, date):
     """The day's market check (bp_value.py) on each row: oa_fair, oa_ev, fair_src, oa_books for the row's side,
     and the BET / watch decision for the line (a BET can be on the other side of the row)."""
     val = load_value(date)
+    try:
+        from nbaprops.pricing import fallback as _FB
+        fb = _FB.load(date)
+    except Exception:  # noqa: BLE001
+        fb = {}
     for r in rows:
         line = _num(r.get("line"))
         e = val.get(f"{r.get('player')}|{r.get('market')}|{line:g}") if line is not None else None
         if e and "sides" in e:
             v = e["sides"].get(r.get("rec_side")) or {}
+            if v.get("fair_mult") is None:              # Unabated had no price for this line: the free fallback fair
+                v = fb.get(f"{r.get('player')}|{r.get('market')}|{r.get('rec_side')}|{line:g}") or v
             r.update(oa_fair=v.get("fair_mult"), oa_ev=v.get("ev_mult"), oa_books=v.get("books"),
                      fair_src=src_label(v), exch_led=v.get("exch_led"), decision=e.get("decision"), bet_kelly=e.get("bet_kelly"),
                      bet_side=e.get("bet_side"), bet_tag=e.get("tag"), bet_ev=e.get("bet_ev"),
@@ -984,6 +991,8 @@ def attach_value(rows, date):
                      bet_cap_note=e.get("cap_note") or None)
             continue
         v = val.get(f"{r.get('player')}|{r.get('market')}|{r.get('rec_side')}|{line:g}") if line is not None else None
+        if not v and line is not None:                  # no market check: the free fallback fair (DK / Kalshi), display only
+            v = fb.get(f"{r.get('player')}|{r.get('market')}|{r.get('rec_side')}|{line:g}")
         r["oa_fair"] = v.get("fair_mult") if v else None
         r["oa_ev"] = v.get("ev_mult") if v else None
         r["oa_books"] = v.get("books") if v else None

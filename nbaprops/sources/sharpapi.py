@@ -46,12 +46,15 @@ def _get(params, k):
         return json.load(r)
 
 
-def fetch(date, k=None):
-    """All FanDuel NBA player-prop main-line rows for games starting on `date` (ET). Raw rows cached in history/."""
+def fetch(date, k=None, book="fanduel", main_only=True):
+    """All NBA player-prop rows from `book` (fanduel / draftkings on the free tier) for games starting on `date` (ET);
+    main lines only unless main_only=False. Raw rows cached in history/."""
     k = k or key()
     if not k:
         raise RuntimeError("no SHARPAPI_KEY in .env")
-    params = {"league": "nba", "market": "props", "sportsbook": "fanduel", "is_main_line": "true", "limit": 200}
+    params = {"league": "nba", "market": "props", "sportsbook": book, "limit": 200}
+    if main_only:
+        params["is_main_line"] = "true"
     rows, calls = [], 0
     while calls < MAX_PAGES:
         d = _get(params, k)
@@ -66,7 +69,7 @@ def fetch(date, k=None):
     from nbaprops.rules import ledger as L
     os.makedirs(os.path.join(L.HERE, "history", date), exist_ok=True)
     json.dump({"fetched_at": L.utc_now(), "calls": calls, "rows": rows},
-              open(os.path.join(L.HERE, "history", date, "sharpapi_fanduel.json"), "w"))
+              open(os.path.join(L.HERE, "history", date, f"sharpapi_{book}.json"), "w"))
     return rows, calls
 
 

@@ -97,3 +97,14 @@ def test_early_due(monkeypatch, tmp_path):
     (tmp_path / "early_run.json").write_text("{}")
     monkeypatch.setattr(F, "first_tip", lambda d: (dt.datetime(2026, 12, 2, 19, 0, tzinfo=F.ET), True))
     assert F.early_due(dt.datetime(2026, 12, 2, 13, 0, tzinfo=F.ET))[0] is False      # once a day
+
+
+def test_fallback_shift_and_dk_two_way():
+    from nbaprops.pricing import fallback as FB
+    assert abs(FB._shift(0.5, 20.5, 20.5) - 0.5) < 1e-9
+    assert FB._shift(0.5, 19.5, 20.5) < 0.5 < FB._shift(0.5, 21.5, 20.5)          # higher line -> lower over chance
+    raw = [{"player_name": "VJ Edgecombe", "market_type": "player_points_+_rebounds", "selection_type": "over", "line": 19.5, "odds_american": -110},
+           {"player_name": "VJ Edgecombe", "market_type": "player_points_+_rebounds", "selection_type": "under", "line": 19.5, "odds_american": -110},
+           {"player_name": "Only Over", "market_type": "player_points", "selection_type": "over", "line": 9.5, "odds_american": 120}]
+    dk = FB.dk_two_way(raw)
+    assert list(dk) == [("vj edgecombe", "P+R", 19.5)] and abs(dk[("vj edgecombe", "P+R", 19.5)] - 0.5) < 1e-9

@@ -16,6 +16,8 @@
 #                        algorithm like a paste). Never uses The Odds API (--max-credits 0).
 #   pregame.sh close    (6:30 PM ET) ONE Unabated call for closing prices / CLV, the RotoWire lineup re-check (flags any
 #                        of Tonight's bets whose player or teammate changed status), then a rebuild.
+#   After each of those: the free fallback fair (nbaprops/pricing/fallback.py: DraftKings via SharpAPI + Kalshi) for any
+#   FanDuel line Unabated couldn't price; display only (Mkt EV on the board, never a BET).
 # Nothing runs if there is no slate.
 cd /Users/sambucks/Documents/BettingProsAPI || exit 1
 PY=/Library/Frameworks/Python.framework/Versions/3.11/bin/python3
@@ -62,6 +64,9 @@ board_call() {
   elif [ "$1" = "close" ]; then
     "$PY" bp_value.py --date "$D" --close --go | tail -6
     "$PY" -m nbaprops.rules.lineupcheck --date "$D"
+  fi
+  if [ "$1" != "close" ] && [ -f "bp_props_$D.csv" ]; then
+    "$PY" -m nbaprops.pricing.fallback --date "$D" | tail -1     # free DK / Kalshi fair for lines Unabated can't price
   fi
   [ -f "bp_props_$D.csv" ] && "$PY" bp_props.py --from-csv --date "$D" | tail -1
   "$PY" bp_site.py --publish | tail -1

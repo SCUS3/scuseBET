@@ -699,7 +699,7 @@ footer .brandline { font-family: var(--display); font-size: 16px; letter-spacing
           (r.bet_cap ? ' <span class="dim" title="Exposure cap: 1.5u per player, 3.5u per game">' + esc(r.bet_cap) + '</span>' : '') : '<span class="dim" title="Only market BETs carry a stake">–</span>',
         ev: pctEv(r.ev),
         src: r.fair_src ? esc(r.fair_src) : '<span class="dim">–</span>',
-        oa: r.oa_ev == null ? '<span class="dim" title="No market check">–</span>' : '<span title="' + (r.fair_src === "Unabated" ? "Unabated Line, devigged" : "The Odds API: median no-vig of " + r.oa_books + " books") + ' at FanDuel\'s line">' + pctEv(r.oa_ev) + "</span>"
+        oa: r.oa_ev == null ? '<span class="dim" title="No market check">–</span>' : '<span title="' + (r.fair_src === "Unabated" ? "Unabated Line, devigged" : String(r.fair_src || "").indexOf("Fallback") === 0 ? r.fair_src + ": free fallback (DraftKings devigged / Kalshi mid; 'adj.' = shifted from DraftKings' nearby line). Display only, never a BET" : "The Odds API: median no-vig of " + r.oa_books + " books") + ' at FanDuel\'s line">' + pctEv(r.oa_ev) + "</span>"
       };
       var tr = '<tr class="row' + (r.pick && r.oa_ev != null && r.oa_ev < 0 ? " dimrow" : "") + '" tabindex="0" aria-expanded="' + open + '" data-k="' + esc(k) + '">' + COLS.map(function (c) {
         return '<td class="' + c[2] + (c[0] === state.rank ? " on" : "") + (c[0] === "rk" ? " rk" : "") + '">' + cells[c[0]] + "</td>";
