@@ -1,0 +1,80 @@
+"""Run the primary pregame job once a day, LEAD_MIN minutes before the day's first tip (owner, 2026-11-30: "an hour
+before first tip of the day; each day has a different first tip").
+
+launchd runs scripts/firsttip.sh every 15 minutes; this decides whether now is the moment:
+  - today's ET slate from ESPN's scoreboard (free); no games = nothing to do;
+  - first tip = the earliest scheduled start; run when now >= first tip - LEAD_MIN and today's run hasn't happened
+    (a Mac that was asleep through the window runs as soon as it wakes, while any game is still to tip);
+  - the run is recorded in history/<date>/primary_run.json so it happens once.
+
+    python3 -m nbaprops.app.firsttip            # decide and run if due
+    python3 -m nbaprops.app.firsttip --status   # show today's first tip and the planned start, run nothing
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import subprocess
+from zoneinfo import ZoneInfo
+
+ET = ZoneInfo("America/New_York")
+LEAD_MIN = 60
+EARLIEST = dt.time(10, 0)               # never before 10 AM ET (the cheat sheet fills in during the day)
+
+
+def first_tip(date):
+    """(earliest tip as aware datetime, any game still to start) for an ET date, from ESPN (free)."""
+    from nbaprops.rules import halftime as H
+    tips, open_ = [], False
+    for g in H.games(date):
+        t = g.get("tip") or g.get("date")
+        if not t:
+            continue
+        tt = dt.datetime.fromisoformat(str(t).replace("Z", "+00:00"))
+        tips.append(tt)
+        open_ = open_ or g.get("status") == "STATUS_SCHEDULED"
+    return (min(tips) if tips else None), open_
+
+
+def state_path(date):
+    from nbaprops.rules import ledger as L
+    return os.path.join(L.HERE, "history", date, "primary_run.json")
+
+
+def due(now=None):
+    """-> (should_run, date, first tip, start time, reason)."""
+    now = now or dt.datetime.now(ET)
+    date = now.date().isoformat()
+    if os.path.exists(state_path(date)):
+        return False, date, None, None, "already ran today"
+    tip, open_ = first_tip(date)
+    if tip is None:
+        return False, date, None, None, "no games today"
+    start = max(tip.astimezone(ET) - dt.timedelta(minutes=LEAD_MIN), dt.datetime.combine(now.date(), EARLIEST, ET))
+    if not open_:
+        return False, date, tip, start, "every game has started"
+    if now < start:
+        return False, date, tip, start, f"waiting until {start:%-I:%M %p} ET"
+    return True, date, tip, start, "due"
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--status", action="store_true")
+    a = ap.parse_args()
+    run, date, tip, start, why = due()
+    tip_s = tip.astimezone(ET).strftime("%-I:%M %p ET") if tip else "–"
+    start_s = start.strftime("%-I:%M %p ET") if start else "–"
+    print(f"{date}: first tip {tip_s}, primary run at {start_s}: {why}")
+    if a.status or not run:
+        return
+    os.makedirs(os.path.dirname(state_path(date)), exist_ok=True)
+    json.dump({"started": dt.datetime.now(ET).isoformat(), "first_tip": tip_s}, open(state_path(date), "w"))
+    from nbaprops.rules import ledger as L
+    subprocess.run(["/bin/bash", os.path.join(L.HERE, "scripts", "pregame.sh"), "primary"], check=False)
+
+
+if __name__ == "__main__":
+    main()

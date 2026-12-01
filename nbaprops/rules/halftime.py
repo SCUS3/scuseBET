@@ -99,7 +99,7 @@ def games(date):
         st = e.get("status", {})
         comp = (e.get("competitions") or [{}])[0]
         score = {c["team"]["abbreviation"]: int(c.get("score") or 0) for c in comp.get("competitors", [])}
-        out.append({"id": e["id"], "name": e.get("shortName"), "status": st.get("type", {}).get("name"),
+        out.append({"id": e["id"], "name": e.get("shortName"), "status": st.get("type", {}).get("name"), "tip": e.get("date"),
                     "detail": st.get("type", {}).get("shortDetail") or "", "clock": st.get("displayClock"),
                     "full": " @ ".join(c.get("team", {}).get("displayName", "") for c in sorted(
                         comp.get("competitors", []), key=lambda c: c.get("homeAway") != "away")),

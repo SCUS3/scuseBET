@@ -15,11 +15,22 @@ tip-time (`/events`) checks, regrades, market or book lookups, and one-off diagn
   responses), re-scoring with `--from-csv` (0 requests), reading the public RotoWire page, and public box
   scores from ESPN / NBA.com (`bp_boxscore.py`; `--grade DATE --max-requests 0` grades with no BettingPros calls).
 
-**Standing approval (owner, 2026-11-28): scheduled pregame runs.** `scripts/pregame.sh` runs by launchd every day:
-`pull` at 2:00 PM ET (one BettingPros pull for today's slate with `--unfiltered-props`, using the **whole daily allowance**:
-100 per UTC day minus anything already used; owner, 2026-11-28: "use all of the daily allowed" since it is one run a day and
-results come from ESPN; then one Unabated board call with `--max-credits 0`) and `close` at 6:30 PM ET (one Unabated close call).
-The 2 PM board call also uses **The Odds API as its fallback** (owner, 2026-11-29: "add it with 25 credit daily cap"): only for shortlist plays Unabated can't price, at most 25 credits per ET day minus anything already spent that day, never in the close job.
+**Standing approval (owner, 2026-11-28; primary source changed 2026-11-30): scheduled pregame runs.** launchd runs
+`scripts/firsttip.sh` every 15 min; it starts `scripts/pregame.sh primary` ONCE a day, **one hour before the day's first
+tip** (ESPN, free; never before 10 AM ET). The primary run:
+- **Scrapes BettingPros' public cheat sheet headless** (`nbaprops/sources/bp_scrape.py`, Playwright, the scraper's own
+  browser profile the owner logged into once; owner, 2026-11-30: "make this primary"). The page itself loads its rows from
+  api.bettingpros.com/v3/props, 25 per scroll (~30 page requests a slate) on the website's own access, not the API key, so
+  they don't count against the 100/day. The owner approved this scrape. The scrape must load at least 95% of the page's own
+  prop total, else it isn't used. Never remove or get around BettingPros' sign-up wall; if logged out, the scrape fails over.
+- FanDuel prices from SharpAPI (free).
+- **Fallback:** if the scrape fails or is incomplete, ONE BettingPros API pull (`--unfiltered-props`, the whole daily
+  allowance left: 100 per UTC day minus anything used; owner, 2026-11-28: "use all of the daily allowed").
+- Then ONE Unabated board call (`--max-credits` per the Odds API cap below) and a note / site rebuild and publish.
+`close` at 6:30 PM ET: one Unabated close call.
+The 2 PM BettingPros API pull is no longer scheduled (`pregame.sh pull` stays for manual use).
+The board call also uses **The Odds API as its fallback** (owner, 2026-11-29: "add it with 25 credit daily cap"): only for
+shortlist plays Unabated can't price, at most 25 credits per ET day minus anything already spent that day, never in the close job.
 This approval covers only those scheduled jobs; every other BettingPros, Unabated or Odds API call still needs asking.
 
 The daily limit is 100 requests (Free/Plus) and resets at midnight UTC (7 PM ET in winter, 8 PM in summer).
