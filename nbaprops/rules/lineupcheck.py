@@ -57,7 +57,9 @@ def check(date, now_rw=None, before_rw=None, bets=None) -> list[dict]:
         k = norm(x["player"])
         flags = []
         s_now, s_before = _status(now.get(k, {})), _status(before.get(k, {}))
-        if s_now and s_now != s_before:
+        if s_now in ("Out", "Doubtful"):
+            flags.append(f"player {s_now}" + ("" if s_now == s_before else " (new)"))   # always, change or not
+        elif s_now and s_now != s_before:
             flags.append(f"player now {s_now}")
         mates = [n for n in newly_out.get(team_of.get(k) or x.get("team"), []) if norm(n) != k]
         if mates:

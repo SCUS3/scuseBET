@@ -57,3 +57,11 @@ def test_lineup_check_flags():
     res = {r["player"]: r["flags"] for r in LC.check("2026-11-30", now_rw=now, before_rw=before, bets=bets)}
     assert "teammate out: Kevin Huerter" in res["Ausar Thompson"][0] and "hurts an under" in res["Ausar Thompson"][0]
     assert res["Jayson Tatum"] == ["player now Questionable"]
+
+
+def test_lineup_check_flags_out_player_without_change():
+    from nbaprops.rules import lineupcheck as LC
+    rw = [{"name": "Aaron Gordon", "team": "DEN", "status": "Out"}]
+    bets = [{"player": "Aaron Gordon", "market": "AST", "side": "over", "line": 2.5, "stake": 0.59, "team": "DEN"}]
+    res = LC.check("2026-11-30", now_rw=rw, before_rw=rw, bets=bets)
+    assert res and res[0]["flags"][0] == "player Out"

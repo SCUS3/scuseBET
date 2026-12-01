@@ -163,12 +163,20 @@ def build(date: str, led: list[dict] | None = None, now=None) -> list[dict]:
     from nbaprops.rules import tipoff as T
     now = now or dt.datetime.now(dt.UTC)
     out = candidates(date, led)
+    try:                                               # a player RotoWire lists as Out is never on the list (owner, 11/30)
+        _rw = {norm(p["name"]): (p.get("status") or "").strip().lower() for p in (L.load_rotowire(date) or [])}
+    except Exception:  # noqa: BLE001
+        _rw = {}
+    _out_names = {k for k, v in _rw.items() if v == "out"}
     pre_keys = {(norm(x["player"]), x["market"], x["side"], x["line"]) for x in out}
     try:
         out += [x for x in live_candidates(date) if (norm(x["player"]), x["market"], x["side"], x["line"]) not in pre_keys]
     except Exception:  # noqa: BLE001
         pass
     for x in out:
+        if norm(x["player"]) in _out_names:
+            x["held"] = "player out (RotoWire)"
+            continue
         if outlier(x, now):
             x["held"] = f"check: outlier EV ({100 * x['ev']:.1f}%, {x['sources']} sources)"
     both, contra = CF.find(out)
