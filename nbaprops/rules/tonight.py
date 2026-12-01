@@ -83,6 +83,36 @@ def candidates(date: str, led: list[dict] | None = None) -> list[dict]:
 LIVE_SRC = {"rule": "Your rule (live)", "scr": "CNO screener (live)"}
 
 
+def _listed_path(date):
+    return os.path.join(L.HERE, "history", date, f"live_bets_listed_{date}.json")
+
+
+def load_listed(date) -> dict:
+    """{player|market|side|line: {stake, at, score}} - every live bet as it was LISTED (frozen: a later rule or weight
+    change never removes a listed bet from the record; owner, 11/30)."""
+    import json
+    try:
+        return json.load(open(_listed_path(date)))
+    except (OSError, ValueError):
+        return {}
+
+
+def _save_listed(date, items):
+    import json
+    from nbaprops.app import props as _P
+    if date != _P.eastern_today():
+        return
+    cur = load_listed(date)
+    for x in items:
+        if x.get("live") and (x.get("stake") or 0) > 0:
+            if not (x.get("live_row") or {}).get("at"):
+                continue
+            cur[f"{x['player']}|{x['market']}|{x['side']}|{x['line']:g}"] = {"stake": x["stake"], "at": x["live_row"]["at"],
+                                                                              "score": x.get("score")}
+    os.makedirs(os.path.dirname(_listed_path(date)), exist_ok=True)
+    json.dump(cur, open(_listed_path(date), "w"), indent=1)
+
+
 def live_candidates(date: str) -> list[dict]:
     """Live rows that meet Your rule or the CNO screener at the live price (owner, 11/29: "the only way to get EV is live
     when I paste"), with CrazyNinja EV of LIVE_BET_MIN_EV+ and a live Sam score of LIVE_BET_MIN_SAM+ (B or better) at the
@@ -284,6 +314,10 @@ def build(date: str, led: list[dict] | None = None, now=None) -> list[dict]:
     for x in out:
         if x["held"]:
             x["stake"] = 0.0
+    try:
+        _save_listed(date, out)
+    except Exception:  # noqa: BLE001
+        pass
     live = [x for x in out if x["stake"] > 0]
     live.sort(key=(lambda x: (-(x.get("score") or 0), -x["stake"])) if sam else (lambda x: (-x["stake"], -(x["ev"] or 0))))
     return live + [x for x in out if x["stake"] <= 0]
@@ -322,14 +356,21 @@ def record_rows(version: str | None = None) -> tuple[list[dict], list]:
     led_dates = {r["date"] for r in led}                  # live bets belong to a slate in this ledger (sims/tests use their own)
     for date in sorted({r["date"] for r in __import__("nbaprops.rules.livepastes", fromlist=["read"]).read()
                         if r["date"] >= C.LIVE_IN_TONIGHT and r["date"] in led_dates}):
-        for x in build(date, led):
-            r = x.get("live_row") if x.get("live") else None
+        from nbaprops.rules import livepastes as LP
+        rows_by = {(r["player"], r["market"], r["side"], f"{float(r['line']):g}", r["at"]): r for r in LP.read(date)}
+        listed = load_listed(date)                       # frozen: every live bet as listed (incl. ones a later rule drops)
+        if not listed:                                   # older nights: as the list stands now
+            listed = {f"{x['player']}|{x['market']}|{x['side']}|{x['line']:g}": {"stake": x["stake"], "at": x["live_row"].get("at")}
+                      for x in build(date, led) if x.get("live") and x["stake"] > 0 and (x.get("live_row") or {}).get("at")}
+        for k, e in listed.items():
+            pl, mk, sd, ln = k.split("|")
+            r = rows_by.get((pl, mk, sd, ln, e["at"]))
             if not r or r.get("result") not in ("W", "L", "P") or (version and not L.in_version({"date": date}, version)):
                 continue
             pu = L._num(r.get("profit_u")) or 0.0
             out.append({"date": date, "strategy": "tonight", "player": r["player"], "market": r["market"], "side": r["side"],
-                        "line": r["line"], "odds": r.get("odds"), "result": r["result"], "profit_u": pu, "kelly_u": x["stake"],
-                        "profit_kelly": round(pu * x["stake"], 4), "tn_case": "live", "tn_held": "" if x["stake"] > 0 else "held",
+                        "line": r["line"], "odds": r.get("odds"), "result": r["result"], "profit_u": pu, "kelly_u": e["stake"],
+                        "profit_kelly": round(pu * e["stake"], 4), "tn_case": "live", "tn_held": "",
                         "our_prob": LiveFair(r), "nv_prob": LiveFair(r)})
             clvs.append(None)                              # live CLV is in the live log (different basis); not mixed in here
     return out, clvs
