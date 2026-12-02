@@ -30,13 +30,27 @@ def rows(date):
                 finals[k] = (p, g)
     names = S.names_map(date)
     from nbaprops.pricing import projctx as P
+    listed = T.load_listed(date)
+    try:                                                    # pregame bets: first sighting in the ledger
+        from nbaprops.rules import ledger as _L
+        first_led = {}
+        for r0 in _L._read(_L.LEDGER):
+            if r0["date"] == date and r0.get("entry_at"):
+                kk = f"{r0['player']}|{r0['market']}|{r0['side']}|{float(r0['line']):g}"
+                first_led[kk] = min(first_led.get(kk, r0["entry_at"]), r0["entry_at"])
+    except Exception:  # noqa: BLE001
+        first_led = {}
+    now_utc = dt.datetime.now(dt.UTC)
     out = []
     for x in T.build(date):
         if (x.get("stake") or 0) <= 0:
             continue
         k = norm(names.get(norm(x["player"]), x["player"]))
         lv = stats.get(k) or finals.get(k)
-        r = {"player": x["player"], "market": x["market"], "side": x["side"], "line": x["line"], "stake": x["stake"],
+        kk = f"{x['player']}|{x['market']}|{x['side']}|{x['line']:g}"
+        fl = (listed.get(kk) or {}).get("first_listed") or first_led.get(kk)
+        new = bool(fl) and (now_utc - dt.datetime.fromisoformat(fl.replace("Z", "+00:00"))).total_seconds() <= 15 * 60
+        r = {"new": new, "player": x["player"], "market": x["market"], "side": x["side"], "line": x["line"], "stake": x["stake"],
              "price": x.get("price_now") or x.get("price"), "live": bool(x.get("live")), "sam_then": x.get("score")}
         try:
             c = P.context(date, x["player"], x["market"], x["side"], float(x["line"]))
@@ -78,11 +92,11 @@ def main():
     fmt = lambda v: "–" if v is None else f"{float(v):g}"   # noqa: E731
     for r in rows(ap.parse_args().date):
         if r["now"] is None:
-            print(f"{r['player']}|{r['market']} {r['side'][0]}{r['line']:g}|{r['price']}|{r['stake']}|not started|||||"
+            print(f"{'🆕 ' if r.get('new') else ''}{r['player']}|{r['market']} {r['side'][0]}{r['line']:g}|{r['price']}|{r['stake']}|not started|||||"
                   f"{r.get('proj_dot', '')} {fmt(r.get('proj'))}|{r.get('dvp_dot', '–')}|{r['sam_then']}|")
             continue
         need = (f"needs {r['need']:g}" if r["side"] == "over" else f"{r['need']:g} room") if r["status"] in ("live",) else r["status"]
-        print(f"{r['player']}|{r['market']} {r['side'][0]}{r['line']:g}|{r['price']}|{r['stake']}|{r['now']}|{need}|{r['clock']}|"
+        print(f"{'🆕 ' if r.get('new') else ''}{r['player']}|{r['market']} {r['side'][0]}{r['line']:g}|{r['price']}|{r['stake']}|{r['now']}|{need}|{r['clock']}|"
               f"{r['score']}|{r['pf']} PF, {r['min']} min|{r.get('proj_dot', '')} {fmt(r.get('proj'))}|{r.get('dvp_dot', '–')}|{r['sam_then']}|"
               f"{'' if r['sam_now'] is None else r['sam_now']}")
 

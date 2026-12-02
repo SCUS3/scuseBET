@@ -107,7 +107,9 @@ def _save_listed(date, items):
         if x.get("live") and (x.get("stake") or 0) > 0:
             if not (x.get("live_row") or {}).get("at"):
                 continue
-            cur[f"{x['player']}|{x['market']}|{x['side']}|{x['line']:g}"] = {"stake": x["stake"], "at": x["live_row"]["at"],
+            k = f"{x['player']}|{x['market']}|{x['side']}|{x['line']:g}"
+            first = (cur.get(k) or {}).get("first_listed") or L.utc_now()
+            cur[k] = {"first_listed": first, "stake": x["stake"], "at": x["live_row"]["at"],
                                                                               "score": x.get("score")}
     os.makedirs(os.path.dirname(_listed_path(date)), exist_ok=True)
     json.dump(cur, open(_listed_path(date), "w"), indent=1)
