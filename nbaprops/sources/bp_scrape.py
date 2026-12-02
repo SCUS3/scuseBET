@@ -22,7 +22,8 @@ from zoneinfo import ZoneInfo
 URL = "https://www.bettingpros.com/nba/picks/prop-bets/?date={date}"
 BOX = ".table-overflow--is-scrollable"
 ET = ZoneInfo("America/New_York")
-PROFILE = os.path.expanduser("~/.nbaprops/bp_browser_profile")   # the scraper's own browser profile (you log in once)
+PROFILE = os.path.expanduser("~/.nbaprops/bp_browser_profile")
+MAX_MINUTES = 12                         # hard stop (12/01: a logged-out scrape crawled for 76 min and finished after tip)   # the scraper's own browser profile (you log in once)
 EXTRACT = r"""
 () => {
   const box = document.querySelector('.table-overflow--is-scrollable');
@@ -68,7 +69,8 @@ def scrape(date, headed=False, max_steps=200, pause_ms=1500, stall_limit=3) -> d
         total = int(m.group(1)) if m else None
         count_js = f"() => [...document.querySelector('{BOX}').querySelectorAll('tr')].filter(tr => /\\n(O|U) \\d/.test(tr.innerText)).length"
         last, stall, steps = page.evaluate(count_js), 0, 0
-        while steps < max_steps:                        # each scroll to the bottom fetches the next 25 rows
+        deadline = dt.datetime.now() + dt.timedelta(minutes=MAX_MINUTES)
+        while steps < max_steps and dt.datetime.now() < deadline:   # each scroll to the bottom fetches the next 25 rows
             page.evaluate(f"() => {{ const b = document.querySelector('{BOX}'); b.scrollTop = b.scrollHeight;"
                           " window.scrollTo(0, document.body.scrollHeight); }")
             steps += 1
@@ -156,7 +158,8 @@ def build_board(date) -> tuple[str, int]:
     from nbaprops.sources import bp_page as B
     from nbaprops.sources import sharpapi as SA
     rows_p, _ = _paths(date)
-    path = B.to_board(to_page_rows(open(rows_p)), date)
+    path = B.to_board(to_page_rows(open(rows_p)), date, include_started=True)   # keep started games: live rows need their
+                                                                               # projections (pregame logging is tip-gated)
     try:
         raw, _calls = SA.fetch(date)
         SA.fill(date, SA.lines(raw))
@@ -201,12 +204,16 @@ def main():
         login()
         return
     res = scrape(a.date, headed=a.headed)
+    rows_p, meta_p = _paths(a.date)
+    open(rows_p.replace(".txt", "_headless.txt"), "w").write("\n".join(res["rows"]) + "\n")   # always kept separately
     keep = earlier_complete(a.date)
-    if keep and not (res["total"] and (res["on_page"] or 0) >= 0.95 * res["total"]):
-        print(f"Headless scrape incomplete ({res['on_page']} of {res['total']}); using today's complete scrape from "
-              f"{keep['scraped_at']} ({keep['source']}, {keep['on_page']} of {keep['total']})")
-        rows_p, _ = _paths(a.date)
-        res = dict(keep, rows=[ln.rstrip("\n") for ln in open(rows_p) if ln.strip()])
+    complete = bool(res["total"] and (res["on_page"] or 0) >= 0.95 * res["total"])
+    kept_rows = [ln.rstrip("\n") for ln in open(rows_p) if ln.strip()] if keep else []
+    if keep and (not complete or len(to_page_rows(res["rows"])) < 0.9 * len(to_page_rows(kept_rows))):
+        print(f"Headless scrape {'incomplete' if not complete else 'thinner'} ({res['on_page']} of {res['total']}, "
+              f"{len(to_page_rows(res['rows']))} usable); keeping today's scrape from {keep['scraped_at']} "
+              f"({keep['source']}, {len(to_page_rows(kept_rows))} usable)")
+        res = dict(keep, rows=kept_rows)
     else:
         save(a.date, dict(res, source="headless"))
     usable = len(to_page_rows(res["rows"]))
