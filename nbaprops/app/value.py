@@ -126,7 +126,7 @@ def game_teams(date):
     out = {}
     for r in csv.DictReader(open(os.path.join(HERE, f"bp_props_{date}.csv"))):
         if r.get("event_id") and r.get("team"):
-            out.setdefault(str(int(float(r["event_id"]))), set()).add(r["team"])
+            out.setdefault(_eid(r["event_id"]), set()).add(r["team"])
     return out
 
 
@@ -137,10 +137,19 @@ def report_dropped(dropped, full_cost, budget, n_games):
           "; ".join(f"#{p.get('rank', '?')} {p['player']} {p['market']} {p['side']} {p['line']:g}" for p in dropped))
 
 
+def _eid(ev):
+    """Normalised event id: BettingPros' numeric ids ('1234.0' -> '1234'); scrape-built boards' 'espn401...' kept as is."""
+    ev = str(ev or "").strip()
+    try:
+        return str(int(float(ev)))
+    except ValueError:
+        return ev
+
+
 def gid(p):
     """Game key for an Odds API event."""
     ev = str(p.get("event_id") or "").strip()
-    return str(int(float(ev))) if ev else f"tip:{p.get('tip') or p.get('team') or '?'}"   # page-built boards have no event id
+    return _eid(ev) if ev else f"tip:{p.get('tip') or p.get('team') or '?'}"   # page-built boards have no event id
 
 
 def plan(picks, budget=None):
@@ -1725,7 +1734,7 @@ def main():
         events = get("/events", {"dateFormat": "iso"}, key, expect_cost=0)
         teams = game_teams(args.date)
         for gid, mkts in games.items():
-            tip = next((p.get("tip") for p in picks if str(int(float(p["event_id"]))) == gid), None)
+            tip = next((p.get("tip") for p in picks if _eid(p["event_id"]) == gid), None)
             e = match_event(events, teams.get(gid, set()), tip)
             if not e:
                 print(f"  No Odds API event for game {gid} ({', '.join(sorted(teams.get(gid, [])))}); skipped, no credits used.")
@@ -1745,7 +1754,7 @@ def main():
         if ua.get(k(p)) and ua[k(p)].get("fair_mult") is not None:
             v = ua[k(p)]
         else:
-            ev = by_game.get(str(int(float(p["event_id"]))))
+            ev = by_game.get(_eid(p["event_id"]))
             v = value_for(p, ev) if ev else None
             if v is not None:
                 v["fair_src"] = "OddsAPI"
