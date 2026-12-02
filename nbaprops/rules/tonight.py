@@ -97,6 +97,33 @@ def load_listed(date) -> dict:
         return {}
 
 
+def _pre_path(date):
+    return _listed_path(date).replace("live_bets_listed", "pregame_stakes")
+
+
+def load_pre(date) -> dict:
+    """{player|market|side|line: stake} - each pregame bet's final stake (after every cap) at the last build before its
+    game started; a started game's bet keeps that stake (owner, 12/01)."""
+    import json
+    try:
+        return json.load(open(_pre_path(date)))
+    except (OSError, ValueError):
+        return {}
+
+
+def _save_pre(date, items, now=None):
+    import json
+    from nbaprops.app import props as _P
+    if date != _P.eastern_today():
+        return
+    cur = load_pre(date)
+    for x in items:
+        if not x.get("live") and (not x.get("tip") or T.is_open(x["tip"], now=now)):
+            cur[f"{x['player']}|{x['market']}|{x['side']}|{x['line']:g}"] = 0.0 if x.get("held") else x.get("stake") or 0.0
+    os.makedirs(os.path.dirname(_pre_path(date)), exist_ok=True)
+    json.dump(cur, open(_pre_path(date), "w"), indent=1)
+
+
 def _save_listed(date, items):
     import json
     from nbaprops.app import props as _P
@@ -306,6 +333,12 @@ def build(date: str, led: list[dict] | None = None, now=None) -> list[dict]:
     V.apply_exposure(cands, [], lambda r: r["game"])  # pregame bets: the caps as they were before tip
     for x, c in zip(pre_locked + pre_open, cands):
         x["stake"], x["cap"] = round(c["stake"], 2), c["cap"]
+    pre_snap = load_pre(date)
+    for x in pre_locked:                               # started: the stake it had at the last build before tip
+        if _key(x) in pre_snap:
+            x["stake"] = pre_snap[_key(x)]
+            if x["stake"] <= 0:
+                x["held"] = "trimmed: nightly cap (before tip)"
     live_locked = [x for x in act if x.get("live") and _locked(x)]
     for x in live_locked:                              # live bets keep the stake they were listed at
         x["stake"], x["cap"] = listed_now[_key(x)]["stake"], x.get("cap") or ""
@@ -350,6 +383,7 @@ def build(date: str, led: list[dict] | None = None, now=None) -> list[dict]:
             x["stake"] = 0.0
     try:
         _save_listed(date, out)
+        _save_pre(date, out, now)
     except Exception:  # noqa: BLE001
         pass
     live = [x for x in out if x["stake"] > 0]
