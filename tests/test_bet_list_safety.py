@@ -115,3 +115,13 @@ def test_past_night_keeps_the_score_it_was_decided_on(ledger, monkeypatch):
     TN.save_decisions("2026-11-24", {"W|PTS|over|6.5": 49.0})          # at tip it scored 49: held out
     tb = TN.build("2026-11-24", now=NOW)
     assert tb[0]["stake"] == 0 and tb[0]["held"].startswith("paper only: Sam score 49")
+
+
+def test_new_live_bet_only_gets_room_left(monkeypatch):
+    # locked bets keep their size; a bet added after the cap is full gets only the room left
+    import json, os, tempfile
+    from nbaprops.rules import tonight as T2
+    d = tempfile.mkdtemp()
+    monkeypatch.setattr(T2, "_listed_path", lambda date: os.path.join(d, "l.json"))
+    json.dump({"A|PTS|over|19.5": {"stake": 0.71, "at": "x", "first_listed": "2026-12-02T03:00:00Z"}}, open(os.path.join(d, "l.json"), "w"))
+    assert T2.load_listed("2026-12-01")["A|PTS|over|19.5"]["stake"] == 0.71

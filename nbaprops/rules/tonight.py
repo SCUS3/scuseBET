@@ -108,8 +108,9 @@ def _save_listed(date, items):
             if not (x.get("live_row") or {}).get("at"):
                 continue
             k = f"{x['player']}|{x['market']}|{x['side']}|{x['line']:g}"
-            first = (cur.get(k) or {}).get("first_listed") or L.utc_now()
-            cur[k] = {"first_listed": first, "stake": x["stake"], "at": x["live_row"]["at"],
+            if k in cur:                                # frozen at first listing: later builds never resize it
+                continue
+            cur[k] = {"first_listed": L.utc_now(), "stake": x["stake"], "at": x["live_row"]["at"],
                                                                               "score": x.get("score")}
     os.makedirs(os.path.dirname(_listed_path(date)), exist_ok=True)
     json.dump(cur, open(_listed_path(date), "w"), indent=1)
@@ -290,14 +291,45 @@ def build(date: str, led: list[dict] | None = None, now=None) -> list[dict]:
         o["flags"] = ", ".join(f for f in (o["flags"], f"contradicts {u['side'][0]}{u['line']:g}") if f)
         u["flags"] = ", ".join(f for f in (u["flags"], f"contradicts {o['side'][0]}{o['line']:g}") if f)
     act = [x for x in out if not x["held"]]
-    cands = [{"player": norm(x["player"]), "game": x["game"], "ev": x["ev"] or 0, "stake": x["stake"]} for x in act]
-    V.apply_exposure(cands, [], lambda r: r["game"])
-    for x, c in zip(act, cands):
+    listed_now = load_listed(date)
+
+    def _key(x):
+        return f"{x['player']}|{x['market']}|{x['side']}|{x['line']:g}"
+
+    def _locked(x):                                    # a bet already in play never changes size later (owner, 12/01)
+        if x.get("live"):
+            return _key(x) in listed_now
+        return bool(x.get("tip")) and not T.is_open(x["tip"], now=now)
+    pre_open = [x for x in act if not x.get("live") and not _locked(x)]
+    pre_locked = [x for x in act if not x.get("live") and _locked(x)]
+    cands = [{"player": norm(x["player"]), "game": x["game"], "ev": x["ev"] or 0, "stake": x["stake"]} for x in pre_locked + pre_open]
+    V.apply_exposure(cands, [], lambda r: r["game"])  # pregame bets: the caps as they were before tip
+    for x, c in zip(pre_locked + pre_open, cands):
         x["stake"], x["cap"] = round(c["stake"], 2), c["cap"]
-    total = sum(x["stake"] for x in act)
-    if total > C.NIGHT_CAP and sam:                    # v2.1: trim the lowest scores first (C before B before A)
-        excess = round(total - C.NIGHT_CAP, 2)
-        for x in sorted(act, key=lambda x: (x.get("score") or 0, -(x.get("ev") or 0))):
+    live_locked = [x for x in act if x.get("live") and _locked(x)]
+    for x in live_locked:                              # live bets keep the stake they were listed at
+        x["stake"], x["cap"] = listed_now[_key(x)]["stake"], x.get("cap") or ""
+    used_p, used_g = {}, {}
+    for x in pre_locked + pre_open + live_locked:
+        used_p[norm(x["player"])] = used_p.get(norm(x["player"]), 0) + x["stake"]
+        used_g[x["game"]] = used_g.get(x["game"], 0) + x["stake"]
+    room = C.NIGHT_CAP - sum(x["stake"] for x in pre_locked + live_locked)
+    for x in sorted([x for x in act if x.get("live") and not _locked(x)], key=lambda x: -(x.get("score") or 0)):
+        p_, g_ = norm(x["player"]), x["game"]       # new live bets: only the room left under each cap
+        fit = min(x["stake"], C.PLAYER_CAP - used_p.get(p_, 0), C.GAME_CAP - used_g.get(g_, 0), max(room, 0))
+        fit = max(round(fit, 2), 0.0)
+        if fit < x["stake"]:
+            x["cap"] = ", ".join(c for c in (x.get("cap"), "fit to the room left under the caps") if c)
+        x["stake"] = fit
+        if fit <= 0:
+            x["held"] = "no room left under the player / game / nightly caps"
+        used_p[p_] = used_p.get(p_, 0) + fit
+        used_g[g_] = used_g.get(g_, 0) + fit
+        room -= fit
+    total = sum(x["stake"] for x in act if not x["held"])
+    if total > C.NIGHT_CAP and sam:                    # v2.1: trim the lowest scores first (C before B before A), only
+        excess = round(total - C.NIGHT_CAP, 2)         # among bets not yet locked in (game not started / not yet listed)
+        for x in sorted([x for x in act if not _locked(x)], key=lambda x: (x.get("score") or 0, -(x.get("ev") or 0))):
             if excess <= 0:
                 break
             cut = min(x["stake"], excess)
