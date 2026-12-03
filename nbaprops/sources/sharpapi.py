@@ -116,7 +116,9 @@ def fill(date, fd, dry=False):
         if proj is not None:
             gap = proj - line
             r["diff"], r["pct_gap"] = round(gap, 2), (round(100 * gap / line, 1) if line else "")
-        r.update({"over_odds": p["over_odds"], "under_odds": p["under_odds"], "fd_odds_rec": p[r["rec_side"] + "_odds"],
+        side = r.get("rec_side") if r.get("rec_side") in ("over", "under") else None   # no side: projection on the line
+        r.update({"over_odds": p["over_odds"], "under_odds": p["under_odds"],
+                  "fd_odds_rec": p[side + "_odds"] if side else "",
                   "price_book": "FanDuel", "price_is_fanduel": "True", "price_source": "SharpAPI (60 s delayed)"})
         priced += 1
     if not dry:

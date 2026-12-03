@@ -31,6 +31,8 @@ api_pull() {
   LEFT=$((CAP - USED))
   if [ "$LEFT" -ge 10 ]; then
     "$PY" bp_props.py --date "$D" --no-grade --unfiltered-props --max-requests "$LEFT" | tail -4
+    # the API often has no FanDuel offer for a market (12/02: no R+A at all): fill FanDuel's lines from SharpAPI (free)
+    "$PY" -m nbaprops.sources.sharpapi --date "$D" 2>&1 | tail -1
   else
     echo "BettingPros pull skipped: $USED of the $CAP daily requests already used today (UTC day)."
   fi
