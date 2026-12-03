@@ -93,16 +93,25 @@ def started(row):
 
 
 def _projections(date):
-    """{(initial, last): {PTS, REB, AST}} from tonight's board (bp_props_D.csv)."""
+    """{(initial, last, team): {PTS, REB, AST}} from tonight's board (bp_props_D.csv). Keyed by team too: initials
+    collide (12/03: Keyonte George UTH vs Kyshawn George WAS)."""
     from nbaprops.rules import ledger as L
     out = {}
     try:
         for r in csv.DictReader(open(os.path.join(L.HERE, f"bp_props_{date}.csv"))):
             if r["market"] in ("PTS", "REB", "AST") and r.get("bp_proj") not in (None, ""):
-                out.setdefault(key(r["player"]), {})[r["market"]] = float(r["bp_proj"])
+                out.setdefault(key(r["player"]) + (_team(r.get("team")),), {})[r["market"]] = float(r["bp_proj"])
     except OSError:
         pass
     return out
+
+
+_TEAM_ALIAS = {"UTH": "UTA", "WSH": "WAS", "GS": "GSW", "NY": "NYK", "SA": "SAS", "NO": "NOP", "PHO": "PHX"}
+
+
+def _team(t):
+    t = (t or "").strip().upper()
+    return _TEAM_ALIAS.get(t, t)
 
 
 def evaluate(date, rows):
@@ -115,7 +124,8 @@ def evaluate(date, rows):
         fd = (r.get("prices") or {}).get("FanDuel") or [None, None]
         if p is None:
             continue
-        pj = projs.get(key(r["player"]))
+        team = (r.get("teampos") or "").split(" - ")[0]
+        pj = projs.get(key(r["player"]) + (_team(team),))
         tens = sum(1 for k in ("PTS", "REB", "AST") if pj and pj.get(k, 0) >= 10) if pj else None
         for side, price, fp in (("yes", _am(fd[0]), p), ("no", _am(fd[1]), 1 - p)):
             if price is None:
