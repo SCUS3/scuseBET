@@ -88,7 +88,8 @@ def espn_box(game_id):
                 g = lambda k: _int(s[idx[k]]) if s and k in idx else None
                 players[norm(name)] = {"name": name, "team": team, "played": played, "PTS": g("points"),
                                        "REB": g("rebounds"), "AST": g("assists"),
-                                       "3PM": g("threePointFieldGoalsMade-threePointFieldGoalsAttempted")}
+                                       "3PM": g("threePointFieldGoalsMade-threePointFieldGoalsAttempted"),
+                                       "STL": g("steals"), "BLK": g("blocks")}
     return players
 
 
@@ -119,7 +120,7 @@ def nba_box(game_id):
             played = str(a.get("played")) == "1" and a.get("status") == "ACTIVE"
             players[norm(name)] = {"name": name, "team": t.get("teamTricode", ""), "played": played,
                                    "PTS": s.get("points"), "REB": s.get("reboundsTotal"), "AST": s.get("assists"),
-                                   "3PM": s.get("threePointersMade")}
+                                   "3PM": s.get("threePointersMade"), "STL": s.get("steals"), "BLK": s.get("blocks")}
     return players
 
 

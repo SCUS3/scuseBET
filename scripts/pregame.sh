@@ -10,6 +10,8 @@
 #   pregame.sh early    (12 PM ET; firsttip.sh) Early access for the site (owner, 12/01): the same headless scrape (a partial
 #                        scrape is still used, never an API fallback), SharpAPI FanDuel prices, ONE free Unabated board call
 #                        (--max-credits 0: never The Odds API), rebuild and publish.
+#   Both primary and early also scrape BettingPros' public double-double odds page (owner, 12/02) and log the
+#                        "Double-double +EV" algorithm (nbaprops.rules.doubledouble; its own record).
 #   pregame.sh pull     the old API-first run (manual use / emergencies): API pull + the same board call.
 #   pregame.sh scan     (every 45 min after the primary run until the last tip; firsttip.sh decides) ONE Unabated board
 #                        call: the free pregame +EV screen (Unabated consensus + CrazyNinja worst case, logged into every
@@ -50,6 +52,7 @@ board_call() {
   if [ "$1" = "primary" ]; then
     "$PY" -m nbaprops.sources.bp_scrape --date "$D" --board 2>&1 | grep -vE "^\s+at |^Call log" | tail -4
     RC=${PIPESTATUS[0]}
+    "$PY" -m nbaprops.sources.bp_doubledouble --date "$D" 2>&1 | tail -8      # double-double +EV (owner, 12/02)
     if [ "$RC" -ne 0 ]; then
       echo "Scrape not used (exit $RC): BettingPros API pull as the fallback."
       api_pull
@@ -57,6 +60,7 @@ board_call() {
     board_call
   elif [ "$1" = "early" ]; then
     "$PY" -m nbaprops.sources.bp_scrape --date "$D" --board --allow-partial 2>&1 | grep -vE "^\s+at |^Call log" | tail -4
+    "$PY" -m nbaprops.sources.bp_doubledouble --date "$D" 2>&1 | tail -8      # double-double +EV (owner, 12/02)
     "$PY" bp_value.py --date "$D" --board --go --shortlist 20 --max-credits 0 | tail -6
   elif [ "$1" = "pull" ]; then
     api_pull

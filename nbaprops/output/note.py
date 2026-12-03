@@ -674,6 +674,11 @@ def write_top_by_market(rows: list[dict], date: str, n: int = 10, kelly_note: st
 
     lines = inject_live(lines, date, side_s, odds_s, bp_dot)
     lines = order_sections(lines)
+    try:                                               # its own algorithm and record (owner, 12/02)
+        from nbaprops.rules import doubledouble as _DD
+        lines += [""] + _DD.note_lines(date)
+    except Exception:  # noqa: BLE001
+        pass
     lines = records_to_bottom(lines)
     lines = bet_block_down(lines)
     lines = [ln for k, ln in enumerate(lines) if not (ln == "" and k and lines[k - 1] == "")]   # one blank line max
