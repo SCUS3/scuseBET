@@ -43,6 +43,7 @@ NIGHT_CAP = 8.0                # u: Tonight's bets total; over it, every stake i
 OUTLIER_EV = 0.10              # entry EV above this needs OUTLIER_MIN_SOURCES and a price no older than OUTLIER_MAX_AGE_MIN
 OUTLIER_MIN_SOURCES = 5
 OUTLIER_MAX_AGE_MIN = 10
+LIVE_STALE_EV = 0.15           # live: EV above this is FanDuel's price not yet updated (owner, 12/02: "high numbers... not updated. ignore")
 # ---------------------------------------------------------------- Sam score (v2.1): display and ranking only
 SAM_WEIGHTS = {"edge": 30, "quality": 10, "bp": 20, "dvp": 10, "move": 10, "role": 10, "form": 5, "consensus": 5,
                "threes": 0}       # points at full marks; each part is a 0-1 fraction x its weight ('threes' = 3PM market, off)

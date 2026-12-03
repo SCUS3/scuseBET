@@ -134,3 +134,10 @@ def test_owner_remove_roundtrip(monkeypatch):
     monkeypatch.setattr(T2, "_listed_path", lambda date: os.path.join(d, "live_bets_listed_x.json"))
     T2.remove("2026-12-02", "Khaman Maluach", "REB", "under", 5.5)
     assert "Khaman Maluach|REB|under|5.5" in T2.load_removed("2026-12-02")
+
+
+def test_live_stale_ev_is_outlier():
+    import datetime as _dt
+    from nbaprops.rules import tonight as T2
+    x = {"live": True, "ev": 0.2965, "sources": 7, "price_at": "2026-12-03T00:51:00Z"}
+    assert T2.outlier(x, _dt.datetime(2026, 12, 3, 0, 52, tzinfo=_dt.UTC))

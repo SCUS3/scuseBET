@@ -235,6 +235,8 @@ def outlier(x, now) -> bool:
     """Sanity gate: entry EV above OUTLIER_EV needs OUTLIER_MIN_SOURCES sources AND a price no older than
     OUTLIER_MAX_AGE_MIN at decision time."""
     from nbaprops.rules import tipoff as T
+    if x.get("live") and (x.get("ev") or 0) > C.LIVE_STALE_EV:
+        return True                                     # live: a price this far off is a lagging FanDuel line, not an edge
     if (x.get("ev") or 0) <= C.OUTLIER_EV:
         return False
     if (x.get("sources") or 0) < C.OUTLIER_MIN_SOURCES or not x.get("price_at"):
