@@ -97,6 +97,30 @@ def load_listed(date) -> dict:
         return {}
 
 
+def _removed_path(date):
+    return _listed_path(date).replace("live_bets_listed", "removed_by_owner")
+
+
+def load_removed(date) -> dict:
+    """{player|market|side|line: removed-at} - bets the owner took off Tonight's bets (owner, 12/02: "remove maluach and
+    sabonis"); held at 0u. Only before the game starts: a bet already in play stays as listed."""
+    import json
+    try:
+        return json.load(open(_removed_path(date)))
+    except (OSError, ValueError):
+        return {}
+
+
+def remove(date, player, market, side, line):
+    """Take a bet off Tonight's bets (before its game starts)."""
+    import json
+    cur = load_removed(date)
+    cur[f"{player}|{market}|{side}|{float(line):g}"] = L.utc_now()
+    os.makedirs(os.path.dirname(_removed_path(date)), exist_ok=True)
+    json.dump(cur, open(_removed_path(date), "w"), indent=1)
+    return cur
+
+
 def _pre_path(date):
     return _listed_path(date).replace("live_bets_listed", "pregame_stakes")
 
@@ -242,9 +266,13 @@ def build(date: str, led: list[dict] | None = None, now=None) -> list[dict]:
         out += [x for x in live_candidates(date) if (norm(x["player"]), x["market"], x["side"], x["line"]) not in pre_keys]
     except Exception:  # noqa: BLE001
         pass
+    _removed = {(norm(k.split("|")[0]),) + tuple(k.split("|")[1:3]) + (float(k.split("|")[3]),) for k in load_removed(date)}
     for x in out:
         if norm(x["player"]) in _out_names:
             x["held"] = "player out (RotoWire)"
+            continue
+        if (norm(x["player"]), x["market"], x["side"], float(x["line"])) in _removed:
+            x["held"] = "removed by owner (before tip)"
             continue
         if outlier(x, now):
             x["held"] = f"check: outlier EV ({100 * x['ev']:.1f}%, {x['sources']} sources)"
@@ -417,7 +445,7 @@ def record_rows(version: str | None = None) -> tuple[list[dict], list]:
             pu = L._num(best.get("profit_u")) or 0.0
             held = ("outlier" if x["held"].startswith("check: outlier") else "data error" if x["case"] == "data error" else
                     "paper" if x["held"].startswith("paper only") else "trimmed" if x["held"].startswith("trimmed") else
-                    "other side" if x["held"] else "")
+                    "removed" if x["held"].startswith("removed by owner") else "other side" if x["held"] else "")
             out.append(dict(best, strategy="tonight", kelly_u=x["stake"], profit_kelly=round(pu * x["stake"], 4),
                             tn_case=x["case"], tn_held=held))
             clvs.append(v)

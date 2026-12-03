@@ -125,3 +125,12 @@ def test_new_live_bet_only_gets_room_left(monkeypatch):
     monkeypatch.setattr(T2, "_listed_path", lambda date: os.path.join(d, "l.json"))
     json.dump({"A|PTS|over|19.5": {"stake": 0.71, "at": "x", "first_listed": "2026-12-02T03:00:00Z"}}, open(os.path.join(d, "l.json"), "w"))
     assert T2.load_listed("2026-12-01")["A|PTS|over|19.5"]["stake"] == 0.71
+
+
+def test_owner_remove_roundtrip(monkeypatch):
+    import os, tempfile
+    from nbaprops.rules import tonight as T2
+    d = tempfile.mkdtemp()
+    monkeypatch.setattr(T2, "_listed_path", lambda date: os.path.join(d, "live_bets_listed_x.json"))
+    T2.remove("2026-12-02", "Khaman Maluach", "REB", "under", 5.5)
+    assert "Khaman Maluach|REB|under|5.5" in T2.load_removed("2026-12-02")
