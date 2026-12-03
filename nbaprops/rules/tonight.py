@@ -138,6 +138,7 @@ def load_pre(date) -> dict:
 def _save_pre(date, items, now=None):
     import json
     from nbaprops.app import props as _P
+    from nbaprops.rules import tipoff as T
     if date != _P.eastern_today():
         return
     cur = load_pre(date)
