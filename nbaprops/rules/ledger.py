@@ -20,6 +20,8 @@ import glob
 import json
 import math
 import os
+import sys
+from zoneinfo import ZoneInfo
 
 from nbaprops.config import ROOT as HERE  # noqa: E402
 from nbaprops.grading import grade as _grade  # noqa: E402 -- grading moved to nbaprops.grading.grade
@@ -146,10 +148,35 @@ def rule_version(row: dict) -> str:
     return [v for v, start in RULE_VERSIONS if d >= start][-1]
 
 
+def slate_of(tip):
+    """ET slate date of a UTC tip ('2026-12-05T02:30:00Z' -> '2026-12-04'); None if unparseable."""
+    try:
+        t = dt.datetime.strptime(str(tip)[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=dt.timezone.utc)
+    except ValueError:
+        return None
+    return t.astimezone(ZoneInfo("America/New_York")).date().isoformat()
+
+
+def drop_other_slate(rows):
+    """Rows logged under `date` for a game on another ET slate (a scan or paste that also lists tomorrow's games;
+    12/03: Castle's 12/04 alt rung logged as a 12/03 Alt BET) are dropped: that game is logged on its own day."""
+    keep, out = [], []
+    for r in rows:
+        s = slate_of(r.get("tip") or "") if r.get("date", "") >= "2026-11-28" else None
+        (out if s and s != r["date"] else keep).append(r)
+    if out:
+        print(f"Ledger: dropped {len(out)} row(s) for another day's game: "
+              + ", ".join(f"{r['player']} {r['market']} ({r['date']} -> {slate_of(r['tip'])})" for r in out[:6]),
+              file=sys.stderr)
+    return keep
+
+
 def _write(path, rows, fields):
     if os.environ.get("PYTEST_CURRENT_TEST") and os.path.abspath(path).startswith(os.path.abspath(HERE) + os.sep) \
             and "/tests/" not in os.path.abspath(path):
         raise RuntimeError(f"test tried to write real data: {path}")   # fixtures never reach the real ledger
+    if os.path.abspath(path) == os.path.abspath(LEDGER):
+        rows = drop_other_slate(rows)
     if "rule_version" in fields:                       # every ledger/record row carries its rule version
         for r in rows:
             if r.get("date") and not r.get("rule_version"):

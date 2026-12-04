@@ -78,3 +78,11 @@ def test_ceiling_counts_games(monkeypatch, tmp_path):
     json.dump({"luka doncic": logs}, open(tmp_path / "history" / "2026-12-03" / "espn_form_2026-12-03.json", "w"))
     assert LS.ceiling("2026-12-03", "Luka Doncic", "PTS", "over", 39.5) == (2, 10)
     assert LS.ceiling("2026-12-03", "Luka Doncic", "PRA", "over", 49.5) == (2, 10)
+
+
+def test_ledger_drops_other_slate_rows():
+    from nbaprops.rules import ledger as L
+    rows = [{"date": "2026-12-03", "tip": "2026-12-05T02:30:00Z", "player": "Stephon Castle", "market": "AST"},
+            {"date": "2026-12-03", "tip": "2026-12-04T03:00:00Z", "player": "Late game", "market": "PTS"},
+            {"date": "2026-12-03", "tip": "", "player": "No tip", "market": "PTS"}]
+    assert [r["player"] for r in L.drop_other_slate(rows)] == ["Late game", "No tip"]
