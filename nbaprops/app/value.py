@@ -1370,6 +1370,11 @@ def run_cno_paste(args):
     st = S.settings(text, plays, args.devig, args.min_books, args.max_odds) if not args.dry else None
     if not args.dry:
         S.update_store(args.date, every)
+        try:                                              # Longshots (owner, 12/03): every row, alt lines and +500s included
+            from nbaprops.rules import longshot as _LS
+            _LS.run_cno(text, args.date)
+        except Exception as e:  # noqa: BLE001
+            print(f"  Longshots: skipped ({e})")
         mine = [p for p in every if p["ev"] > 0 and p.get("proj_tag") in ("agrees", "lean agrees")]
         rows = S.log(mine, args.date, st, key=S.RULE_KEY)
         miss = S.log_near_misses(every, args.date)

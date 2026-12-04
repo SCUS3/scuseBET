@@ -11,6 +11,7 @@ D=${1:-$(TZ=America/New_York date -v-1d +%Y-%m-%d)}
   "$PY" bp_halftime.py --grade "$D"
   "$PY" -m nbaprops.rules.livepastes --grade "$D"
   "$PY" -m nbaprops.rules.doubledouble --grade "$D"        # double-double +EV record (owner, 12/02)
+  "$PY" -m nbaprops.rules.longshot --grade "$D"            # Longshots record (owner, 12/03)
   "$PY" -m nbaprops.pricing.samfit --adapt --date "$D"
   if [ "$(TZ=America/New_York date +%d)" = "01" ]; then   # monthly recap for the month that just ended (owner, 12/01)
     "$PY" -m nbaprops.rules.monthly

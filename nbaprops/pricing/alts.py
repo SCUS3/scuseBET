@@ -18,6 +18,7 @@ from nbaprops.rules import ledger as L
 from nbaprops.pricing import projctx as P
 from nbaprops.sources import unabated as U
 from nbaprops.sources.rotowire import norm
+from nbaprops.rules import longshot as LS  # noqa: E402
 from nbaprops.pricing import devig as _odds  # noqa: E402 -- shared odds math
 
 MIN_EV, MIN_SOURCES, MAX_ODDS, CAP = CFG.ALT_MIN_EV, CFG.ALT_MIN_SOURCES, CFG.ALT_MAX_ODDS, CFG.ALT_CAP  # nbaprops/config.py
@@ -69,7 +70,7 @@ def scan(data, d, date, now):
     fd = str(d.get("fanduel_source_id"))
     ok = {i for i, n in names.items() if n in U.BOOK_SOURCES or n in U.EXCHANGE_SOURCES} - {fd}
     lad, mains = ladders(data, d, now)
-    best, near = {}, []
+    best, near, longs = {}, [], []
     for (ev_name, tip, player, mk), srcs in lad.items():
         main = mains.get((ev_name, tip, player, mk))
         for pts, fdp in (srcs.get(fd) or {}).items():
@@ -77,7 +78,7 @@ def scan(data, d, date, now):
                 continue
             for sd in ("over", "under"):
                 price = fdp.get(sd)
-                if price is None or price > MAX_ODDS:
+                if price is None or (price > MAX_ODDS and price > LS.LONG_MAX_ODDS):
                     continue
                 two = [(names.get(s, s), r[pts]["over"], r[pts]["under"]) for s, r in srcs.items()
                        if s in ok and pts in r and "over" in r[pts] and "under" in r[pts]]
@@ -90,6 +91,12 @@ def scan(data, d, date, now):
                     fairs.append(f if sd == "over" else 1 - f)
                 fair = statistics.median(fairs)
                 ev = fair * _dec(price) - 1
+                if LS.LONG_MIN_ODDS <= price <= LS.LONG_MAX_ODDS and ev >= LS.LONG_MIN_EV:     # Longshots (12/03)
+                    longs.append({"player": player, "market": mk, "side": sd, "line": pts, "odds": price, "fair": fair,
+                                  "ev": ev, "books": len(two), "tip": tip, "game": ev_name, "main": main,
+                                  "source": "Unabated alt rung"})
+                if price > MAX_ODDS:
+                    continue
                 if ev < MIN_EV:
                     if ev >= NEAR_EV:                       # ladder candidate: close, but under the EV bar
                         near.append({"player": player, "market": mk, "side": sd, "line": pts, "odds": price, "fair": round(fair, 4),
@@ -124,6 +131,12 @@ def scan(data, d, date, now):
         c["dvp_dot"] = P.dvp_dot(c["side"], dv) or "–"
         out.append(c)
     save_candidates(date, near, now)
+    try:
+        for r in LS.consider(date, longs, now, min_books=LS.LONG_MIN_SOURCES):
+            print(f"  LONGSHOT {r['status']} {r['player']} {r['market']} {r['side']} {r['line']} {float(r['odds']):+g}: "
+                  f"EV {100 * float(r['ev']):+.1f}%, {r['books']} sources, proj {r['proj'] or '–'}, DvP {r['dvp'] or '–'}, {r['stake']}u")
+    except Exception as e:  # noqa: BLE001
+        print(f"  Longshots: skipped ({e})")
     # qualification is unchanged; among qualifying rungs, a matchup that helps the side ranks first
     order = {"helps": 0, "neutral": 1, "unknown": 1, "hurts": 2}
     return sorted(out, key=lambda c: (order[c["dvp_tag"]], -c["ev"]))

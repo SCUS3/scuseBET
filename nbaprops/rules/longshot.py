@@ -1,0 +1,284 @@
+"""Longshots: long-odds +EV props worth a look (owner, 12/03: "proj being close to line, if dvp is in favor, it might be a
+go. this is similar to ladder"; he bet Luka 40+ +379 live after seeing it pregame as a long-odds bet).
+
+Sources (no extra calls): CrazyNinja screener pastes (every FanDuel row, alt lines and odds over +500 included) and the
+Unabated alt-ladder scan (every FanDuel rung, not only <= +300).
+  candidate = FanDuel price LONG_MIN_ODDS..LONG_MAX_ODDS, EV >= LONG_MIN_EV, books >= LONG_MIN_BOOKS (CNO's Books column)
+              or >= LONG_MIN_SOURCES two-sided Unabated sources, game not started
+  proj close = BettingPros' projection on the bet's side, or short of the line by at most LONG_PROJ_GAP of it
+  status   GO    = proj close AND DvP helps the side      -> ¼K on the fair, capped LONG_CAP
+           WATCH = proj close, DvP neutral / unknown      -> listed, 0u (tracked flat 1u)
+           (proj far from the line, DvP hurting, or no projection: not listed)
+Logged once per prop per day before tip (the first sighting's price and EV are kept; a WATCH that turns GO before tip is
+upgraded). Graded nightly from the ESPN / NBA.com box score. Ledger: history/longshot_ledger.csv. Display and its own
+record only: not part of Tonight's bets.
+
+    python3 -m nbaprops.rules.longshot [--date D] [--grade D] [--record]
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import datetime as dt
+import os
+import re
+from zoneinfo import ZoneInfo
+
+LONG_MIN_ODDS = 200
+LONG_MAX_ODDS = 1000
+LONG_MIN_EV = 0.05
+LONG_MIN_BOOKS = 4          # CNO screener's Books column
+LONG_MIN_SOURCES = 3        # Unabated: two-sided sources at the rung (as the alt ladder)
+LONG_PROJ_GAP = 0.20        # projection may be short of the line by up to 20% of the line
+LONG_CAP = 0.5
+ET = ZoneInfo("America/New_York")
+FIELDS = ["date", "tip", "game", "player", "market", "side", "line", "main", "odds", "fair", "ev", "books", "source",
+          "proj", "proj_gap_pct", "dvp", "dvp_tag", "status", "stake", "sam", "logged_at", "last_odds", "last_ev", "last_at",
+          "result", "actual", "profit_u", "flat_u"]
+COMBO = {"PTS": ("PTS",), "REB": ("REB",), "AST": ("AST",), "3PM": ("3PM",), "P+A": ("PTS", "AST"), "P+R": ("PTS", "REB"),
+         "R+A": ("REB", "AST"), "PRA": ("PTS", "REB", "AST")}
+
+
+def _ledger():
+    from nbaprops.rules import ledger as L
+    return os.path.join(L.HERE, "history", "longshot_ledger.csv")
+
+
+def read(date=None):
+    try:
+        rows = list(csv.DictReader(open(_ledger())))
+    except OSError:
+        return []
+    return [r for r in rows if date is None or r["date"] == date]
+
+
+def _write(rows):
+    os.makedirs(os.path.dirname(_ledger()), exist_ok=True)
+    with open(_ledger(), "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=FIELDS, extrasaction="ignore")
+        w.writeheader()
+        w.writerows(rows)
+
+
+def _dec(a):
+    a = float(a)
+    return 1 + (a / 100 if a > 0 else 100 / -a)
+
+
+def proj_close(side, line, proj):
+    """(close?, gap as % of the line, signed toward the side: + = projection beyond the line on the bet's side)."""
+    if proj is None or not line:
+        return False, None
+    g = (proj - line) / line if side == "over" else (line - proj) / line
+    return g >= -LONG_PROJ_GAP, round(100 * g, 1)
+
+
+def classify(date, c):
+    """Adds proj / dvp / status / stake to a candidate {player, market, side, line, odds, ev, fair, books, source}."""
+    from nbaprops.pricing import projctx as P
+    pc = P.context(date, c["player"], c["market"], c["side"], c["line"])
+    proj = pc.get("proj_cal", pc.get("proj")) if pc.get("proj") is not None else None
+    close, gap = proj_close(c["side"], float(c["line"]), proj)
+    dv = P.dvp_of(date, c["player"], c["market"])
+    tag = P.dvp_effect(c["side"], dv) or "unknown"
+    status = "GO" if close and tag == "helps" else "WATCH" if close and tag != "hurts" else None
+    stake = 0.0
+    if status == "GO":
+        p, d = float(c["fair"]), _dec(c["odds"])
+        k = (p * d - 1) / (d - 1) / 4 * 100           # ¼ Kelly, 1u = 1% of bankroll
+        stake = round(max(0.0, min(k, LONG_CAP)), 2)
+    c.update(proj=proj, proj_gap_pct=gap, dvp=dv, dvp_tag=tag, status=status, stake=stake)
+    return c
+
+
+def candidate(c, min_books):
+    o = float(c["odds"])
+    return (LONG_MIN_ODDS <= o <= LONG_MAX_ODDS and float(c["ev"]) >= LONG_MIN_EV
+            and c.get("books") is not None and int(c["books"]) >= min_books)
+
+
+def _sam(date, x):
+    try:
+        from nbaprops.pricing import samscore as SS
+        sc, _ = SS.for_paste(date, {"player": x["player"], "market": x["market"], "side": x["side"], "line": x["line"],
+                                    "odds": x["odds"], "ev": x["ev"], "books": x["books"]})
+        return "" if sc is None else f"{sc:g}"
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def consider(date, cands, now=None, min_books=LONG_MIN_BOOKS):
+    """Classify candidates and log GO / WATCH ones (pregame only). -> the rows newly logged or upgraded."""
+    from nbaprops.rules import ledger as L
+    from nbaprops.rules import tipoff as T
+    now = now or L.utc_now()
+    rows = read()
+    idx = {(r["date"], r["player"], r["market"], r["side"], f"{float(r['line']):g}"): r for r in rows}
+    out = []
+    for c in cands:
+        if not candidate(c, min_books):
+            continue
+        if c.get("tip") and not T.is_open(c["tip"], c.get("game"), now):
+            continue
+        classify(date, c)
+        if not c["status"]:
+            continue
+        k = (date, c["player"], c["market"], c["side"], f"{float(c['line']):g}")
+        old = idx.get(k)
+        if old:
+            old.update(last_odds=c["odds"], last_ev=round(float(c["ev"]), 4), last_at=now)
+            if old["status"] == "WATCH" and c["status"] == "GO" and not old.get("result"):
+                old.update(status="GO", stake=c["stake"], dvp=c["dvp"], dvp_tag=c["dvp_tag"])
+                out.append(old)
+            continue
+        r = {"date": date, "tip": c.get("tip") or "", "game": c.get("game") or "", "player": c["player"],
+             "market": c["market"], "side": c["side"], "line": f"{float(c['line']):g}",
+             "main": "" if c.get("main") is None else f"{float(c['main']):g}", "odds": f"{float(c['odds']):g}",
+             "fair": round(float(c["fair"]), 4), "ev": round(float(c["ev"]), 4), "books": c["books"], "source": c["source"],
+             "proj": "" if c["proj"] is None else f"{c['proj']:g}", "proj_gap_pct": c["proj_gap_pct"],
+             "dvp": "" if c["dvp"] is None else f"{c['dvp']:g}", "dvp_tag": c["dvp_tag"], "status": c["status"],
+             "stake": c["stake"], "sam": _sam(date, c), "logged_at": now, "last_odds": f"{float(c['odds']):g}",
+             "last_ev": round(float(c["ev"]), 4), "last_at": now, "result": "", "actual": "", "profit_u": "", "flat_u": ""}
+        rows.append(r)
+        idx[k] = r
+        out.append(r)
+    if cands:
+        _write(rows)
+    return out
+
+
+def from_cno(text, date):
+    """Every FanDuel NBA player-prop row in a CrazyNinja screener paste (no EV / odds / alt filters) -> candidates."""
+    from nbaprops.rules import screener as S
+    from nbaprops.sources.rotowire import norm
+    tbl = S._table(text) or []
+    names = {norm(n): n for n in S.known_players(date)}
+    mains = S.fd_main_lines(date)
+    out = []
+    for g in tbl:
+        if "NBA" not in (g.get("league") or g.get("sport") or "").upper() or "fanduel" not in (g.get("book") or "").lower():
+            continue
+        mk_txt = (g.get("market") or "").lower()
+        if re.search(S.SKIP_WORDS, mk_txt) or not mk_txt.startswith("player"):
+            continue
+        mk = next((m for pat, m in S.MARKETS if re.search(pat, mk_txt)), None)
+        sm = S.SIDE.search(g.get("bet") or "")
+        if not mk or not sm:
+            continue
+        try:
+            odds = float(g.get("odds"))
+            ev = float(str(g.get("ev")).rstrip("%")) / 100
+            books = int(g.get("books"))
+        except (TypeError, ValueError):
+            continue
+        try:
+            fair = 1 / _dec(float(g.get("fair")))
+        except (TypeError, ValueError):
+            fair = (1 + ev) / _dec(odds)
+        tip = S._when(g.get("date"), date)
+        player = names.get(norm((g.get("bet") or "")[:sm.start()].strip()), (g.get("bet") or "")[:sm.start()].strip())
+        out.append({"player": player, "market": mk, "side": "over" if sm.group(1).lower().startswith("o") else "under",
+                    "line": float(sm.group(2)), "odds": odds, "ev": ev, "fair": fair, "books": books, "tip": tip,
+                    "game": g.get("event") or "", "main": mains.get((norm(player), mk)), "source": "CNO screener"})
+    return out
+
+
+def _same_slate(tip, date):
+    """A UTC tip belongs to `date`'s ET slate (late games tip after midnight UTC)."""
+    t = dt.datetime.strptime(tip[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=dt.UTC).astimezone(ET)
+    return t.date().isoformat() == date
+
+
+def run_cno(text, date, log=print):
+    new = consider(date, [c for c in from_cno(text, date) if not c["tip"] or _same_slate(c["tip"], date)])
+    for r in new:
+        log(f"  LONGSHOT {r['status']} {r['player']} {r['market']} {r['side']} {r['line']} {float(r['odds']):+g}: "
+            f"EV {100 * float(r['ev']):+.1f}%, {r['books']} books, proj {r['proj'] or '–'} "
+            f"({r['proj_gap_pct']}% vs the line), DvP {r['dvp'] or '–'} ({r['dvp_tag']}), {r['stake']}u")
+    return new
+
+
+def _find(box, player, team=None):
+    from nbaprops.sources.rotowire import norm
+    hits = [p for p in box.get("players", {}).values() if norm(p["name"]) == norm(player)]
+    return hits[0] if len(hits) == 1 else None
+
+
+def grade(date, log_=print):
+    from nbaprops.sources import espn as E
+    rows = read()
+    todo = [r for r in rows if r["date"] == date and not r["result"]]
+    if not todo:
+        return 0
+    box = E.finals(date, refresh=True, log=log_)
+    n = 0
+    for r in todo:
+        p = _find(box, r["player"])
+        if p is None:
+            continue
+        if not p.get("played"):
+            r.update(result="P", actual="DNP", profit_u="0", flat_u="0")
+        else:
+            a = sum(p.get(k) or 0 for k in COMBO[r["market"]])
+            ln = float(r["line"])
+            res = "P" if a == ln else ("W" if (a > ln) == (r["side"] == "over") else "L")
+            st = float(r["stake"] or 0)
+            win = _dec(r["odds"]) - 1
+            r.update(result=res, actual=f"{a:g}",
+                     profit_u=f"{st * win if res == 'W' else -st if res == 'L' else 0:.4f}",
+                     flat_u=f"{win if res == 'W' else -1 if res == 'L' else 0:.4f}")
+        n += 1
+    _write(rows)
+    return n
+
+
+def record(rows=None, status=None):
+    rows = [r for r in (rows if rows is not None else read()) if r["result"] in ("W", "L")
+            and (status is None or r["status"] == status)]
+    w = sum(r["result"] == "W" for r in rows)
+    staked = sum(float(r["stake"] or 0) for r in rows)
+    units = sum(float(r["profit_u"] or 0) for r in rows)
+    flat = sum(float(r["flat_u"] or 0) for r in rows)
+    return {"n": len(rows), "w": w, "l": len(rows) - w, "units": round(units, 2), "staked": round(staked, 2),
+            "flat_u": round(flat, 2), "roi": round(100 * units / staked, 1) if staked else None}
+
+
+def note_lines(date):
+    picks = read(date)
+    go, wa = record(status="GO"), record(status="WATCH")
+    lines = ["## Longshots", "",
+             f"_FanDuel +{LONG_MIN_ODDS} to +{LONG_MAX_ODDS}, EV +{100 * LONG_MIN_EV:g}%+ ({LONG_MIN_BOOKS}+ CNO books or "
+             f"{LONG_MIN_SOURCES}+ Unabated sources), projection within {100 * LONG_PROJ_GAP:g}% of the line. GO = DvP "
+             f"helps too (¼K, cap {LONG_CAP:g}u); WATCH = DvP neutral (0u). Not in Tonight's bets. "
+             f"Record GO {go['w']}-{go['l']}, {go['units']:+.2f}u; WATCH {wa['w']}-{wa['l']}, {wa['flat_u']:+.2f}u flat._", ""]
+    if not picks:
+        return lines + ["_No longshots today._", ""]
+    lines += ["| | Bet | FD | EV | Books | Proj | DvP | Sam | Stake | Result |",
+              "| :-- | :-- | --: | --: | --: | :-- | :-- | --: | --: | :-- |"]
+    dot = {"helps": "🟢 ", "hurts": "🔴 "}
+    for r in sorted(picks, key=lambda r: (r["status"] != "GO", -float(r["ev"]))):
+        res = {"W": "✅", "L": "❌", "P": "void"}.get(r["result"], "")
+        alt = f" (alt; main {r['main']})" if r["main"] and r["main"] != r["line"] else ""
+        lines.append(f"| {r['status']} | {r['player']} {r['market']} {r['side'][0]}{r['line']}{alt} | {float(r['odds']):+g} | "
+                     f"{100 * float(r['ev']):+.1f}% | {r['books']} | {r['proj'] or '–'} ({r['proj_gap_pct']}%) | "
+                     f"{dot.get(r['dvp_tag'], '')}{r['dvp'] or '–'} | {r['sam'] or '–'} | {float(r['stake']):.2f}u | "
+                     f"{res} {r['actual']} |")
+    return lines + [""]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--date", default=dt.datetime.now(ET).date().isoformat())
+    ap.add_argument("--grade", metavar="DATE")
+    ap.add_argument("--record", action="store_true")
+    a = ap.parse_args()
+    if a.grade:
+        print(f"Longshots: graded {grade(a.grade)} for {a.grade}. GO {record(status='GO')}, WATCH {record(status='WATCH')}")
+    elif a.record:
+        print({"GO": record(status="GO"), "WATCH": record(status="WATCH")})
+    else:
+        print("\n".join(note_lines(a.date)))
+
+
+if __name__ == "__main__":
+    main()

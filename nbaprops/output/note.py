@@ -679,6 +679,11 @@ def write_top_by_market(rows: list[dict], date: str, n: int = 10, kelly_note: st
         lines += [""] + _DD.note_lines(date)
     except Exception:  # noqa: BLE001
         pass
+    try:                                               # Longshots: own record (owner, 12/03)
+        from nbaprops.rules import longshot as _LS
+        lines += [""] + _LS.note_lines(date)
+    except Exception:  # noqa: BLE001
+        pass
     lines = records_to_bottom(lines)
     lines = bet_block_down(lines)
     lines = [ln for k, ln in enumerate(lines) if not (ln == "" and k and lines[k - 1] == "")]   # one blank line max
