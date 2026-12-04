@@ -14,6 +14,35 @@ CATEGORY_ORDER = [("PTS", "Points"), ("REB", "Rebounds"), ("AST", "Assists"), ("
 DROP_COLS = {"Score", "Game"}    # left out of every note table (one-page note); Tonight's bets keeps "Sam score"
 
 
+PROJ_COLS = ("BP proj", "Proj")
+LINE_COLS = ("Line", "Rung")
+
+
+def _with_gap(cols, rows):
+    """Every table with a projection and a line but no Gap column shows projection - line in points next to the
+    projection, e.g. '14 (-0.5)' (owner, 12/04: "always add gap between proj and line, for all algos")."""
+    heads = [h.replace("▼", "").strip() for h, _ in cols]
+    if "Gap" in heads:
+        return rows
+    pi = next((i for i, h in enumerate(heads) if h in PROJ_COLS), None)
+    li = next((i for i, h in enumerate(heads) if h in LINE_COLS), None)
+    if pi is None or li is None:
+        return rows
+    import re
+    out = []
+    for r in rows:
+        r = list(r)
+        p = re.match(r"^(-?\d+(?:\.\d+)?)", str(r[pi] or ""))
+        try:
+            g = round(float(p.group(1)) - float(str(r[li]).strip()), 1) if p else None
+        except ValueError:
+            g = None
+        if g is not None and "(" not in str(r[pi]):
+            r[pi] = f"{r[pi]} ({g:+.1f})"
+        out.append(r)
+    return out
+
+
 def md_table(cols: list[tuple[str, str]], rows: list[list[str]]) -> list[str]:
     """Markdown table with padded, aligned columns. cols = [(header, "l"|"r"|"c")]; rows = lists of strings."""
     import unicodedata
@@ -21,6 +50,7 @@ def md_table(cols: list[tuple[str, str]], rows: list[list[str]]) -> list[str]:
         return sum(2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1 for ch in s)
     keep = [i for i, (h, _) in enumerate(cols) if h.replace("▼", "").strip() not in DROP_COLS]
     cols, rows = [cols[i] for i in keep], [[r[i] for i in keep] for r in rows]
+    rows = _with_gap(cols, rows)
     rows = [[c if c not in ("", None) else "–" for c in r] for r in rows]
     widths = [max([w(h), 3] + [w(r[i]) for r in rows]) for i, (h, _) in enumerate(cols)]
     def pad(s, i, a):

@@ -14,6 +14,15 @@ DASH_TEMPLATE = os.path.join(_ROOT, "dashboard_template.html")
 DASH_OUT = os.path.join(_ROOT, "bp_dashboard.html")
 
 
+def _gap_pct(r):
+    """Projection - line as % of the line for rows with no ranked gap (whole-number lean markets): shown, never ranked on."""
+    try:
+        p, ln = float(r.get("bp_proj")), float(r.get("line"))
+    except (TypeError, ValueError):
+        return None
+    return round((p - ln) / ln * 100, 1) if ln else None
+
+
 def write_dashboard(rows, date, kelly_note=""):
     """Fill dashboard_template.html with tonight's FanDuel-priced props -> bp_dashboard.html."""
     from nbaprops.app.props import _num, REAL_PROJ_MARKETS, DISABLED, WANTED  # scoring helpers (imported here: props imports this module)
@@ -32,7 +41,7 @@ def write_dashboard(rows, date, kelly_note=""):
             continue
         data.append({
             "player": r["player"], "team": r["team"], "inj": r["injury"] or None, "market": r["market"],
-            "side": r["rec_side"], "line": n(r["line"]), "proj": n(r["bp_proj"]), "gap": n(r["pct_gap"]),
+            "side": r["rec_side"], "line": n(r["line"]), "proj": n(r["bp_proj"]), "gap": n(r["pct_gap"]) if n(r["pct_gap"]) is not None else _gap_pct(r),
             "proj_cal": n(_calib(r.get("market"), r.get("bp_proj"))),
             "odds": n(r["fd_odds_rec"]), "dvp": n(r["dvp_softness"]), "form": n(r.get("form_rate")),
             "score": r["score"], "bal": r.get("balanced"), "kelly": n(r.get("kelly_u")), "sig": r.get("signals"),
