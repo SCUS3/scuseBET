@@ -15,12 +15,14 @@ def _cand(**k):
     return c
 
 
-def _patch(monkeypatch, tmp_path, proj, dvp):
+def _patch(monkeypatch, tmp_path, proj, dvp, ceil=2, tm=""):
     from nbaprops.pricing import projctx as P
     monkeypatch.setattr(LS, "_ledger", lambda: str(tmp_path / "ls.csv"))
     monkeypatch.setattr(LS, "_sam", lambda d, x: "")
     monkeypatch.setattr(P, "context", lambda *a: {"proj": proj, "tag": "x", "text": ""})
     monkeypatch.setattr(P, "dvp_of", lambda *a: dvp)
+    monkeypatch.setattr(LS, "ceiling", lambda *a: (ceil, 10))
+    monkeypatch.setattr(LS, "teammates_out", lambda *a: tm)
 
 
 def test_go_needs_dvp_help_watch_when_neutral(monkeypatch, tmp_path):
@@ -52,3 +54,27 @@ def test_grade_combo(monkeypatch, tmp_path):
     assert LS.grade("2026-12-03") == 1
     r = LS.read("2026-12-03")[0]
     assert r["result"] == "W" and r["actual"] == "59" and float(r["flat_u"]) > 3
+
+
+def test_ceiling_boosts_and_caps(monkeypatch, tmp_path):
+    _patch(monkeypatch, tmp_path, 35.0, 15, ceil=0)                 # never cleared in 10: not listed
+    assert LS.consider("2026-12-03", [_cand()]) == []
+    _patch(monkeypatch, tmp_path, 35.0, 15, ceil=4)                 # 4 of 10 is a boost: GO without DvP help
+    assert LS.consider("2026-12-03", [_cand(player="E")])[0]["status"] == "GO"
+    _patch(monkeypatch, tmp_path, 35.0, 15, tm="Kyrie Irving")      # teammate out is a boost
+    assert LS.consider("2026-12-03", [_cand(player="F")])[0]["status"] == "GO"
+    _patch(monkeypatch, tmp_path, 35.0, 5)
+    second = LS.consider("2026-12-03", [_cand(player="F", market="AST", line=9.5)])
+    assert second and second[0]["status"] == "WATCH"              # one GO per player
+    assert LS.consider("2026-12-03", [_cand(player="G", ev=0.30)]) == []   # stale price
+
+
+def test_ceiling_counts_games(monkeypatch, tmp_path):
+    import json
+    from nbaprops.rules import ledger as L
+    monkeypatch.setattr(L, "HERE", str(tmp_path))
+    (tmp_path / "history" / "2026-12-03").mkdir(parents=True)
+    logs = [{"PTS": p, "REB": 5, "AST": 5, "3PM": 1} for p in (41, 30, 45, 28, 33, 20, 25, 30, 31, 22, 50)]
+    json.dump({"luka doncic": logs}, open(tmp_path / "history" / "2026-12-03" / "espn_form_2026-12-03.json", "w"))
+    assert LS.ceiling("2026-12-03", "Luka Doncic", "PTS", "over", 39.5) == (2, 10)
+    assert LS.ceiling("2026-12-03", "Luka Doncic", "PRA", "over", 49.5) == (2, 10)

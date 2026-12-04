@@ -116,6 +116,12 @@ def scan(data, d, date, now):
                              why="CNO down" if cno is None else f"CNO worst case {100 * cno['median_ev']:+.1f}%"))
             continue
         c["cno"] = cno
+        hits, n = LS.ceiling(date, c["player"], c["market"], c["side"], float(c["line"]))
+        c["ceiling"] = "" if hits is None else f"{hits}/{n}"
+        if hits is not None and hits < LS.LONG_CEIL_MIN:     # 12/03: never reached the rung in the last 10 games
+            near.append(dict({k: v for k, v in c.items() if k not in ("two_way", "cno")},
+                             why=f"rung not reached in the last {n} games"))
+            continue
         if c["market"] in PROJ_MARKETS:
             pc = P.context(date, c["player"], c["market"], c["side"], c["line"])
             if pc["tag"] != "agrees":

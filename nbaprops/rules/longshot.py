@@ -5,10 +5,14 @@ Sources (no extra calls): CrazyNinja screener pastes (every FanDuel row, alt lin
 Unabated alt-ladder scan (every FanDuel rung, not only <= +300).
   candidate = FanDuel price LONG_MIN_ODDS..LONG_MAX_ODDS, EV >= LONG_MIN_EV, books >= LONG_MIN_BOOKS (CNO's Books column)
               or >= LONG_MIN_SOURCES two-sided Unabated sources, game not started
+              and EV under LONG_MAX_EV (bigger = a stale FanDuel price)
   proj close = BettingPros' projection on the bet's side, or short of the line by at most LONG_PROJ_GAP of it
-  status   GO    = proj close AND DvP helps the side      -> ¼K on the fair, capped LONG_CAP
-           WATCH = proj close, DvP neutral / unknown      -> listed, 0u (tracked flat 1u)
-           (proj far from the line, DvP hurting, or no projection: not listed)
+  ceiling  = the line cleared in at least LONG_CEIL_MIN of the last 10 games (ESPN logs; a ceiling never shown = no)
+  boost    = DvP helps the side, a teammate is out (overs), or the line cleared in LONG_CEIL_STRONG+ of the last 10
+  status   GO    = proj close + ceiling + a boost, DvP not hurting -> ¼K on the fair, capped LONG_CAP; one GO per
+                   player, LONG_NIGHT_CAP a night (extra ones become WATCH)
+           WATCH = proj close + ceiling (or no logs), DvP not hurting, no boost -> listed, 0u (tracked flat 1u)
+           (proj far from the line, DvP hurting, ceiling never shown, or no projection: not listed)
 Logged once per prop per day before tip (the first sighting's price and EV are kept; a WATCH that turns GO before tip is
 upgraded). Graded nightly from the ESPN / NBA.com box score. Ledger: history/longshot_ledger.csv. Display and its own
 record only: not part of Tonight's bets.
@@ -31,9 +35,14 @@ LONG_MIN_BOOKS = 4          # CNO screener's Books column
 LONG_MIN_SOURCES = 3        # Unabated: two-sided sources at the rung (as the alt ladder)
 LONG_PROJ_GAP = 0.20        # projection may be short of the line by up to 20% of the line
 LONG_CAP = 0.5
+LONG_MAX_EV = 0.25          # bigger is a FanDuel price that hasn't moved yet, not an edge (as the double-double rule)
+LONG_CEIL_N = 10            # ceiling check over the last 10 games (ESPN game logs, free)
+LONG_CEIL_MIN = 1           # GO and WATCH need the line cleared at least once in those 10
+LONG_CEIL_STRONG = 3        # 3+ of 10 counts as a boost, like a helpful DvP
+LONG_NIGHT_CAP = 1.5        # GO stakes per night (one GO per player)
 ET = ZoneInfo("America/New_York")
 FIELDS = ["date", "tip", "game", "player", "market", "side", "line", "main", "odds", "fair", "ev", "books", "source",
-          "proj", "proj_gap_pct", "dvp", "dvp_tag", "status", "stake", "sam", "logged_at", "last_odds", "last_ev", "last_at",
+          "proj", "proj_gap_pct", "dvp", "dvp_tag", "ceiling", "tm_out", "boosts", "status", "stake", "sam", "logged_at", "last_odds", "last_ev", "last_at",
           "result", "actual", "profit_u", "flat_u"]
 COMBO = {"PTS": ("PTS",), "REB": ("REB",), "AST": ("AST",), "3PM": ("3PM",), "P+A": ("PTS", "AST"), "P+R": ("PTS", "REB"),
          "R+A": ("REB", "AST"), "PRA": ("PTS", "REB", "AST")}
@@ -73,27 +82,67 @@ def proj_close(side, line, proj):
     return g >= -LONG_PROJ_GAP, round(100 * g, 1)
 
 
+def ceiling(date, player, market, side, line):
+    """(games of the last LONG_CEIL_N that cleared `line` on `side`, games counted) from ESPN game logs; (None, 0) if none."""
+    import json
+    from nbaprops.rules import ledger as L
+    from nbaprops.sources.rotowire import norm
+    try:
+        logs = json.load(open(os.path.join(L.HERE, "history", date, f"espn_form_{date}.json"))).get(norm(player)) or []
+    except (OSError, ValueError):
+        return None, 0
+    games = [g for g in logs if all(g.get(k) is not None for k in COMBO[market])][:LONG_CEIL_N]
+    if not games:
+        return None, 0
+    vals = [sum(g[k] for k in COMBO[market]) for g in games]
+    return sum((v > line) if side == "over" else (v < line) for v in vals), len(games)
+
+
+def teammates_out(date, player):
+    """Names of teammates ruled out (the board's tm_out_names), '' if none."""
+    from nbaprops.rules import ledger as L
+    from nbaprops.sources.rotowire import norm
+    try:
+        for r in csv.DictReader(open(os.path.join(L.HERE, f"bp_props_{date}.csv"))):
+            if norm(r["player"]) == norm(player) and r.get("tm_out_names"):
+                return r["tm_out_names"]
+    except OSError:
+        pass
+    return ""
+
+
 def classify(date, c):
-    """Adds proj / dvp / status / stake to a candidate {player, market, side, line, odds, ev, fair, books, source}."""
+    """Adds proj / dvp / ceiling / teammates out / status / stake to a candidate.
+    GO    = projection close, the line cleared at least once in the last 10, nothing hurting (DvP), and a boost:
+            DvP helps the side, a teammate is out (more usage; overs), or the line cleared in 3+ of the last 10
+    WATCH = projection close, cleared at least once in 10 (or no logs), DvP not hurting, no boost
+    """
     from nbaprops.pricing import projctx as P
     pc = P.context(date, c["player"], c["market"], c["side"], c["line"])
     proj = pc.get("proj_cal", pc.get("proj")) if pc.get("proj") is not None else None
     close, gap = proj_close(c["side"], float(c["line"]), proj)
     dv = P.dvp_of(date, c["player"], c["market"])
     tag = P.dvp_effect(c["side"], dv) or "unknown"
-    status = "GO" if close and tag == "helps" else "WATCH" if close and tag != "hurts" else None
+    hits, n = ceiling(date, c["player"], c["market"], c["side"], float(c["line"]))
+    tm = teammates_out(date, c["player"]) if c["side"] == "over" else ""
+    boosts = [b for b, on in (("DvP", tag == "helps"), ("teammate out", bool(tm)),
+                              (f"{hits}/{n} L{n}", hits is not None and hits >= LONG_CEIL_STRONG)) if on]
+    ceil_ok = hits is None or hits >= LONG_CEIL_MIN
+    ok = close and ceil_ok and tag != "hurts"
+    status = ("GO" if ok and boosts and hits is not None else "WATCH" if ok else None)
     stake = 0.0
     if status == "GO":
         p, d = float(c["fair"]), _dec(c["odds"])
         k = (p * d - 1) / (d - 1) / 4 * 100           # ¼ Kelly, 1u = 1% of bankroll
         stake = round(max(0.0, min(k, LONG_CAP)), 2)
-    c.update(proj=proj, proj_gap_pct=gap, dvp=dv, dvp_tag=tag, status=status, stake=stake)
+    c.update(proj=proj, proj_gap_pct=gap, dvp=dv, dvp_tag=tag, ceiling="" if hits is None else f"{hits}/{n}",
+             tm_out=tm, boosts=", ".join(boosts), status=status, stake=stake)
     return c
 
 
 def candidate(c, min_books):
     o = float(c["odds"])
-    return (LONG_MIN_ODDS <= o <= LONG_MAX_ODDS and float(c["ev"]) >= LONG_MIN_EV
+    return (LONG_MIN_ODDS <= o <= LONG_MAX_ODDS and LONG_MIN_EV <= float(c["ev"]) < LONG_MAX_EV
             and c.get("books") is not None and int(c["books"]) >= min_books)
 
 
@@ -124,11 +173,19 @@ def consider(date, cands, now=None, min_books=LONG_MIN_BOOKS):
         if not c["status"]:
             continue
         k = (date, c["player"], c["market"], c["side"], f"{float(c['line']):g}")
+        if c["status"] == "GO":                        # one GO per player, LONG_NIGHT_CAP a night
+            others = [r for r in rows if r["date"] == date and r["status"] == "GO" and r is not idx.get(k)]
+            used = sum(float(r["stake"] or 0) for r in others)
+            if any(r["player"] == c["player"] for r in others) or used >= LONG_NIGHT_CAP:
+                c.update(status="WATCH", stake=0.0, boosts=(c["boosts"] + "; " if c["boosts"] else "")
+                         + ("one GO per player" if any(r["player"] == c["player"] for r in others) else "nightly cap"))
+            else:
+                c["stake"] = round(min(c["stake"], LONG_NIGHT_CAP - used), 2)
         old = idx.get(k)
         if old:
             old.update(last_odds=c["odds"], last_ev=round(float(c["ev"]), 4), last_at=now)
             if old["status"] == "WATCH" and c["status"] == "GO" and not old.get("result"):
-                old.update(status="GO", stake=c["stake"], dvp=c["dvp"], dvp_tag=c["dvp_tag"])
+                old.update(status="GO", stake=c["stake"], dvp=c["dvp"], dvp_tag=c["dvp_tag"], boosts=c["boosts"])
                 out.append(old)
             continue
         r = {"date": date, "tip": c.get("tip") or "", "game": c.get("game") or "", "player": c["player"],
@@ -136,7 +193,8 @@ def consider(date, cands, now=None, min_books=LONG_MIN_BOOKS):
              "main": "" if c.get("main") is None else f"{float(c['main']):g}", "odds": f"{float(c['odds']):g}",
              "fair": round(float(c["fair"]), 4), "ev": round(float(c["ev"]), 4), "books": c["books"], "source": c["source"],
              "proj": "" if c["proj"] is None else f"{c['proj']:g}", "proj_gap_pct": c["proj_gap_pct"],
-             "dvp": "" if c["dvp"] is None else f"{c['dvp']:g}", "dvp_tag": c["dvp_tag"], "status": c["status"],
+             "dvp": "" if c["dvp"] is None else f"{c['dvp']:g}", "dvp_tag": c["dvp_tag"], "ceiling": c["ceiling"],
+             "tm_out": c["tm_out"], "boosts": c["boosts"], "status": c["status"],
              "stake": c["stake"], "sam": _sam(date, c), "logged_at": now, "last_odds": f"{float(c['odds']):g}",
              "last_ev": round(float(c["ev"]), 4), "last_at": now, "result": "", "actual": "", "profit_u": "", "flat_u": ""}
         rows.append(r)
@@ -194,7 +252,8 @@ def run_cno(text, date, log=print):
     for r in new:
         log(f"  LONGSHOT {r['status']} {r['player']} {r['market']} {r['side']} {r['line']} {float(r['odds']):+g}: "
             f"EV {100 * float(r['ev']):+.1f}%, {r['books']} books, proj {r['proj'] or '–'} "
-            f"({r['proj_gap_pct']}% vs the line), DvP {r['dvp'] or '–'} ({r['dvp_tag']}), {r['stake']}u")
+            f"({r['proj_gap_pct']}% vs the line), DvP {r['dvp'] or '–'} ({r['dvp_tag']}), L10 {r['ceiling'] or '–'}, "
+            f"boosts: {r['boosts'] or 'none'}, {r['stake']}u")
     return new
 
 
@@ -248,20 +307,23 @@ def note_lines(date):
     go, wa = record(status="GO"), record(status="WATCH")
     lines = ["## Longshots", "",
              f"_FanDuel +{LONG_MIN_ODDS} to +{LONG_MAX_ODDS}, EV +{100 * LONG_MIN_EV:g}%+ ({LONG_MIN_BOOKS}+ CNO books or "
-             f"{LONG_MIN_SOURCES}+ Unabated sources), projection within {100 * LONG_PROJ_GAP:g}% of the line. GO = DvP "
-             f"helps too (¼K, cap {LONG_CAP:g}u); WATCH = DvP neutral (0u). Not in Tonight's bets. "
+             f"{LONG_MIN_SOURCES}+ Unabated sources, under +{100 * LONG_MAX_EV:g}%), projection within {100 * LONG_PROJ_GAP:g}% "
+             f"of the line, cleared at least once in the last {LONG_CEIL_N}, DvP not hurting. GO = plus a boost (DvP helps, "
+             f"teammate out, or cleared {LONG_CEIL_STRONG}+ of {LONG_CEIL_N}; ¼K, cap {LONG_CAP:g}u, one per player, "
+             f"{LONG_NIGHT_CAP:g}u a night); WATCH = no boost (0u). Not in Tonight's bets. "
              f"Record GO {go['w']}-{go['l']}, {go['units']:+.2f}u; WATCH {wa['w']}-{wa['l']}, {wa['flat_u']:+.2f}u flat._", ""]
     if not picks:
         return lines + ["_No longshots today._", ""]
-    lines += ["| | Bet | FD | EV | Books | Proj | DvP | Sam | Stake | Result |",
-              "| :-- | :-- | --: | --: | --: | :-- | :-- | --: | --: | :-- |"]
+    lines += ["| | Bet | FD | EV | Books | Proj | DvP | L10 | Boosts | Sam | Stake | Result |",
+              "| :-- | :-- | --: | --: | --: | :-- | :-- | :-- | :-- | --: | --: | :-- |"]
     dot = {"helps": "🟢 ", "hurts": "🔴 "}
     for r in sorted(picks, key=lambda r: (r["status"] != "GO", -float(r["ev"]))):
         res = {"W": "✅", "L": "❌", "P": "void"}.get(r["result"], "")
         alt = f" (alt; main {r['main']})" if r["main"] and r["main"] != r["line"] else ""
         lines.append(f"| {r['status']} | {r['player']} {r['market']} {r['side'][0]}{r['line']}{alt} | {float(r['odds']):+g} | "
                      f"{100 * float(r['ev']):+.1f}% | {r['books']} | {r['proj'] or '–'} ({r['proj_gap_pct']}%) | "
-                     f"{dot.get(r['dvp_tag'], '')}{r['dvp'] or '–'} | {r['sam'] or '–'} | {float(r['stake']):.2f}u | "
+                     f"{dot.get(r['dvp_tag'], '')}{r['dvp'] or '–'} | {r.get('ceiling') or '–'} | {r.get('boosts') or '–'} | "
+                     f"{r['sam'] or '–'} | {float(r['stake']):.2f}u | "
                      f"{res} {r['actual']} |")
     return lines + [""]
 
