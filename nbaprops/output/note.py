@@ -712,6 +712,12 @@ def write_top_by_market(rows: list[dict], date: str, n: int = 10, kelly_note: st
     except Exception:  # noqa: BLE001
         pass
     lines = order_sections(lines)
+    try:                                               # Matchups: tonight's games ranked for props (owner, 12/04)
+        from nbaprops.rules import matchups as _MU
+        k = next(i for i, ln in enumerate(lines) if ln.startswith("## 1. "))
+        lines = lines[:k] + _MU.note_lines(date) + lines[k:]
+    except Exception:  # noqa: BLE001
+        pass
     try:                                               # its own algorithm and record (owner, 12/02)
         from nbaprops.rules import doubledouble as _DD
         lines += [""] + _DD.note_lines(date)

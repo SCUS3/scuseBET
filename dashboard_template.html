@@ -184,6 +184,7 @@ tr.detail td { background: #19222b; text-align: left; white-space: normal; }
 .tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent-dim); }
 .tabs button:focus-visible { outline: 2px solid var(--accent-dim); outline-offset: 2px; }
 .view { display: flex; flex-direction: column; gap: 22px; }
+.view[hidden] { display: none; }
 .rec-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 22px; align-items: start; }
 .res { display: inline-block; width: 22px; text-align: center; font-weight: 700; border-radius: 4px; font-size: 12px; padding: 1px 0; }
 .res.W { color: var(--good); background: rgba(99, 201, 138, 0.14); }
@@ -333,6 +334,7 @@ footer .brandline { font-family: var(--display); font-size: 16px; letter-spacing
       </button>
       <div class="menu" id="menu" hidden>
         <button type="button" data-go="tonight">Tonight's bets</button>
+        <button type="button" data-go="matchups">Matchups</button>
         <button type="button" data-go="record">Record</button>
         <button type="button" data-go="footer">Disclaimer</button>
       </div>
@@ -360,6 +362,7 @@ footer .brandline { font-family: var(--display); font-size: 16px; letter-spacing
 
   <div class="tabs" role="tablist">
     <button type="button" role="tab" id="tab-tonight" aria-selected="true" aria-controls="view-tonight">Tonight</button>
+    <button type="button" role="tab" id="tab-matchups" aria-selected="false" aria-controls="view-matchups">Matchups</button>
     <button type="button" role="tab" id="tab-record" aria-selected="false" aria-controls="view-record">Record</button>
   </div>
 
@@ -406,6 +409,7 @@ footer .brandline { font-family: var(--display); font-size: 16px; letter-spacing
 
   </div>
 
+  <div class="view" id="view-matchups" role="tabpanel" aria-labelledby="tab-matchups" hidden></div>
   <div class="view" id="view-record" role="tabpanel" aria-labelledby="tab-record" hidden></div>
 
   <footer id="footer">
@@ -895,6 +899,14 @@ footer .brandline { font-family: var(--display); font-size: 16px; letter-spacing
       '</div><div class="scroll"><table><thead><tr>' + head + "</tr></thead><tbody>" + body + "</tbody></table></div></section>";
   }
   var TIPS = {                            // plain-language meaning of each column and Sam score part (ⓘ buttons)
+    "Matchup score": "Sam Matchup Score, 0-100: how good this game looks for player props tonight. Adds up the spread (close games), total (high scoring), soft defenses, +EV props found, players out, rest and stakes.",
+    "Lean": "Overs = the game projects close and high-scoring (starters play, lots of points); Unders = lopsided and low-scoring; Mixed = one of each.",
+    "Spread": "The pregame point spread (DraftKings via ESPN). Small = close game, starters play full minutes; big = blowout risk, starters may sit the 4th.",
+    "Total": "The pregame over/under for both teams' points. Higher = more points, shots and possessions for props.",
+    "Avg DvP": "Average Defense-vs-Position rank across this game's props: 1 = the softest defense, 30 = the toughest. Lower helps overs.",
+    "+EV props": "How many +EV props were found in this game today (Unabated, CrazyNinja pastes, alt ladder).",
+    "Out": "Players ruled out (RotoWire). Their minutes and shots go to teammates, which creates prop value.",
+    "Rest": "Back-to-backs and 3 games in 4 nights tire legs and cut minutes; rested teams play normally.",
     "W-L-P": "Wins, losses and pushes for the plays in this row.",
     "Hit": "Win rate: wins divided by wins plus losses (pushes left out).",
     "Units": "Profit at 1 unit per play, at the logged price.",
@@ -1281,28 +1293,52 @@ footer .brandline { font-family: var(--display); font-size: 16px; letter-spacing
   function updateJump() {                // the sticky nav's "Jump to" row follows the open tab
     var nj = document.getElementById("nav-jump");
     if (!nj) return;
-    var rec = tabR && tabR.getAttribute("aria-selected") === "true";
+    var cur = curTab(), rec = cur === "record";
     var view = '<div class="viewswitch" role="group" aria-label="View"><span class="jump-label">View</span>' +
-      '<button type="button" data-go="tonight" aria-pressed="' + !rec + '">Tonight</button>' +
+      '<button type="button" data-go="tonight" aria-pressed="' + (cur === "tonight") + '">Tonight</button>' +
+      '<button type="button" data-go="matchups" aria-pressed="' + (cur === "matchups") + '">Matchups</button>' +
       '<button type="button" data-go="record" aria-pressed="' + rec + '">Record</button></div>';
     nj.innerHTML = view + '<span class="jump-label jl">Jump to</span>' +
-      (rec ? REC_CHIPS + '<button type="button" data-go="footer">Disclaimer</button>' : TONIGHT_CHIPS);
+      (rec ? REC_CHIPS + '<button type="button" data-go="footer">Disclaimer</button>' : cur === "matchups" ? '<button type="button" data-go="footer">Disclaimer</button>' : TONIGHT_CHIPS);
   }
-  var tabT = document.getElementById("tab-tonight"), tabR = document.getElementById("tab-record");
+  function renderMatchups() {           // Sam Matchup Score: tonight's games ranked for prop betting (owner, 12/04)
+    var M = DATA.matchups || { rows: [], weights: {}, labels: {} }, el = document.getElementById("view-matchups");
+    var leanTxt = { OVERS: '<span class="pos">Overs</span>', UNDERS: '<span class="neg">Unders</span>', MIXED: '<span class="dim">Mixed</span>' };
+    var rows = (M.rows || []).map(function (r, i) {
+      var f = r.facts || {}, outs = Object.keys(f.out || {}).map(function (t) { return (f.out[t] || []).length ? "<b>" + esc(t) + "</b>: " + esc(f.out[t].join(", ")) : ""; }).filter(Boolean).join("<br>") || '<span class="dim">–</span>';
+      var rest = Object.keys(f.rest || {}).filter(function (t) { return f.rest[t] !== "rested"; }).map(function (t) { return esc(t) + " " + (f.rest[t] === "b2b" ? "back-to-back" : "3 in 4"); }).join(", ") || "rested";
+      var recs = Object.keys(f.records || {}).map(function (t) { return esc(t) + " " + esc(f.records[t]); }).join(" · ");
+      var parts = Object.keys(M.weights || {}).map(function (k) { return esc(M.labels[k] || k) + " " + r.parts[k] + "/" + M.weights[k] + ((r.missing || []).indexOf(k) >= 0 ? "*" : ""); }).join(" · ");
+      return '<tr><td class="l">' + (i + 1) + '</td><td class="l"><span class="player">' + esc(r.game) + '</span><div class="dim" style="font-size:12px">' + esc(r.status || "") + (recs ? " · " + recs : "") + "</div>" +
+        '<div class="dim" style="font-size:12px;white-space:normal">' + parts + "</div></td><td><span class=\"pill " + (r.score >= 75 ? "t-good" : r.score >= 60 ? "t-mid" : "t-low") + '">' + r.score + "</span> " + esc(r.tier) +
+        "</td><td>" + (leanTxt[r.lean] || esc(r.lean)) + "</td><td>" + esc(f.spread || "–") + "</td><td>" + (f.total == null ? "–" : f.total) + "</td><td>" + (f.dvp == null ? "–" : f.dvp) +
+        "</td><td>" + (f.ev_props || 0) + '</td><td class="l" style="white-space:normal;min-width:180px">' + outs + '</td><td class="l">' + rest + "</td></tr>";
+    }).join("");
+    el.innerHTML = board("Matchups: tonight's games for props",
+      "The <b>Sam Matchup Score</b> (0-100) ranks each game for player-prop betting: pregame spread (25: close games keep starters in), game total (20), the defenses' DvP (15: soft defenses score high), +EV props found today (15), players ruled out (10: minutes and shots to go around), rest (10) and stakes (5: both teams' records). " +
+      "A 75+ · B 60-74 · C 45-59 · D under 45. Lean = Overs when the game should be close and high-scoring, Unders when it projects lopsided and low-scoring. * = no data (neutral). Spreads and totals from ESPN (DraftKings line); injuries from RotoWire.",
+      th([["#", "l"], ["Game", "l"], ["Matchup score"], ["Lean"], ["Spread"], ["Total"], ["Avg DvP"], ["+EV props"], ["Out", "l"], ["Rest", "l"]]),
+      rows || '<tr><td class="l dim" colspan="10">No games found for tonight.</td></tr>');
+  }
+  var tabT = document.getElementById("tab-tonight"), tabR = document.getElementById("tab-record"), tabM = document.getElementById("tab-matchups");
+  function curTab() { return tabR.getAttribute("aria-selected") === "true" ? "record" : tabM.getAttribute("aria-selected") === "true" ? "matchups" : "tonight"; }
   function showTab(which) {
-    var rec = which === "record";
-    tabT.setAttribute("aria-selected", String(!rec)); tabR.setAttribute("aria-selected", String(rec));
-    document.getElementById("view-tonight").hidden = rec; document.getElementById("view-record").hidden = !rec;
+    [["tonight", tabT], ["matchups", tabM], ["record", tabR]].forEach(function (x) {
+      x[1].setAttribute("aria-selected", String(x[0] === which));
+      document.getElementById("view-" + x[0]).hidden = x[0] !== which;
+    });
     updateJump();
     try { localStorage.setItem("bp-tab", which); } catch (e) {}
   }
   tabT.addEventListener("click", function () { showTab("tonight"); });
   tabR.addEventListener("click", function () { showTab("record"); });
+  tabM.addEventListener("click", function () { showTab("matchups"); });
   document.getElementById("view-record").addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest("[data-recv]"); if (b) setRecVersion(b.getAttribute("data-recv"));
   });
   renderRecord();
-  try { if (localStorage.getItem("bp-tab") === "record") showTab("record"); } catch (e) {}
+  renderMatchups();
+  try { var _t = localStorage.getItem("bp-tab"); if (_t === "record" || _t === "matchups") showTab(_t); } catch (e) {}
 
   render();
 
@@ -1400,10 +1436,10 @@ footer .brandline { font-family: var(--display); font-size: 16px; letter-spacing
       closeMenu();
       var where = go.getAttribute("data-go");
       if (where === "footer") { document.getElementById("footer").scrollIntoView({ behavior: "smooth", block: "start" }); return; }
-      var target = where === "record" ? "record" : "tonight";
-      var changed = (target === "record") !== (tabR.getAttribute("aria-selected") === "true");
+      var target = where === "record" || where === "matchups" ? where : "tonight";
+      var changed = target !== curTab();
       showTab(target);
-      if (changed) toast(target === "record" ? "Showing Record: every record's results" : "Showing Tonight: tonight's bets and props");
+      if (changed) toast(target === "record" ? "Showing Record: every record's results" : target === "matchups" ? "Showing Matchups: tonight's games ranked for props" : "Showing Tonight: tonight's bets and props");
       var el = document.querySelector(".tabs");
       if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
     });
