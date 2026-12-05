@@ -95,3 +95,13 @@ def test_candidates_listed_with_reasons(monkeypatch, tmp_path):
     near = {r["player"]: r["why"] for r in LS.near_rows("2026-12-03")}
     assert set(near) == {"Luka Doncic", "B"}                       # +150 is not long odds: not a candidate
     assert "EV 3.0%" in near["Luka Doncic"] and "DvP hurts" in near["B"] and "from the line" in near["B"]
+
+
+def test_over_600_needs_big_ev_or_dvp(monkeypatch, tmp_path):
+    _patch(monkeypatch, tmp_path, 35.0, 15, ceil=4)                       # boost from 4/10, DvP neutral
+    assert LS.consider("2026-12-03", [_cand(odds=800, ev=0.06)])[0]["status"] == "WATCH"
+    assert LS.consider("2026-12-03", [_cand(player="B", odds=800, ev=0.12)])[0]["status"] == "GO"
+    _patch(monkeypatch, tmp_path, 35.0, 5, ceil=4)                        # DvP helps
+    assert LS.consider("2026-12-03", [_cand(player="C", odds=800, ev=0.06)])[0]["status"] == "GO"
+    _patch(monkeypatch, tmp_path, 35.0, 15, ceil=4)
+    assert LS.consider("2026-12-03", [_cand(player="D", odds=500, ev=0.06)])[0]["status"] == "GO"

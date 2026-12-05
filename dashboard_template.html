@@ -561,7 +561,7 @@ footer .brandline { font-family: var(--display); font-size: 16px; letter-spacing
     allev: "Every pregame +EV prop from any source, once at its first sighting (research log).",
     ev10: "Every prop seen at 10%+ EV tonight, pregame or live. Rare; usually stale or thin markets, so watch the closing line.",
     live: "Every +EV row from your in-game pastes (latest paste of each prop). Graded as the Live +EV record (each prop once at its first +EV paste, flat 1u); never staked.",
-    long: "Longshots: FanDuel +200 to +1000 at +5% EV (4+ CNO books or 3+ Unabated sources), the projection within 20% of the line, the line cleared at least once in the last 10, DvP not hurting. GO = plus a boost (DvP helps, teammate out, or cleared 3+ of 10; ¼K, cap 0.5u); WATCH = no boost (0u). Candidates = long odds at +2% EV or more that miss a rule (the reason is listed). Its own record; not in Tonight's bets.",
+    long: "Longshots: FanDuel +200 to +1000 at +5% EV (4+ CNO books or 3+ Unabated sources), the projection within 20% of the line, the line cleared at least once in the last 10, DvP not hurting. GO = plus a boost (DvP helps, teammate out, or cleared 3+ of 10; ¼K, cap 0.5u); above +600 a GO also needs 10%+ EV or DvP helping. WATCH = no boost (0u). Candidates = long odds at +2% EV or more that miss a rule (the reason is listed). Its own record; not in Tonight's bets.",
     near: "Near misses to your rule: +EV but the Projection Model disagrees or has no projection (flat 1u, research)."
   };
   var tlKey = "triple", tlPicked = false;
@@ -1150,7 +1150,7 @@ footer .brandline { font-family: var(--display); font-size: 16px; letter-spacing
       html += '<section class="board"><div class="board-head"><h2>Daily learns</h2><p>What the model learned each night and what it changed. The Sam score weights move a little every night toward what has actually been winning; bigger samples move them more. Newest first.</p></div>' +
         LRN.map(function (d) {
           var rows = (d.changes || []).map(function (c) {
-            return '<tr><td class="l">' + esc(c.label) + "</td><td>" + c.old + "</td><td><b>" + c.new + '</b></td><td><span class="' + (c.delta > 0 ? "pos" : "neg") + '">' + (c.delta > 0 ? "+" : "") + c.delta.toFixed(1) + "</span></td></tr>";
+            return '<tr><td class="l">' + esc(c.label) + " " + info(c.label) + "</td><td>" + c.old + "</td><td><b>" + c.new + '</b></td><td><span class="' + (c.delta > 0 ? "pos" : "neg") + '">' + (c.delta > 0 ? "+" : "") + c.delta.toFixed(1) + "</span></td></tr>";
           }).join("");
           var other = (d.text || []).filter(function (t) { return !/^(Sam score weights moved|First Sam score update)/.test(t); });
           return '<div class="learn-day"><div class="learn-date">' + esc(d.date) + (d.first ? ' <span class="chip">first update</span>' : "") + "</div>" +

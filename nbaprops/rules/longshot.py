@@ -40,6 +40,8 @@ LONG_CEIL_N = 10            # ceiling check over the last 10 games (ESPN game lo
 LONG_CEIL_MIN = 1           # GO and WATCH need the line cleared at least once in those 10
 LONG_CEIL_STRONG = 3        # 3+ of 10 counts as a boost, like a helpful DvP
 LONG_NIGHT_CAP = 1.5        # GO stakes per night (one GO per player)
+LONG_GO_MAX_ODDS = 600       # owner, 12/04: GO staked +200 to +600; +600 to +1000 only with huge EV and/or a favorable matchup
+LONG_BIG_EV = 0.10           # "huge EV" above +600
 ET = ZoneInfo("America/New_York")
 FIELDS = ["date", "tip", "game", "player", "market", "side", "line", "main", "odds", "fair", "ev", "books", "source",
           "proj", "proj_gap_pct", "dvp", "dvp_tag", "ceiling", "tm_out", "boosts", "status", "stake", "sam", "logged_at", "last_odds", "last_ev", "last_at",
@@ -130,6 +132,9 @@ def classify(date, c):
     ceil_ok = hits is None or hits >= LONG_CEIL_MIN
     ok = close and ceil_ok and tag != "hurts"
     status = ("GO" if ok and boosts and hits is not None else "WATCH" if ok else None)
+    if status == "GO" and float(c["odds"]) > LONG_GO_MAX_ODDS and not (float(c["ev"]) >= LONG_BIG_EV or tag == "helps"):
+        status = "WATCH"                               # above +600: GO only with 10%+ EV or DvP helping
+        boosts.append(f"over +{LONG_GO_MAX_ODDS}: needs {100 * LONG_BIG_EV:g}%+ EV or DvP help to stake")
     stake = 0.0
     if status == "GO":
         p, d = float(c["fair"]), _dec(c["odds"])
@@ -170,11 +175,11 @@ def consider(date, cands, now=None, min_books=LONG_MIN_BOOKS):
         if not candidate(c, min_books):
             if is_near(c):                             # long odds, +EV, but short of the EV or books bar: shown, not logged
                 classify(date, c)
-                near.append(dict(c, status="", stake=0.0, why=why_not(c, min_books)))
+                near.append(dict(c, status="", stake=0.0, why=why_not(c, min_books), sam=_sam(date, c)))
             continue
         classify(date, c)
         if not c["status"]:
-            near.append(dict(c, why=why_not(c, min_books)))
+            near.append(dict(c, why=why_not(c, min_books), sam=_sam(date, c)))
             continue
         k = (date, c["player"], c["market"], c["side"], f"{float(c['line']):g}")
         if c["status"] == "GO":                        # one GO per player, LONG_NIGHT_CAP a night
@@ -259,7 +264,7 @@ def save_near(date, near, now):
         have[k] = {"player": c["player"], "market": c["market"], "side": c["side"], "line": float(c["line"]),
                    "main": c.get("main"), "odds": float(c["odds"]), "ev": round(float(c["ev"]), 4), "books": c.get("books"),
                    "source": c.get("source"), "proj": c.get("proj"), "proj_gap_pct": c.get("proj_gap_pct"),
-                   "dvp": c.get("dvp"), "dvp_tag": c.get("dvp_tag"), "ceiling": c.get("ceiling"), "why": c["why"],
+                   "dvp": c.get("dvp"), "dvp_tag": c.get("dvp_tag"), "ceiling": c.get("ceiling"), "why": c["why"], "sam": c.get("sam", ""),
                    "tip": c.get("tip") or "", "at": now}
     os.makedirs(os.path.dirname(p), exist_ok=True)
     json.dump(have, open(p, "w"), indent=1)
@@ -378,19 +383,20 @@ def note_lines(date):
              f"{LONG_MIN_SOURCES}+ Unabated sources, under +{100 * LONG_MAX_EV:g}%), projection within {100 * LONG_PROJ_GAP:g}% "
              f"of the line, cleared at least once in the last {LONG_CEIL_N}, DvP not hurting. GO = plus a boost (DvP helps, "
              f"teammate out, or cleared {LONG_CEIL_STRONG}+ of {LONG_CEIL_N}; ¼K, cap {LONG_CAP:g}u, one per player, "
-             f"{LONG_NIGHT_CAP:g}u a night); WATCH = no boost (0u). Not in Tonight's bets. "
+             f"{LONG_NIGHT_CAP:g}u a night; over +{LONG_GO_MAX_ODDS} also {100 * LONG_BIG_EV:g}%+ EV or DvP helping); WATCH = no boost (0u). "
+             f"Candidates (+2% EV or more, missing a rule) are listed below with the reason. Not in Tonight's bets. "
              f"Record GO {go['w']}-{go['l']}, {go['units']:+.2f}u; WATCH {wa['w']}-{wa['l']}, {wa['flat_u']:+.2f}u flat._", ""]
     cand = sorted(near_rows(date), key=lambda r: -float(r["ev"]))
     cand_lines = []
     if cand:
         cand_lines = ["**Candidates (not GO / WATCH; display only)**", "",
-                      "| Bet | FD | EV | Books | Proj | DvP | L10 | Why not |", "| :-- | --: | --: | --: | :-- | :-- | :-- | :-- |"]
+                      "| Bet | FD | EV | Books | Proj | DvP | L10 | Sam | Why not |", "| :-- | --: | --: | --: | :-- | :-- | :-- | --: | :-- |"]
         for r in cand[:15]:
             alt = f" (alt; main {float(r['main']):g})" if r.get("main") not in (None, "") and float(r["main"]) != float(r["line"]) else ""
             pj = "–" if r.get("proj") is None else f"{float(r['proj']):g} ({float(r['proj']) - float(r['line']):+.1f})"
             cand_lines.append(f"| {r['player']} {r['market']} {r['side'][0]}{float(r['line']):g}{alt} | {float(r['odds']):+g} | "
                               f"{100 * float(r['ev']):+.1f}% | {r.get('books') or '–'} | {pj} | {r.get('dvp') if r.get('dvp') is not None else '–'} | "
-                              f"{r.get('ceiling') or '–'} | {r['why']} |")
+                              f"{r.get('ceiling') or '–'} | {r.get('sam') or '–'} | {r['why']} |")
         cand_lines.append("")
     if not picks:
         return lines + ["_No GO or WATCH longshots today._", ""] + cand_lines
