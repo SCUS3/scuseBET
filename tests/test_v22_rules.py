@@ -123,6 +123,9 @@ def test_live_candidates_gate(monkeypatch):
     monkeypatch.setattr(LP, "algo_rows", lambda d, latest=False: rows)
     monkeypatch.setattr(LP, "tags", lambda r: ("agrees", None))
     monkeypatch.setattr(LP, "live_sam", lambda r, prev=None: (90.5, "A") if r["player"] == "Jayson Tatum" else (40.0, "paper"))
+    monkeypatch.setattr(LP, "qualified_record", lambda *a, **k: {"n": 29})
+    assert T.live_candidates("2026-11-29") == []                    # gate: under 30 graded forward qualifiers -> paper
+    monkeypatch.setattr(LP, "qualified_record", lambda *a, **k: {"n": 30})
     got = T.live_candidates("2026-11-29")
     assert [x["player"] for x in got] == ["Jayson Tatum"]          # thin EV and low live Sam are not staked
     assert got[0]["stake"] > 0 and got[0]["live"] and got[0]["records"] == ["Your rule (live)"]

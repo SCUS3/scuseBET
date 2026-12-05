@@ -113,6 +113,19 @@ def early_due(now=None):
     return True, date, "early run due"
 
 
+def prescan_due(date, now=None):
+    """Before the 12 PM early run (and before any primary run): today's slate has games and the early run hasn't run."""
+    now = now or dt.datetime.now(ET)
+    if date != now.date().isoformat() or now.time() >= EARLY or os.path.exists(early_path(date)) \
+            or os.path.exists(state_path(date)):
+        return False
+    try:
+        tip, open_ = first_tip(date)                    # ESPN (free): no games, no scan
+        return tip is not None and open_
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def main():
     try:
         _main()
@@ -132,6 +145,9 @@ def _main():
     a = ap.parse_args()
     er, edate, ewhy = early_due()
     print(f"{edate}: early run: {ewhy}")
+    if not er and not a.status and prescan_due(edate):    # owner, 12/05: FanDuel props before noon
+        from nbaprops.rules import ledger as L
+        subprocess.run(["/bin/bash", os.path.join(L.HERE, "scripts", "pregame.sh"), "prescan"], check=False)
     if er and not a.status:
         os.makedirs(os.path.dirname(early_path(edate)), exist_ok=True)
         json.dump({"started": dt.datetime.now(ET).isoformat()}, open(early_path(edate), "w"))

@@ -604,13 +604,15 @@ def units(r):
         return 0.0
 
 
-def qualified_record():
+def qualified_record(forward_only=True):
     """Graded live rows that met the staking rule at paste (EV +2% to the stale cap, live Sam B+ at paste), each prop once:
-    {n, w, l, p, units, clv, clv_n}."""
+    {n, w, l, p, units, clv, clv_n}. Forward rows only by default (owner, 12/05: backfilled pastes don't open the gate)."""
     from nbaprops import config as C
     seen = {}
     for r in sorted(read(), key=lambda r: r["at"]):
         if r.get("result") not in ("W", "L", "P"):
+            continue
+        if forward_only and r["date"] < C.LIVE_FORWARD_FROM:
             continue
         ev = (_num(r.get("ev")) or 0) / 100
         sam = _num(r.get("live_score"))

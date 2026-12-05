@@ -465,7 +465,8 @@ def save_ua_store(date, rows, ua):
             k = f"{r['player']}|{r['market']}|{sd}|{float(r['line']):g}"
             e = out.get(k) or {"player": r["player"], "market": r["market"], "side": sd, "line": float(r["line"]),
                                "tip": r.get("tip"), "team": r.get("team"), "entry_at": now, "entry_price": v.get("price_used"),
-                               "entry_ev": v["ev_mult"], "entry_fair": v.get("fair_mult"), "entry_books": v.get("books")}
+                               "entry_ev": v["ev_mult"], "entry_fair": v.get("fair_mult"), "entry_books": v.get("books"),
+                               "teams": list(r.get("teams") or [])}
             if e.get("entry_ev") is not None and e["entry_ev"] <= 0 < v["ev_mult"] and not e.get("first_pos_at"):
                 e.update(first_pos_at=now, first_pos_price=v.get("price_used"), first_pos_ev=v["ev_mult"],
                          first_pos_fair=v.get("fair_mult"), first_pos_books=v.get("books"))
@@ -1028,6 +1029,53 @@ def notify(msg):
         pass
 
 
+def run_early_scan(args):
+    """Owner, 12/05: FanDuel props are up before the noon run, so scan them with Unabated (free) and log qualifiers under
+    the v2.3 rules exactly like a noon pick. No BettingPros requests; no Odds API."""
+    date = args.date
+    if not args.go:
+        print("Plan only: one free Unabated board call (re-run with --go).")
+        return
+    ok, why = U.usable()
+    if not ok:
+        print(f"Unabated not usable: {why}")
+        return
+    sp = os.path.join(HERE, "history", date, "early_scan_state.json")
+    try:
+        state = json.load(open(sp))
+    except (OSError, ValueError):
+        state = {}
+    for k, v in (("alerted", {}), ("dropped", []), ("cno_seen", []), ("closed", [])):
+        state.setdefault(k, v)
+    led0 = {(r["strategy"], r["player"], r["market"], r["side"], r["line"]) for r in bp_learn._read(bp_learn.LEDGER) if r["date"] == date}
+    watch_scan(date, state)
+    os.makedirs(os.path.dirname(sp), exist_ok=True)
+    json.dump(state, open(sp, "w"))
+    try:
+        store = json.load(open(ua_store_path(date)))
+    except (OSError, ValueError):
+        store = {}
+    props = {(e["player"], e["market"], e["line"]) for e in store.values()}
+    books = [e.get("books") or 0 for e in store.values()]
+    new = [r for r in bp_learn._read(bp_learn.LEDGER) if r["date"] == date
+           and (r["strategy"], r["player"], r["market"], r["side"], r["line"]) not in led0]
+    from collections import Counter
+    dist = Counter(min(b, 8) for b in books)
+    print(f"Early scan {date}: {len(props)} FanDuel props priced ({len(store)} sides); sources per side: "
+          + ", ".join(f"{k if k < 8 else '8+'}: {v}" for k, v in sorted(dist.items()))
+          + f"; qualifying sides (EV +2%, 3+ sources): {sum(1 for e in store.values() if (e.get('ev') or 0) >= BET_MIN_EV and (e.get('books') or 0) >= U.MIN_SOURCES)}; "
+          f"newly logged: {len(new)}" + ("".join(f"\n  {r['strategy']}: {r['player']} {r['market']} {r['side']} {float(r['line']):g} "
+                                                  f"{float(r['odds']):+g} EV {100 * float(r.get('oa_ev') or 0):+.1f}% "
+                                                  f"({r.get('sources')} sources) {r.get('kelly_u')}u" for r in new)))
+    try:
+        from nbaprops.output import site as _site
+        paths = _site.build(date)
+        if not _site.scan(paths) and C.SITE_PUBLISH:
+            print("Public site: " + _site.publish())
+    except Exception as e:  # noqa: BLE001
+        print(f"Public site not rebuilt: {e}")
+
+
 def watch_scan(date, state, close_before=None):
     """One free Unabated scan: new BETs (logged) and logged BETs whose market EV fell below 0 (or line moved).
     BETs in games tipping before `close_before` (the next scan) get their closing price and CLV logged now:
@@ -1039,7 +1087,8 @@ def watch_scan(date, state, close_before=None):
     rows += extra_rows(date, rows, data) if have_csv else [
         {"player": x["player"], "team": "", "market": x["market"], "line": x["line"], "rec_side": "over",
          "fd_odds_rec": x["over_odds"], "over_odds": x["over_odds"], "under_odds": x["under_odds"], "price_is_fanduel": "True",
-         "noproj": "True", "bp_proj": "", "event_id": "", "tip": x["tip"], "pulled_at": bp_learn.utc_now()} for x in slate_lines(data, date, d)]
+         "noproj": "True", "bp_proj": "", "event_id": "", "tip": x["tip"], "teams": x.get("teams"),
+         "pulled_at": bp_learn.utc_now()} for x in slate_lines(data, date, d)]
     ua = U.price_board([sp for r in rows for sp in side_picks(r)], data, d, kalshi=_kalshi(date))
     save_ua_store(date, rows, ua)
     for x in log_ua_agree(date, rows, ua):
@@ -1640,6 +1689,8 @@ def main():
     ap.add_argument("--shortlist", type=int, default=10, help="--board: shortlist size (top N by Balanced)")
     ap.add_argument("--every", type=int, default=WATCH_EVERY // 60, help="--watch: minutes between scans")
     ap.add_argument("--board-file", help="--board: price a saved Unabated board JSON instead of calling")
+    g.add_argument("--early-scan", action="store_true", help="before the noon BettingPros scrape: one free Unabated call "
+                    "on Unabated's own FanDuel lines; logs qualifiers like any scan (needs --go)")
     args = ap.parse_args()
     if args.board:
         args.top = args.shortlist
@@ -1648,6 +1699,8 @@ def main():
         return run_close(args)
     if args.watch:
         return run_watch(args)
+    if args.early_scan:
+        return run_early_scan(args)
     if args.placed:
         return run_placed(args)
     if args.cno_paste:

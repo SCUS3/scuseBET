@@ -195,6 +195,7 @@
         var head = '<tr class="game"><td colspan="' + COLS.length + '"><div class="gwrap"><span class="g">' + esc(g.game) + '</span><span class="gm">' +
           [g.tip ? et(g.tip) : "", g.spread ? esc(g.spread) : "", g.total ? "total " + g.total : "", wp ? "win " + wp : "",
            g.score != null ? "Matchup Score " + Math.round(g.score) + " (" + esc(g.tier) + ", " + (leanTxt[g.lean] || esc((g.lean || "").toLowerCase())) + ")" : ""].filter(Boolean).join(" · ") +
+          (g.posted ? '<br><span class="dim">' + g.posted + " FanDuel props posted, " + (g.qualify || 0) + " qualif" + ((g.qualify || 0) === 1 ? "ies" : "y") + "</span>" : "") +
           (outs ? '<br><span class="dim">' + outs + "</span>" : "") + "</span></div></td></tr>";
         return head + (by[g.game] || []).map(row).join("");
       }).join("") || '<tr><td class="l empty" colspan="' + COLS.length + '">No picks with a Sam score of 50+ match these filters tonight.</td></tr>';

@@ -14,3 +14,23 @@ def test_charts_reconcile():
     ch = SD.charts(rows)
     assert ch["series"][-1]["cum_flat"] == 0.0 and ch["series"][-1]["cum_kelly"] == 0.1
     assert sum(b["n"] for b in ch["by_market"]) == 2 and ch["calibration"][0]["n"] == 1
+
+
+def test_live_gate_counts_forward_rows_only(monkeypatch):
+    from nbaprops.rules import livepastes as LP
+    rows = [{"date": "2026-12-01", "at": "2026-12-01T01:00:00Z", "player": "A", "market": "PTS", "side": "over", "line": "9.5",
+             "result": "W", "ev": "5", "live_score": "70", "profit_u": "1"},
+            {"date": "2026-12-05", "at": "2026-12-06T01:00:00Z", "player": "B", "market": "PTS", "side": "over", "line": "9.5",
+             "result": "L", "ev": "5", "live_score": "70", "profit_u": "-1"}]
+    monkeypatch.setattr(LP, "read", lambda *a: rows)
+    assert LP.qualified_record()["n"] == 1 and LP.qualified_record(forward_only=False)["n"] == 2
+
+
+def test_prescan_only_before_noon(monkeypatch):
+    import datetime as dt
+    from nbaprops.app import firsttip as F
+    monkeypatch.setattr(F, "first_tip", lambda d: (dt.datetime(2026, 12, 6, 0, 30, tzinfo=dt.timezone.utc), True))
+    monkeypatch.setattr(F, "early_path", lambda d: "/nonexistent/a")
+    monkeypatch.setattr(F, "state_path", lambda d: "/nonexistent/b")
+    morning = dt.datetime(2026, 12, 5, 9, 0, tzinfo=F.ET)
+    assert F.prescan_due("2026-12-05", morning) and not F.prescan_due("2026-12-05", morning.replace(hour=13))

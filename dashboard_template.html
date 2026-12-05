@@ -368,6 +368,7 @@ footer .brandline { font-family: var(--display); font-size: 16px; letter-spacing
 
   <div class="view" id="view-tonight" role="tabpanel" aria-labelledby="tab-tonight">
   <div id="tonight-bets"></div>
+  <div id="fd-lines"></div>
   <div id="today-lists"></div>
   <section class="best" aria-labelledby="best-label">
     <div class="label" id="best-label">Strongest tonight: top 20 on gap, score and balanced</div>
@@ -1307,6 +1308,22 @@ footer .brandline { font-family: var(--display); font-size: 16px; letter-spacing
     nj.innerHTML = view + '<span class="jump-label jl">Jump to</span>' +
       (rec ? REC_CHIPS + '<button type="button" data-go="footer">Disclaimer</button>' : cur === "matchups" ? '<button type="button" data-go="footer">Disclaimer</button>' : TONIGHT_CHIPS);
   }
+  function renderFdLines() {             // every FanDuel prop side Unabated priced today (works before the noon board; 12/05)
+    var F = DATA.fd_lines || [], el = document.getElementById("fd-lines"); if (!el) return;
+    if (!F.length) { el.innerHTML = ""; return; }
+    var nq = F.filter(function (x) { return x.qual; }).length, np = {}; F.forEach(function (x) { np[x.player + x.market] = 1; });
+    var rows = F.map(function (x) {
+      var fo = x.fair ? (x.fair >= 0.5 ? Math.round(-100 * x.fair / (1 - x.fair)) : Math.round(100 * (1 - x.fair) / x.fair)) : null;
+      return '<tr' + (x.qual ? "" : ' class="dimrow"') + '><td class="l"><span class="player">' + esc(x.player) + '</span><span class="team">' + esc((x.teams || []).join(" @ ")) + "</span>" +
+        (x.logged ? '<span class="chip bet" style="margin-left:6px">logged ' + esc(x.logged) + "</span>" : x.qual ? '<span class="chip">qualifies</span>' : "") +
+        '</td><td class="l"><span class="prop"><span class="mk">' + esc(x.market) + "</span>" + (x.side === "over" ? "O " : "U ") + num(x.line) + "</span></td><td>" + odds(x.price) +
+        "</td><td>" + (fo == null ? "–" : odds(fo)) + (x.fair ? ' <span class="dim">(' + (100 * x.fair).toFixed(1) + "%)</span>" : "") + "</td><td>" + (x.books || "–") + (x.exch ? ' <span class="dim">exch</span>' : "") +
+        '</td><td><span class="' + ((x.ev || 0) > 0 ? "pos" : "neg") + '">' + (x.ev == null ? "–" : ((x.ev > 0 ? "+" : "") + (100 * x.ev).toFixed(1) + "%")) + "</span></td></tr>";
+    }).join("");
+    el.innerHTML = board("FanDuel lines · " + Object.keys(np).length + " props, " + nq + " qualify",
+      "Every FanDuel prop side Unabated priced today, including before the noon BettingPros scrape: FanDuel's price, the devigged fair price, the number of sources and the EV. 'Qualifies' = EV +2% or more with 3+ sources (BETs also need CrazyNinja's worst case above 0); 'logged' = it is in a record. Highest EV first.",
+      th([["Player", "l"], ["Prop", "l"], ["FD"], ["Fair"], ["Sources"], ["EV"]]), rows);
+  }
   function renderMatchups() {           // Sam Matchup Score: tonight's games ranked for prop betting (owner, 12/04)
     var M = DATA.matchups || { rows: [], weights: {}, labels: {} }, el = document.getElementById("view-matchups");
     var leanTxt = { OVERS: '<span class="pos">Overs</span>', UNDERS: '<span class="neg">Unders</span>', MIXED: '<span class="dim">Mixed</span>' };
@@ -1348,6 +1365,7 @@ footer .brandline { font-family: var(--display); font-size: 16px; letter-spacing
   });
   renderRecord();
   renderMatchups();
+  renderFdLines();
   try { var _t = localStorage.getItem("bp-tab"); if (_t === "record" || _t === "matchups") showTab(_t); } catch (e) {}
 
   render();

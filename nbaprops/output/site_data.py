@@ -15,7 +15,7 @@ import os
 from nbaprops import config as C
 from nbaprops.rules import ledger as L
 
-LIVE_FORWARD_FROM = "2026-12-05"        # forward-only live record; earlier live rows are backfilled research
+LIVE_FORWARD_FROM = C.LIVE_FORWARD_FROM  # forward-only live record; earlier live rows are backfilled research
 PUBLIC_NAMES = {"Tonight's bets (what you bet)": "The model's staked list", "Your rule: CNO +EV + BP agrees": "Sam's rule",
                 "Near misses to your rule (not taken, flat 1u)": "Near misses to Sam's rule (not taken, flat 1u)",
                 "Compare: Your rule": "Compare: Sam's rule", "Compare: Your rule without DvP green": "Compare: Sam's rule without DvP green"}
@@ -235,6 +235,23 @@ def tonight(date, now=None):
         for t in (g["game"] or "").split(" @ "):
             by_team[t] = g
     w = SS.active_weights()
+    try:                                               # Unabated's FanDuel lines (no board before noon): player -> game, props per game
+        from nbaprops.app import value as V
+        store = json.load(open(V.ua_store_path(date)))
+    except Exception:  # noqa: BLE001
+        store = {}
+    def game_of_teams(ts):
+        for t in ts or []:
+            g = by_team.get(G.team(t))
+            if g:
+                return g
+        return None
+    p_game, posted = {}, {}
+    for e in store.values():
+        g = game_of_teams(e.get("teams"))
+        if g:
+            p_game.setdefault(norm(e["player"]), g)
+            posted.setdefault(g["game"], set()).add((e["player"], e["market"]))
     picks, tracked = [], []
     for x in TN.payload(date):
         if not x.get("stake") or x["stake"] <= 0 or x.get("live"):
@@ -244,7 +261,7 @@ def tonight(date, now=None):
             continue                                    # logged after tip: never a pick
         b = board.get(norm(x["player"])) or {}
         team = G.team(b.get("team"))
-        g = by_team.get(team) or {}
+        g = by_team.get(team) or p_game.get(norm(x["player"])) or {}
         mn = G.minutes(x["player"], date)
         parts = x.get("score_parts") or {}
         bars = [{"k": k, "label": PART_LABELS.get(k, k), "pts": round(_n(parts.get(k)) or 0, 1), "max": w.get(k)}
@@ -268,7 +285,9 @@ def tonight(date, now=None):
         f = g.get("facts") or {}
         gl.append({"game": g["game"], "tip": g.get("tip"), "status": g.get("status"), "spread": f.get("spread"), "total": f.get("total"),
                    "score": g["score"], "tier": g["tier"], "lean": g["lean"], "win_prob": f.get("win_prob"),
-                   "out": f.get("out") or {}, "flags": f.get("flags") or []})
+                   "out": f.get("out") or {}, "flags": f.get("flags") or [],
+                   "posted": len(posted.get(g["game"], ())),
+                   "qualify": sum(1 for p in picks + tracked if p.get("game") == g["game"])})
     return {"picks": picks, "tracked": tracked, "games": gl}
 
 

@@ -174,3 +174,9 @@ Same staked rules as v2.2; its own record so the new Sam score is judged only on
 - **Model picks** of a run can no longer be replaced by a re-score once that run's games have started (12/03's "learned"
   picks had been re-picked after results by the nightly re-score; restored and regraded).
 - The **Sam Matchup Score** is display only.
+
+- **Live gate, forward rows only (12/05)**: live rows are staked only once 30 live rows logged from 12/05 on (EV +2% to +15%,
+  live Sam B+ at paste) are graded. Backfilled rows before 12/05 (44 qualifiers, 28-16) no longer count; forward n = 0, so live
+  rows are on paper for now. The public Records page shows the forward and backfilled live records separately.
+- **Pre-noon scans (12/05)**: FanDuel props are scanned with Unabated from the morning (every 15 min until the noon run);
+  qualifiers are logged under the same rules with their logged time.

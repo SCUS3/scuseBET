@@ -72,12 +72,35 @@ def write_dashboard(rows, date, kelly_note=""):
                "disabled": sorted(DISABLED), "kelly_note": kelly_note, "bets": value_bets(date),
                "lean_markets": sorted(set(WANTED.values()) - REAL_PROJ_MARKETS - DISABLED),
                "bet_cap_note": (load_value(date).get("_meta") or {}).get("bet_cap_note"),
-               "tonight_bets": _tonight(date), "today_lists": _today_lists(date), "reddit_active": _reddit_active(), "sam_weights": _sam_weights(), "matchups": _matchups(date), "live_pastes": _live_pastes(), "learns": _learns(), "record": bp_learn.record("v2"), "record_v1": bp_learn.record("v1"), "record_v23": bp_learn.record("v2.3"),
+               "tonight_bets": _tonight(date), "today_lists": _today_lists(date), "reddit_active": _reddit_active(), "sam_weights": _sam_weights(), "matchups": _matchups(date), "fd_lines": _fd_lines(date), "live_pastes": _live_pastes(), "learns": _learns(), "record": bp_learn.record("v2"), "record_v1": bp_learn.record("v1"), "record_v23": bp_learn.record("v2.3"),
                "situations": _situations("v2"), "situations_v1": _situations("v1")}
     blob = json.dumps(payload, separators=(",", ":")).replace("</", "<\\/")
     with open(DASH_OUT, "w") as f:
         f.write(tpl.replace("__BP_DATA__", blob))
     return DASH_OUT
+
+
+def _fd_lines(date):
+    """Every FanDuel prop side Unabated priced today (works before the noon board exists): price, fair, sources, EV, and
+    whether it qualifies (EV +2% with 3+ sources) or was logged (owner, 12/05)."""
+    import json as _json
+    try:
+        from nbaprops.app import value as V
+        store = _json.load(open(V.ua_store_path(date)))
+    except Exception:  # noqa: BLE001
+        return []
+    from nbaprops.sources import unabated as U
+    logged = {(r["player"], r["market"], r["side"], float(r["line"])): r["strategy"] for r in bp_learn._read(bp_learn.LEDGER)
+              if r["date"] == date and r["strategy"] in ("bet_only", "bet_agree", "alt_mkt", "alt_proj", "cno", "cno_scr", "my_rule")}
+    out = []
+    for e in store.values():
+        ev, books = e.get("ev"), e.get("books") or 0
+        out.append({"player": e["player"], "market": e["market"], "side": e["side"], "line": e["line"], "price": e.get("price"),
+                    "fair": e.get("fair"), "books": books, "ev": ev, "tip": e.get("tip"), "teams": e.get("teams") or [],
+                    "exch": bool(e.get("exchange")), "at": e.get("at"),
+                    "qual": ev is not None and ev >= 0.02 and books >= U.MIN_SOURCES,
+                    "logged": logged.get((e["player"], e["market"], e["side"], float(e["line"])))})
+    return sorted(out, key=lambda x: -(x["ev"] if x["ev"] is not None else -9))
 
 
 def _matchups(date):

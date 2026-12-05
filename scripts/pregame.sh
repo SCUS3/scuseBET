@@ -13,6 +13,8 @@
 #   Both primary and early also scrape BettingPros' public double-double odds page (owner, 12/02) and log the
 #                        "Double-double +EV" algorithm (nbaprops.rules.doubledouble; its own record).
 #   pregame.sh pull     the old API-first run (manual use / emergencies): API pull + the same board call.
+#   pregame.sh prescan  (every 15 min before the 12 PM run, once FanDuel props exist; owner 12/05) ONE free Unabated
+#                        call on Unabated's own FanDuel lines (no BettingPros board yet); logs qualifiers like a noon pick.
 #   pregame.sh scan     (every 45 min after the primary run until the last tip; firsttip.sh decides) ONE Unabated board
 #                        call: the free pregame +EV screen (Unabated consensus + CrazyNinja worst case, logged into every
 #                        algorithm like a paste). Never uses The Odds API (--max-credits 0).
@@ -65,6 +67,9 @@ board_call() {
   elif [ "$1" = "pull" ]; then
     api_pull
     board_call
+  elif [ "$1" = "prescan" ]; then
+    # owner, 12/05: before the noon scrape, one free Unabated call on its own FanDuel lines; logs qualifiers like any scan
+    "$PY" bp_value.py --date "$D" --early-scan --go 2>&1 | grep -E "Early scan|NEW |^  [a-z_]+:|Public site" | tail -12
   elif [ "$1" = "scan" ]; then
     "$PY" bp_value.py --date "$D" --board --go --shortlist 20 --max-credits 0 | grep -E "BET|Daily counts|CrazyNinja|Unabated priced" | tail -8
   elif [ "$1" = "close" ]; then
