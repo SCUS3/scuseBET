@@ -32,4 +32,4 @@ def test_display_only():
     import pathlib
     root = pathlib.Path(M.__file__).resolve().parents[1]
     users = [p for p in root.rglob("*.py") if "matchups" in p.read_text() and p.name != "matchups.py"]
-    assert {p.name for p in users} <= {"dashboard.py", "note.py"}          # never in scoring, trimming or qualification
+    assert {p.name for p in users} <= {"dashboard.py", "note.py", "site.py", "site_data.py"}   # display only: never scoring, trimming or qualification

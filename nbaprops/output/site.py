@@ -1,4 +1,5 @@
-"""ScuseBET public site (GitHub Pages): site/index.html, site/records.html, site/v1.html, site/robots.txt.
+"""ScuseBET public site (GitHub Pages): static pages (index = Tonight, matchups, records, history, methodology, v1) that each
+load site/data/<page>.json, plus site/assets/site.css + site.js (from site_src/) and data/history.csv.
 
     python3 bp_site.py [--date YYYY-MM-DD] [--publish]
 
@@ -144,254 +145,104 @@ def daily(version):
     return [(d, totals(rows)) for d, rows in sorted(by.items(), reverse=True)]
 
 
-# ------------------------------------------------------------------ rendering
-CSS = """
-:root { --bg:#F3F5F6; --surface:#FFFFFF; --surface-2:#EEF2F3; --text:#2B333B; --ink:#0B0C10; --muted:#5E6B74;
-  --accent:#0B7F79; --accent-dim:#45A29E; --line:rgba(11,127,121,.18); --good:#2E8B57; --bad:#C0504D; --push:rgba(43,51,59,.6);
-  --display:"Bebas Neue","Oswald","Arial Narrow",Impact,sans-serif; --body:"Inter","Segoe UI",system-ui,-apple-system,sans-serif; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#0B0C10; --surface:#1F2833; --surface-2:#243140;
-  --text:#C5C6C7; --ink:#ECEDEE; --muted:#8E959B; --accent:#66FCF1; --accent-dim:#45A29E; --line:rgba(69,162,158,.22);
-  --good:#63C98A; --bad:#E58080; --push:rgba(197,198,199,.6); color-scheme:dark; } }
-:root[data-theme="dark"] { --bg:#0B0C10; --surface:#1F2833; --surface-2:#243140; --text:#C5C6C7; --ink:#ECEDEE; --muted:#8E959B;
-  --accent:#66FCF1; --accent-dim:#45A29E; --line:rgba(69,162,158,.22); --good:#63C98A; --bad:#E58080; --push:rgba(197,198,199,.6); color-scheme:dark; }
-* { box-sizing:border-box; }
-body { margin:0; background:var(--bg); color:var(--text); font:15px/1.6 var(--body);
-  padding-left:max(16px, env(safe-area-inset-left,0px)); padding-right:max(16px, env(safe-area-inset-right,0px)); padding-block:0 40px; }
-.wrap { max-width:760px; margin:0 auto; display:flex; flex-direction:column; gap:22px; }
-header.top { position:sticky; top:0; z-index:10; background:var(--bg); display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
-  gap:10px 12px; padding:12px 0; border-bottom:1px solid var(--line); }
-.chips { flex-basis:100%; display:flex; gap:6px; overflow-x:auto; padding-bottom:2px; scrollbar-width:thin; }
-.chips a { flex:none; white-space:nowrap; text-decoration:none; color:var(--text); border:1px solid var(--line); border-radius:999px;
-  font:600 11px/1 var(--body); text-transform:uppercase; letter-spacing:.12em; padding:8px 11px; }
-.chips a:hover { border-color:var(--accent-dim); color:var(--ink); }
-section[id] { scroll-margin-top:118px; }
-.totop { text-align:center; font-size:13px; }
-.logo { font:400 28px/1 var(--display); letter-spacing:.04em; color:var(--ink); text-decoration:none; }
-.logo span { color:var(--accent-dim); }
-nav.pages { display:flex; gap:6px; }
-nav.pages a { font:600 11px/1 var(--body); text-transform:uppercase; letter-spacing:.16em; color:var(--text); text-decoration:none;
-  padding:8px 10px; border:1px solid transparent; border-radius:6px; }
-nav.pages a[aria-current="page"], nav.pages a:hover { border-color:var(--accent-dim); color:var(--ink); }
-.updated { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.14em; }
-h1 { font:400 clamp(44px, 12vw, 76px)/.92 var(--display); color:var(--accent); margin:6px 0 0; text-transform:uppercase; }
-h2 { font:400 28px/1 var(--display); letter-spacing:.03em; text-transform:uppercase; color:var(--ink); margin:0 0 10px; }
-.lede { margin:0; max-width:60ch; }
-.card { background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:14px 16px; }
-.bets { display:flex; flex-direction:column; gap:10px; }
-.bet { display:grid; grid-template-columns:1fr auto; gap:4px 12px; align-items:start; }
-.bet .who { font-weight:600; color:var(--ink); font-size:16px; }
-.bet .what { font-variant-numeric:tabular-nums; }
-.bet .meta { grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:6px 14px; font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums; }
-.bet .meta b { color:var(--text); font-weight:600; }
-.score { font:400 26px/1 var(--display); color:var(--accent); text-align:right; white-space:nowrap; }
-.score small { display:block; font:600 10px/1.4 var(--body); letter-spacing:.14em; text-transform:uppercase; color:var(--muted); }
-.pill { display:inline-block; font:600 10px/1 var(--body); letter-spacing:.12em; text-transform:uppercase; padding:4px 7px; border-radius:999px; border:1px solid var(--line); color:var(--text); }
-.pill.upcoming { border-color:var(--accent-dim); }
-.pill.final { color:var(--muted); }
-.skip { color:var(--bad); font-weight:600; }
-.empty { text-align:center; padding:26px 16px; }
-.empty b { font:400 30px/1 var(--display); color:var(--ink); display:block; margin-bottom:6px; letter-spacing:.03em; }
-table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; font-size:14px; }
-th { text-align:right; font:600 10px/1.3 var(--body); text-transform:uppercase; letter-spacing:.14em; color:var(--muted); padding:8px 8px; border-bottom:1px solid var(--line); }
-td { text-align:right; padding:9px 8px; border-bottom:1px solid var(--line); }
-th.l, td.l { text-align:left; }
-tbody tr:nth-child(even) td { background:var(--surface-2); }
-.scroll { overflow-x:auto; margin:0 -16px; padding:0 16px; }
-.W { color:var(--good); font-weight:700; } .L { color:var(--bad); font-weight:700; } .P { color:var(--push); font-weight:700; }
-.pos { color:var(--good); } .neg { color:var(--bad); } .dim { color:var(--muted); }
-.totals { display:flex; flex-wrap:wrap; gap:8px 18px; font-size:14px; margin-top:10px; }
-.totals b { color:var(--ink); }
-dl.gloss { display:grid; grid-template-columns:max-content 1fr; gap:10px 16px; margin:0; }
-dl.gloss dt { font-weight:700; color:var(--ink); }
-dl.gloss dd { margin:0; }
-.learn { border-top:1px solid var(--line); padding-top:12px; margin-top:12px; }
-.learn h3 { font:400 20px/1 var(--display); letter-spacing:.04em; color:var(--ink); margin:0 0 8px; }
-.learn ul { margin:8px 0 0; padding-left:18px; }
-footer { font-size:13px; color:var(--muted); border-top:1px solid var(--line); padding-top:14px; display:flex; flex-direction:column; gap:8px; }
-footer b { color:var(--text); }
-a { color:var(--accent-dim); }
-.theme { background:transparent; border:1px solid var(--line); color:var(--text); border-radius:6px; padding:7px 9px; cursor:pointer; font:600 11px/1 var(--body); text-transform:uppercase; letter-spacing:.14em; }
-@media (min-width:720px) { .wrap { gap:28px; } .card { padding:18px 20px; } }
-"""
-
-THEME_JS = """<script>
-(function(){var b=document.getElementById('theme');if(!b)return;function cur(){return document.documentElement.getAttribute('data-theme');}
-try{var s=localStorage.getItem('sb-theme');if(s)document.documentElement.setAttribute('data-theme',s);}catch(e){}
-b.addEventListener('click',function(){var dark=cur()==='dark'||(!cur()&&matchMedia('(prefers-color-scheme: dark)').matches);
-var n=dark?'light':'dark';document.documentElement.setAttribute('data-theme',n);try{localStorage.setItem('sb-theme',n);}catch(e){}});})();
-</script>"""
-
-FOOTER = """<footer>
-<div><b>ScuseBET is a personal test project for entertainment only.</b> The picks on this site are simulations: a betting model's
-plays tracked on paper to see how the model performs. They are not betting recommendations, advice or tips, and nothing here asks
-you to place a bet.</div>
-<div><b>Free and non-commercial:</b> no ads, no affiliate links, no paid picks, and nothing here is sold.</div>
-<div><b>21+ only.</b> Projections, not guarantees; past results don't predict future ones. If you choose to bet anywhere, bet only
-what you can afford to lose and follow the laws where you live. If gambling stops being fun, call or text <b>1-800-GAMBLER</b>.</div>
-<div>Data: player projections from BettingPros; market prices from Unabated, CrazyNinja Odds and Kalshi; box scores from ESPN; lineups
-from RotoWire. ScuseBET is independent and not affiliated with or endorsed by any of them, FanDuel or the NBA. No affiliate links.</div>
-<div><b>Know your local laws.</b> Sports betting is legal in some places and not others; it's on you to know and follow the rules
-where you are.</div>
-<div><b>No league or team affiliation.</b> ScuseBET isn't affiliated with, authorized or endorsed by the NBA, any other league,
-or any team. Player, team and league names belong to their owners and are used here only to describe games.</div>
-<div><b>Your privacy:</b> ScuseBET has no accounts, sign-ups, ads or analytics, and it doesn't collect, sell or share your
-personal information. Your light/dark choice is saved only in your own browser. The pages are hosted on GitHub Pages and load fonts
-from Google Fonts, which may log visits under their own privacy policies.</div>
-<div><b>Gambling problem?</b> If you or someone you know has one, call or text <b>1-800-GAMBLER</b> (free, confidential, 24/7).</div>
-</footer>"""
+# ------------------------------------------------------------------ rendering (12/04 rebuild: static shells + data/*.json)
+SRC = os.path.join(ROOT, "site_src")
+NAV = [("index.html", "tonight", "Tonight"), ("matchups.html", "matchups", "Matchups"), ("records.html", "records", "Records"),
+       ("history.html", "history", "History"), ("methodology.html", "method", "Methodology")]
+SOURCES = ("<b>Data sources &amp; disclaimer.</b> ScuseBET builds its boards from <b>BettingPros</b> (player projections, lines and "
+           "matchup ranks, used privately and not republished here), <b>Unabated</b> and <b>CrazyNinja Odds</b> (market prices and "
+           "devigging), <b>The Odds API</b> (backup prices), <b>ESPN</b> (box scores, game logs and minutes, live stats, schedules, "
+           "standings, and pregame spreads and totals from DraftKings), <b>SharpAPI</b> (FanDuel prices; Data provided by SharpAPI) "
+           "and <b>RotoWire</b> (lineups and injury status). FanDuel lines are shown because that is the book these boards price "
+           "against. ScuseBET is not affiliated with or endorsed by BettingPros, FanDuel, the NBA or any source above; their names "
+           "and data belong to them. ScuseBET is a personal test project for entertainment only: its picks are simulations of a "
+           "betting model tracked on paper, not betting recommendations, advice or tips. It is free and non-commercial (no ads, "
+           "affiliate links or paid picks). Nothing here is a guarantee of results. Past results do not predict future ones. Bet "
+           "only what you can afford to lose, follow the laws where you live, and if gambling stops being fun, call or text "
+           "1-800-GAMBLER. 21+.")
 
 
-def page(title, active, body, updated, chips=()):
-    cur = ' aria-current="page"'
-    nav = "".join(f'<a href="{href}"{cur if active == key else ""}>{label}</a>'
-                  for key, href, label in (("index", "index.html", "Tonight"), ("records", "records.html", "Records"),
-                                           ("monthly", "monthly.html", "Monthly")))
+def shell(page, title, updated):
+    nav = "".join(f'<a href="{href}"' + (' aria-current="page"' if key == page else "") + f">{label}</a>" for href, key, label in NAV)
     return f"""<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="robots" content="noindex, nofollow"><title>{e(title)}</title>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>{html.escape(title)} · ScuseBET</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;600;700&display=swap">
-<style>{CSS}</style></head><body id="top"><div class="wrap">
-<header class="top"><a class="logo" href="index.html">SCUSE<span>BET</span></a><nav class="pages">{nav}</nav>
-<button class="theme" id="theme" type="button" aria-label="Switch light or dark">Theme</button>
-{('<nav class="chips" aria-label="Sections">' + "".join(f'<a href="#{a}">{e(t)}</a>' for a, t in chips) + "</nav>") if chips else ""}</header>
-<div class="updated">Last updated {e(updated)}</div>
-{body}
-<p class="totop"><a href="#top">Back to top</a></p>
-{FOOTER}
-</div>{THEME_JS}</body></html>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="assets/site.css">
+<script>try{{var t=localStorage.getItem("sb-theme");if(t)document.documentElement.setAttribute("data-theme",t)}}catch(e){{}}</script>
+</head>
+<body data-page="{page}">
+<div class="wrap">
+<nav class="top"><a class="logo" href="index.html">SCUSE<b>BET</b></a><div class="links">{nav}</div><button type="button" class="theme">Theme</button></nav>
+<main id="app" class="wrap" style="width:100%"><p class="dim">Loading…</p></main>
+<footer><div>{SOURCES}</div><div><span class="brand">ScuseBET</span> models: Sam score, Sam Matchup Score, Sam's rule, BETs and alt BETs, CNO screener, Longshots, Double-double +EV, Live +EV and the research records. FanDuel-priced props only. Updated {html.escape(updated)}.</div></footer>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
 """
 
 
-def _odds(v):
-    if v is None:
-        return "–"
-    v = float(v)
-    return f"+{v:g}" if v > 0 else f"{v:g}"
-
-
-def _u(v):
-    if v is None:
-        return '<span class="dim">–</span>'
-    c = "pos" if v > 0 else "neg" if v < 0 else ""
-    return f'<span class="{c}">{v:+.2f}u</span>'
-
-
-def _pct(v):
-    if v is None:
-        return '<span class="dim">–</span>'
-    c = "pos" if v > 0 else "neg" if v < 0 else ""
-    return f'<span class="{c}">{v:+.1f}%</span>'
-
-
-def render_index(date, now, bets, yrows, ytot, run, updated):
-    side = lambda s: "Over" if s == "over" else "Under"
-    if bets:
-        cards = []
-        for b in bets:
-            meta = [f'<span class="pill {b["status"]}">{b["status"]}</span>',
-                    f'EV <b>{100 * (b["ev"] or 0):+.1f}%</b>' if b.get("ev") is not None else "",
-                    f'FanDuel <b>{_odds(b["price_now"])}</b>',
-                    ('<span class="skip">Line moved, skip</span>' if b["moved"] else f'Playable to <b>{b["playable"]}</b>') if b.get("playable") else "",
-                    f'Model stake <b>{b["stake"]:.2f}u</b>' if b.get("stake") is not None else ""]
-            cards.append(f'''<div class="card bet"><div><div class="who">{e(b["player"])}</div>
-<div class="what">{e(b["market"])} {side(b["side"])} {b["line"]:g}</div></div>
-<div class="score">{b["score"]:g} ({e(b["tier"] or "")})<small>Sam score</small></div>
-<div class="meta">{"".join(f"<span>{m}</span>" for m in meta if m)}</div></div>''')
-        bets_html = '<div class="bets">' + "".join(cards) + "</div>"
-    else:
-        bets_html = ('<div class="card empty"><b>No picks tonight</b>Nothing cleared every check in the model. '
-                     "Passing is part of the plan; check back after the next update.</div>")
-    if yrows:
-        trs = "".join(f'<tr><td class="l">{e(r["player"])}</td><td class="l">{e(r["market"])} {"o" if r["side"] == "over" else "u"}{r["line"]:g}</td>'
-                      f'<td>{_odds(r["price"])}</td><td>{e(str(r["actual"] if r["actual"] not in (None, "") else "–"))}</td>'
-                      f'<td class="{e(r["result"] or "")}">{e(r["result"] or "–")}</td><td>{_u(r["units"])}</td><td>{_pct(r["clv"])}</td></tr>' for r in yrows)
-        ytab = f'''<div class="scroll"><table><thead><tr><th class="l">Player</th><th class="l">Bet</th><th>Price</th><th>Final</th><th>Result</th>
-<th>Units</th><th>CLV</th></tr></thead><tbody>{trs}</tbody></table></div>
-<div class="totals"><span>Yesterday <b>{ytot["w"]}-{ytot["l"]}-{ytot["p"]}</b> {_u(ytot["units"])}</span></div>'''
-    else:
-        ytab = '<p class="dim">No bets yesterday.</p>'
-    ytab += (f'<div class="totals"><span>All simulated picks so far <b>{run["w"]}-{run["l"]}-{run["p"]}</b> ({run["n"]} bets)</span>'
-             f'<span>{_u(run["units"])}</span><span>ROI {_pct(run["roi"])}</span><span>Avg CLV {_pct(run["clv"])}</span></div>')
-    body = f'''<section id="tonight"><div class="updated">{e(dt.date.fromisoformat(date).strftime("%A, %B %-d"))}</div><h1>Tonight's picks</h1>
-<p class="lede">The plays the ScuseBET model would make tonight: a simulation for entertainment, tracked on paper. Not betting advice.</p></section>
-<section>{bets_html}</section>
-<section class="card" id="yesterday"><h2>Yesterday's simulated results</h2>{ytab}</section>
-<section class="card" id="how"><h2>How it works</h2><p class="lede">This is a test of a betting model, run for fun. Every night the model
-compares FanDuel's player-prop prices with the rest of the market to find prices that look better than fair. A play makes this
-list only when the price looks good enough <i>and</i> the Sam score (0-100, built from the market edge, matchup, role, recent form
-and more) is 50 or higher. Model stakes are a quarter of the Kelly amount with caps per player, game and night. No money is placed
-by this site: every pick is graded on paper from the box score the next morning, and every result stays public, losses included.</p></section>
-<section class="card" id="glossary"><h2>Glossary</h2><dl class="gloss">
-<dt>EV</dt><dd>Expected value: how much a bet should return on average at this price compared with its fair odds. +4% means about 4 cents per dollar over many bets.</dd>
-<dt>CLV</dt><dd>Closing line value: how much better our price was than the final market price before tip-off. Beating the close is the clearest sign of real edge, more reliable than a short winning streak.</dd>
-<dt>Units</dt><dd>How the model sizes its simulated plays: 1u = 1% of a bankroll. The model's records use flat 1u and its quarter-Kelly model stakes.</dd>
-<dt>Sam score</dt><dd>ScuseBET's 0-100 rating. A = 80+, B = 65-79, C = 50-64. Below 50 is tracked but never bet.</dd>
-<dt>Playable to</dt><dd>The worst FanDuel price where the bet is still about 2% better than fair. If FanDuel's price is worse than that, we show "line moved, skip".</dd>
-</dl></section>'''
-    return page("ScuseBET", "index", body, updated, chips=(("tonight", "Tonight's picks"), ("yesterday", "Yesterday"),
-                                                             ("how", "How it works"), ("glossary", "Glossary")))
-
-
-def _clv(r):
-    if r["clv"] is None:
-        return '<span class="dim">–</span>'
-    return _pct(r["clv"]) if r["clv_unit"] else f'{r["clv"]:+.2f} pts'
-
-
-def _rec_table(rows):
-    trs = "".join(f'<tr><td class="l">{e(r["label"])}</td><td>{r["n"]}</td><td>{r["w"]}-{r["l"]}-{r["p"]}</td><td>{_u(r["units"])}</td>'
-                  f'<td>{_pct(r["roi"])}</td><td>{_clv(r)}</td></tr>'
-                  for r in rows)
-    return (f'<div class="scroll"><table><thead><tr><th class="l">Record</th><th>Bets</th><th>W-L-P</th><th>Units (1u)</th><th>ROI</th><th>CLV</th></tr></thead>'
-            f"<tbody>{trs}</tbody></table></div>")
-
-
-def render_learns():
-    """Daily learns section: per day, the Sam score weight changes, sample and notes (no third-party data)."""
+def build(date=None) -> list[str]:
+    import csv as _csv
+    import json as _json
+    import shutil
+    from nbaprops.app import props as P
+    from nbaprops.output import site_data as SD
+    date = date or P.eastern_today()
+    now = dt.datetime.now(dt.UTC)
     try:
-        from nbaprops.rules import learns as LR
-        days = LR.daily()
+        from zoneinfo import ZoneInfo
+        updated = dt.datetime.now(ZoneInfo("America/New_York")).strftime("%-I:%M %p ET, %b %-d")
     except Exception:  # noqa: BLE001
-        days = []
-    if not days:
-        return ""
-    parts = []
-    for d in days:
-        rows = "".join(f'<tr><td class="l">{e(c["label"])}</td><td>{c["old"]:g}</td><td><b>{c["new"]:g}</b></td>'
-                       f'<td class="{"pos" if c["delta"] > 0 else "neg"}">{c["delta"]:+.1f}</td></tr>' for c in d["changes"])
-        other = [t for t in LR.lines(d) if not t.startswith(("Sam score weights moved", "First Sam score update"))]
-        parts.append(f'<div class="learn"><h3>{e(d["date"])}{" · first update" if d["first"] else ""}</h3>'
-                     + (f'<div class="scroll"><table><thead><tr><th class="l">Part</th><th>Was</th><th>Now</th><th>Change</th></tr></thead><tbody>{rows}</tbody></table></div>' if rows else "")
-                     + ("<ul>" + "".join(f"<li>{e(t)}</li>" for t in other) + "</ul>" if other else "") + "</div>")
-    return ('<section class="card" id="learns"><h2>Daily learns</h2><p class="lede">What the model learned each night and what it changed. '
-            "The Sam score's part weights (out of 100) move a little every night toward what has actually been winning.</p>"
-            + "".join(parts) + "</section>")
-
-
-def render_404(updated):
-    """Not-found page: a wrong-case address (phones capitalise typed URLs, e.g. /Records) goes to the right page."""
-    fix = ('<script>(function(){var p=location.pathname,l=p.toLowerCase().replace(/\\/+$/,"");'
-           'var known={"/records":1,"/records.html":1,"/monthly":1,"/monthly.html":1,"/v1":1,"/v1.html":1,"/index.html":1,"":1};'
-           'if(p!==l&&known[l]!==undefined){location.replace((l||"/")+location.hash);}})();</script>')
-    body = (fix + '<section class="card"><h1>Page not found</h1><p class="lede">That address isn\'t on ScuseBET. '
-            'Addresses are lowercase, for example scusebet.github.io/records.html.</p>'
-            '<p><a href="index.html">Tonight\'s picks</a> · <a href="records.html">Records</a></p></section>')
-    return page("ScuseBET", "", body, updated).replace('href="index.html"', 'href="/index.html"').replace('href="records.html"', 'href="/records.html"')
-
-
-def render_records(v2, days, v1_link, updated, title="Records", note="", learns_html=""):
-    dtab = "".join(f'<tr><td class="l">{e(d)}</td><td>{t["n"]}</td><td>{t["w"]}-{t["l"]}-{t["p"]}</td><td>{_u(t["units"])}</td><td>{_pct(t["clv"])}</td></tr>'
-                   for d, t in days) or '<tr><td class="l dim" colspan="5">No graded nights yet.</td></tr>'
-    body = f'''<section><h1>{e(title)}</h1><p class="lede">{note or "Every ScuseBET record with its full sample, losses included. Small samples swing a lot: read the number of bets before the win rate."}</p></section>
-<section class="card" id="nights"><h2>Tonight's bets, night by night</h2><div class="scroll"><table><thead><tr><th class="l">Night</th><th>Bets</th><th>W-L-P</th>
-<th>Units</th><th>CLV</th></tr></thead><tbody>{dtab}</tbody></table></div></section>
-<section class="card" id="records"><h2>Every record</h2>{_rec_table(v2)}</section>
-{learns_html}
-{v1_link}'''
-    chips = (("nights", "Night by night"), ("records", "Every record")) + ((("learns", "Daily learns"),) if learns_html else ()) + \
-        ((("archive", "v1 archive"),) if v1_link else ())
-    return page(f"ScuseBET {title}", "records", body, updated, chips=chips)
+        updated = now.strftime("%H:%M UTC")
+    data = SD.build(date, now)
+    data["tonight"]["updated"] = updated
+    data["v1"] = {"records": SD.records("v1")}
+    for d in ("data", "assets"):
+        os.makedirs(os.path.join(SITE, d), exist_ok=True)
+    for old in ("monthly.html",):                       # retired page
+        try:
+            os.remove(os.path.join(SITE, old))
+        except OSError:
+            pass
+    paths = []
+    for key, payload in data.items():
+        p = os.path.join(SITE, "data", f"{key}.json")
+        with open(p, "w") as f:
+            _json.dump(payload, f, separators=(",", ":"), default=str)
+        paths.append(p)
+    p = os.path.join(SITE, "data", "history.csv")
+    with open(p, "w", newline="") as f:
+        cols = ["date", "player", "market", "side", "line", "price", "close", "clv", "stake", "units_k", "units_flat", "result", "actual", "logged", "live"]
+        w = _csv.DictWriter(f, fieldnames=cols, extrasaction="ignore")
+        w.writeheader()
+        w.writerows(data["history"]["rows"])
+    paths.append(p)
+    for name in ("site.css", "site.js"):
+        shutil.copyfile(os.path.join(SRC, name), os.path.join(SITE, "assets", name))
+        paths.append(os.path.join(SITE, "assets", name))
+    pages = {"index.html": ("tonight", "Tonight"), "matchups.html": ("matchups", "Matchups"), "records.html": ("records", "Records"),
+             "history.html": ("history", "Pick history"), "methodology.html": ("method", "Methodology"), "v1.html": ("v1", "v1 archive")}
+    for name, (page, title) in pages.items():
+        p = os.path.join(SITE, name)
+        with open(p, "w") as f:
+            f.write(shell(page, title, updated))
+        paths.append(p)
+    extra = {"robots.txt": "User-agent: *\nDisallow: /\n",
+             "404.html": shell("404", "Not found", updated).replace('<p class="dim">Loading…</p>',
+                                                                    '<h1>Not found</h1><p><a href="index.html">Back to tonight</a></p>')}
+    for name, text in extra.items():
+        p = os.path.join(SITE, name)
+        with open(p, "w") as f:
+            f.write(text)
+        paths.append(p)
+    return paths
 
 
 def _md_html(md):
@@ -430,53 +281,6 @@ def _md_html(md):
         i += 1
     return "\n".join(out)
 
-
-def render_monthly(updated):
-    """Every monthly recap (history/monthly/recap_YYYY-MM.md), newest first."""
-    import glob as _glob
-    paths = sorted(_glob.glob(os.path.join(L.HERE, "history", "monthly", "recap_*.md")), reverse=True)
-    if not paths:
-        body = '<section class="card"><h2>Monthly recaps</h2><p>The first recap is written on the 1st of next month.</p></section>'
-    else:
-        body = "".join(f'<section class="card" id="m{os.path.basename(p)[6:13]}">{_md_html(open(p).read())}</section>' for p in paths)
-    return page("Monthly recaps", "monthly", body, updated,
-                chips=[(f"m{os.path.basename(p)[6:13]}", os.path.basename(p)[6:13]) for p in paths])
-
-
-def build(date=None) -> list[str]:
-    from nbaprops.app import props as P
-    date = date or P.eastern_today()
-    now = dt.datetime.now(dt.UTC)
-    try:
-        from zoneinfo import ZoneInfo
-        updated = dt.datetime.now(ZoneInfo("America/New_York")).strftime("%-I:%M %p ET, %b %-d")
-    except Exception:  # noqa: BLE001
-        updated = now.strftime("%H:%M UTC")
-    ydate = (dt.date.fromisoformat(date) - dt.timedelta(days=1)).isoformat()
-    bets = tonight(date, now)
-    yrows = yesterday(ydate)
-    rr, rc = __import__("nbaprops.rules.tonight", fromlist=["x"]).record_rows("v2")
-    run = totals([{"result": r["result"], "units": L._num(r.get("profit_kelly")), "stake": L._num(r.get("kelly_u")), "clv": v}
-                  for r, v in zip(rr, rc) if not r["tn_held"]])
-    os.makedirs(SITE, exist_ok=True)
-    files = {
-        "index.html": render_index(date, now, bets, yrows, totals(yrows), run, updated),
-        "records.html": render_records(records("v2"), daily("v2"),
-                                       '<section class="card" id="archive"><h2>Archive</h2><p>Before the current rules (to Nov 23): '
-                                       '<a href="v1.html">v1 archive</a>.</p></section>', updated, learns_html=render_learns()),
-        "v1.html": render_records(records("v1"), daily("v1"), "", updated, title="v1 archive",
-                                  note="Results under the first rule set, before November 24. Kept public for the full history."),
-        "monthly.html": render_monthly(updated),
-        "robots.txt": "User-agent: *\nDisallow: /\n",
-        "404.html": render_404(updated),
-    }
-    paths = []
-    for name, text in files.items():
-        p = os.path.join(SITE, name)
-        with open(p, "w") as f:
-            f.write(text)
-        paths.append(p)
-    return paths
 
 
 # ------------------------------------------------------------------ secret check
@@ -547,7 +351,7 @@ def publish(force=False) -> str:
             return "not published (pushed less than SITE_PUSH_EVERY_MIN ago)"
     except OSError:
         pass
-    hits = scan([os.path.join(SITE, f) for f in os.listdir(SITE)])
+    hits = scan([os.path.join(dp, f) for dp, _, fs in os.walk(SITE) for f in fs])
     if hits:
         return "not published: secret check found " + ", ".join(sorted({k for _, k in hits}))
     repo = os.path.join(ROOT, ".site-repo")
@@ -558,9 +362,18 @@ def publish(force=False) -> str:
         run("git", "remote", "add", "origin", C.SITE_REPO)
         if run("git", "fetch", "-q", "origin", "main").returncode == 0:
             run("git", "reset", "-q", "--hard", "origin/main")
+    import shutil
     for name in os.listdir(SITE):
-        with open(os.path.join(SITE, name), "rb") as src, open(os.path.join(repo, name), "wb") as dst:
-            dst.write(src.read())
+        src = os.path.join(SITE, name)
+        if os.path.isdir(src):
+            shutil.copytree(src, os.path.join(repo, name), dirs_exist_ok=True)
+        else:
+            shutil.copyfile(src, os.path.join(repo, name))
+    for old in ("monthly.html",):                       # retired page
+        try:
+            os.remove(os.path.join(repo, old))
+        except OSError:
+            pass
     open(os.path.join(repo, ".nojekyll"), "w").close()
     with open(os.path.join(repo, "README.md"), "w") as f:
         f.write("# ScuseBET\n\nThe public ScuseBET page: " + C.SITE_URL + "\n\nA personal test of an NBA player-prop betting model. "

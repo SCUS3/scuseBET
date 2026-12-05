@@ -476,7 +476,10 @@ def record_rows(version: str | None = None) -> tuple[list[dict], list]:
             out.append({"date": date, "strategy": "tonight", "player": r["player"], "market": r["market"], "side": r["side"],
                         "line": r["line"], "odds": r.get("odds"), "result": r["result"], "profit_u": pu, "kelly_u": e["stake"],
                         "profit_kelly": round(pu * e["stake"], 4), "tn_case": "live", "tn_held": "",
-                        "our_prob": LiveFair(r), "nv_prob": LiveFair(r)})
+                        "our_prob": LiveFair(r), "nv_prob": LiveFair(r),
+                        # carried for the public site / history (12/04: Bam 12/3 showed a W with no final stat)
+                        "actual": r.get("actual"), "entry_at": r.get("at"), "entry_price": r.get("odds"),
+                        "entry_fair": LiveFair(r), "clv_ev": r.get("clv_ev"), "books": r.get("books")})
             clvs.append(None)                              # live CLV is in the live log (different basis); not mixed in here
     return out, clvs
 
