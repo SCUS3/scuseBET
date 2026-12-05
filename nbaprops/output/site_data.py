@@ -19,7 +19,7 @@ LIVE_FORWARD_FROM = C.LIVE_FORWARD_FROM  # forward-only live record; earlier liv
 PUBLIC_NAMES = {"Tonight's bets (what you bet)": "The model's staked list", "Your rule: CNO +EV + BP agrees": "Sam's rule",
                 "Near misses to your rule (not taken, flat 1u)": "Near misses to Sam's rule (not taken, flat 1u)",
                 "Compare: Your rule": "Compare: Sam's rule", "Compare: Your rule without DvP green": "Compare: Sam's rule without DvP green"}
-MAIN_KEYS = ["tonight", "cno_scr", "bets_all", "alt_mkt"]          # shown first on Records
+MAIN_KEYS = ["tonight", "cno_scr", "bets_all", "alt_mkt", "early_scan"]          # shown first on Records
 HIDE_KEYS = {"ext_pick"}                                              # outside cards: not public
 PART_LABELS = {"edge": "Market edge", "quality": "Market quality", "bp": "Projection Model", "dvp": "Matchup (DvP)",
                "move": "Line movement", "role": "Role", "form": "Form", "consensus": "Consensus", "price": "Price band",
@@ -66,7 +66,7 @@ def records(version="v2"):
     for x in rec["strategies"]:
         n = x["w"] + x["l"] + x["p"]
         k = x.get("key") or ""
-        if not n or k in HIDE_KEYS or k.startswith("sam_part_"):
+        if (not n and k != "early_scan") or k in HIDE_KEYS or k.startswith("sam_part_"):
             continue
         out.append({"key": k, "label": _pub(x["label"]), "group": x.get("group"), "w": x["w"], "l": x["l"], "p": x["p"], "n": n,
                     "win": round(100 * x["w"] / max(x["w"] + x["l"], 1), 1), "flat": x["units"], "kelly": x.get("kelly_units"),
@@ -315,13 +315,54 @@ def method():
             "feed": feed, "caps": {"player": 1.5, "game": 3.5, "night": 8}}
 
 
+def last_night(date, rows):
+    """Yesterday's staked list as it was listed (rule version of its slate), with results once graded (owner, 12/05)."""
+    from nbaprops.pricing import samscore as SS
+    from nbaprops.rules import tonight as TN
+    y = (dt.date.fromisoformat(date) - dt.timedelta(days=1)).isoformat()
+    graded = {(r["player"], r["market"], r["side"], r["line"]): r for r in rows if r["date"] == y}
+    out = []
+    for x in TN.payload(y):
+        if not x.get("stake") or x["stake"] <= 0:
+            continue
+        logged, tip = _t(x.get("entry_at") or x.get("price_at")), _t(x.get("tip"))
+        live = bool(x.get("live")) or (logged and tip and logged >= tip)
+        g = graded.get((x["player"], x["market"], x["side"], _n(x["line"])))
+        se = _n(x.get("score_entry")) if x.get("score_entry") is not None else _n(x.get("score"))
+        out.append({"player": x["player"], "market": x["market"], "side": x["side"], "line": x["line"], "price": x.get("price"),
+                    "ev": x.get("ev"), "stake": x["stake"], "score": se, "tier": SS.tier(se) if se is not None else "",
+                    "logged": logged.isoformat().replace("+00:00", "Z") if logged else None,
+                    "min_before": None if live or not (tip and logged) else round((tip - logged).total_seconds() / 60),
+                    "tag": "in-game" if live else "pregame", "version": L.rule_version({"date": y}),
+                    "result": g["result"] if g else None, "actual": g["actual"] if g else None,
+                    "units_k": g["units_k"] if g else None})
+    return {"date": y, "rows": out}
+
+
+def split_staked(rows):
+    """The staked list split into pregame and in-game rows: W-L, units (flat, ¼K) and CLV for each (owner, 12/05)."""
+    out = []
+    for tag, keep in (("pregame", lambda r: not r["live"]), ("in-game", lambda r: r["live"])):
+        q = [r for r in rows if keep(r) and r["result"] in ("W", "L", "P")]
+        w, lo, p = (sum(r["result"] == k for r in q) for k in ("W", "L", "P"))
+        c = [r["clv"] for r in q if r["clv"] is not None]
+        flat = round(sum(r["units_flat"] for r in q), 2)
+        out.append({"key": "staked_" + tag, "label": f"The model's staked list: {tag}", "w": w, "l": lo, "p": p, "n": len(q),
+                    "win": round(100 * w / max(w + lo, 1), 1), "flat": flat, "kelly": round(sum(r["units_k"] for r in q), 2),
+                    "roi": round(100 * flat / len(q), 1) if q else None, "clv": round(sum(c) / len(c), 2) if c else None,
+                    "clv_n": len(c), "main": True})
+    return out
+
+
 def build(date, now=None):
     rec = records("v2")
     rows = staked_rows("v2")
     hist = [dict(r, units_label="¼K") for r in rows]
+    i = next((k for k, r in enumerate(rec) if r["key"] == "tonight"), -1)
+    rec[i + 1:i + 1] = split_staked(rows)              # pregame / in-game right under the staked list
     tl, ch = tiles(rec, rows), charts(rows)
     ch.update(clv_avg=tl["clv"], clv_n=tl["clv_n"])     # one CLV figure everywhere (the record's)
-    return {"tonight": dict(tonight(date, now), date=date, tiles=tl),
+    return {"tonight": dict(tonight(date, now), date=date, tiles=tl, last_night=last_night(date, rows)),
             "matchups": dict(matchups(date), date=date),
             "records": {"records": rec, "tiles": tl, "charts": ch, "live": live_records(),
                         "live_from": LIVE_FORWARD_FROM},

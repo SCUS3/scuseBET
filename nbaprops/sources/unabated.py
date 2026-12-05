@@ -364,6 +364,7 @@ def price_board(picks, data, d, now=None, kalshi=None):
     exch = {i for i, n in names.items() if n in EXCHANGE_SOURCES}
     poly_us = next((i for i, n in names.items() if n == "Polymarket US"), None)
     board = {}                                  # (player, market) -> {source id: {side: (points, price)}}
+    stamps = {}                                 # (player, market, side) -> FanDuel line's modifiedOn
     for ctx, side in walk_sides((data or {}).get("odds") if isinstance(data, dict) else data):
         if ctx.get("isLive") or ctx.get("betSubType") or str(ctx.get("periodTypeId")) not in full:
             continue                            # live, alternate/milestone, or not full game
@@ -377,6 +378,8 @@ def price_board(picks, data, d, now=None, kalshi=None):
                 continue
             board.setdefault((who, tag), {}).setdefault(str(ln.get("marketSourceId")), {})["over" if si == "0" else "under"] = \
                 (float(ln["points"]), ln["price"])
+            if str(ln.get("marketSourceId")) == fd_id and ln.get("modifiedOn"):     # FanDuel's own price time (12/05)
+                stamps[(who, tag, "over" if si == "0" else "under")] = str(ln["modifiedOn"])[:19] + "Z"
     out = {}
     for p in picks:
         b = board.get((norm(p["player"]), p["market"]))
@@ -388,7 +391,8 @@ def price_board(picks, data, d, now=None, kalshi=None):
         fd_line = fd.get(p["side"], (None, None))[0]
         price = fd[p["side"]][1] if fd_line == line else p.get("odds")
         res = {"fair_src": "Unabated", "oa_fd_line": fd_line, "oa_fd_price": fd.get(p["side"], (None, None))[1],
-               "price_used": price, "fair_add": None, "ev_add": None}
+               "price_used": price, "fair_add": None, "ev_add": None,
+               "fd_modified": stamps.get((norm(p["player"]), p["market"], p["side"]))}
         if line_id in two:                      # Unabated Line, if this key ever returns it
             if two[line_id]["over"][0] != line:
                 res.update(fair_mult=None, ev_mult=None, books=0, note=f"Unabated Line at {two[line_id]['over'][0]:g}")

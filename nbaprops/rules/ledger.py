@@ -97,7 +97,9 @@ LEDGER_FIELDS = ["date", "pulled_at", "tip", "strategy", "rank", "player", "team
                  # entry snapshot: set once when the row is first written, never changed afterwards
                  "entry_at", "entry_fd_line", "entry_price", "entry_fair", "entry_ev", "entry_sources",
                  # latest pregame observation (watch scans, open games only); copied to close_* when the game is final
-                 "latest_at", "latest_fd_line", "latest_price", "latest_fair", "latest_ev", "latest_mkt_ev", "score_entry", "score_tier", "score_parts", "score_flags", "score_fracs", "src_names", "exch_led"]
+                 "latest_at", "latest_fd_line", "latest_price", "latest_fair", "latest_ev", "latest_mkt_ev", "score_entry", "score_tier", "score_parts", "score_flags", "score_fracs", "src_names", "exch_led",
+                 # 12/05 early scans: FanDuel's price time on Unabated, and a hold until re-priced on the next tick
+                 "price_ts", "hold_reprice"]
 ENTRY_FROM = {"entry_at": "pulled_at", "entry_fd_line": "line", "entry_price": "odds", "entry_fair": "oa_fair",
               "entry_ev": "oa_ev", "entry_sources": "sources"}
 OA_COMPARE_MIN = 50       # graded picks with both our probability and The Odds API fair probability
@@ -599,6 +601,10 @@ def _counted_flags(ledger):
     closing = {}
     for r in ledger:
         p, tip = r.get("pulled_at"), r.get("tip")
+        if r.get("hold_reprice"):                           # 12/05: stale-priced early log not yet confirmed: never counts
+            counted.append(False)
+            clv.append(None)
+            continue
         if r.get("strategy") in HALF_KEYS | EXT_KEYS:
             pass
         elif not p or not tip or p >= cut(r):
@@ -834,6 +840,17 @@ def _summ(rows, clvs=None):
             out["clv"] = round(sum(vals) / len(vals), 2)
             out["clv_n"] = len(vals)
     return out
+
+
+def logged_before_noon(r):
+    """Logged before 12 PM ET on its slate date (the pre-noon early scans, 12/05)."""
+    from zoneinfo import ZoneInfo as _Z
+    t = str(r.get("entry_at") or r.get("pulled_at") or "")
+    try:
+        lt = dt.datetime.fromisoformat(t.replace("Z", "+00:00")).astimezone(_Z("America/New_York"))
+    except ValueError:
+        return False
+    return lt.date().isoformat() == r["date"] and lt.hour < 12
 
 
 def _uniq(pairs):
@@ -1072,6 +1089,12 @@ def record(version: str = "v2") -> dict:
         bu = _uniq([(r, v) for r, v in graded if r["strategy"] in BET_KEYS])
         x = dict(_summ([r for r, _ in bu], [v for _, v in bu]), key="bets_all", group="bet",
                  label="All Unabated BETs")
+        x["clv_unit"] = "% EV at closing fair"
+        strategies.append(x)
+    eu = _uniq([(r, v) for r, v in graded if r["strategy"] in BET_KEYS | ALT_KEYS | CNO_KEYS and logged_before_noon(r)])
+    if eu or any(logged_before_noon(r) for r in ledger if r["strategy"] in BET_KEYS | ALT_KEYS | CNO_KEYS):
+        x = dict(_summ([r for r, _ in eu], [v for _, v in eu]), key="early_scan", group="bet",
+                 label="Early scan (before 12 PM): BETs, alt BETs and CNO +EV logged before noon ET")
         x["clv_unit"] = "% EV at closing fair"
         strategies.append(x)
     bx = [(r, v) for r, v in graded if r["strategy"] in BET_KEYS and r.get("exch_led") not in (None, "")]

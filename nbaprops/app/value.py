@@ -830,7 +830,8 @@ def value_row(date, r, strategy, side, v, stake, our_prob, cno="unset"):
             "learned": r.get("learned"), "our_prob": our_prob, "nv_prob": v.get("fair_mult"), "kelly_u": stake,
             "injury": r.get("injury"), "tm_out": r.get("tm_out"), "event_id": r.get("event_id"),
             "oa_fair": v.get("fair_mult"), "oa_ev": v.get("ev_mult"), "fair_src": v.get("fair_src"),
-            "sources": v.get("books"), "src_names": ", ".join(v.get("sources") or []), "exch_led": v.get("exch_led"), **_proj_fields(r),
+            "sources": v.get("books"), "src_names": ", ".join(v.get("sources") or []), "exch_led": v.get("exch_led"),
+            "price_ts": v.get("fd_modified"), **_proj_fields(r),
             **(cno_fields(side, v, cno) if strategy in bp_learn.BET_KEYS | bp_learn.CNO_KEYS else {})}
 
 
@@ -1029,6 +1030,72 @@ def notify(msg):
         pass
 
 
+LAST_BOARD: dict = {}
+STALE_MIN = 10                                         # FanDuel price more than this many minutes older than the log: hold
+
+
+def _ts(x):
+    import datetime as _dt
+    try:
+        return _dt.datetime.fromisoformat(str(x).replace("Z", "+00:00")[:25]) if x else None
+    except ValueError:
+        return None
+
+
+def reprice_held(date, now=None):
+    """Early-scan rows on hold (FanDuel's price was over STALE_MIN minutes older than the log): re-price from this tick's
+    board (no extra call). Still qualifying -> counts from now at the current price; otherwise dropped (never counts)."""
+    import datetime as _dt
+    data, d = LAST_BOARD.get("data"), LAST_BOARD.get("d")
+    if data is None:
+        return []
+    now = now or bp_learn.utc_now()
+    led = bp_learn._read(bp_learn.LEDGER)
+    held = [r for r in led if r["date"] == date and r.get("hold_reprice") == "1" and (r.get("entry_at") or "") < now]
+    if not held:
+        return []
+    from nbaprops.pricing import alts as bp_alts
+    alt_now = {(c["player"], c["market"], c["side"], float(c["line"])): c for c in bp_alts.scan(data, d, date, now)} \
+        if any(r["strategy"] in bp_learn.ALT_KEYS for r in held) else {}
+    bet = [r for r in held if r["strategy"] not in bp_learn.ALT_KEYS]
+    vals = U.price_board([{"player": r["player"], "market": r["market"], "side": r["side"], "line": float(r["line"]),
+                           "odds": float(r["odds"])} for r in bet], data, d) if bet else {}
+    out = []
+    for r in held:
+        if r["strategy"] in bp_learn.ALT_KEYS:
+            c = alt_now.get((r["player"], r["market"], r["side"], float(r["line"])))
+            ok, price, ev, fair, ts = (c is not None, c and c.get("odds"), c and c.get("ev"), c and c.get("fair"), c and c.get("price_ts"))
+        else:
+            v = vals.get((r["player"], r["market"], r["side"])) or {}
+            ok = qualifies(v) and _f(v.get("oa_fd_line")) == _f(r["line"])
+            price, ev, fair, ts = v.get("price_used"), v.get("ev_mult"), v.get("fair_mult"), v.get("fd_modified")
+        if ok:
+            r.update(hold_reprice="", odds=price, oa_ev=ev, oa_fair=fair, nv_prob=fair, price_ts=ts, pulled_at=now,
+                     entry_at=now, entry_price=price, entry_ev=ev, entry_fair=fair)
+        else:
+            r.update(hold_reprice="dropped")
+        out.append((r, ok))
+    bp_learn._write(bp_learn.LEDGER, led, bp_learn.LEDGER_FIELDS)
+    return out
+
+
+def hold_stale(date, keys, now=None):
+    """Mark this tick's new early-scan rows whose FanDuel price time is over STALE_MIN minutes before the log time."""
+    import datetime as _dt
+    led = bp_learn._read(bp_learn.LEDGER)
+    n = 0
+    for r in led:
+        if r["date"] != date or (r["strategy"], r["player"], r["market"], r["side"], r["line"]) not in keys:
+            continue
+        t, lg = _ts(r.get("price_ts")), _ts(r.get("entry_at") or r.get("pulled_at"))
+        if t and lg and lg - t > _dt.timedelta(minutes=STALE_MIN):
+            r["hold_reprice"] = "1"
+            n += 1
+    if n:
+        bp_learn._write(bp_learn.LEDGER, led, bp_learn.LEDGER_FIELDS)
+    return n
+
+
 def run_early_scan(args):
     """Owner, 12/05: FanDuel props are up before the noon run, so scan them with Unabated (free) and log qualifiers under
     the v2.3 rules exactly like a noon pick. No BettingPros requests; no Odds API."""
@@ -1049,6 +1116,9 @@ def run_early_scan(args):
         state.setdefault(k, v)
     led0 = {(r["strategy"], r["player"], r["market"], r["side"], r["line"]) for r in bp_learn._read(bp_learn.LEDGER) if r["date"] == date}
     watch_scan(date, state)
+    for r, ok in reprice_held(date):
+        print(f"Re-priced held {r['strategy']} {r['player']} {r['market']} {r['side']} {float(r['line']):g}: "
+              + (f"confirmed at {float(r['odds']):+g}, EV {100 * float(r['oa_ev']):+.1f}% (counts from now)" if ok else "no longer qualifies (dropped)"))
     os.makedirs(os.path.dirname(sp), exist_ok=True)
     json.dump(state, open(sp, "w"))
     try:
@@ -1059,6 +1129,9 @@ def run_early_scan(args):
     books = [e.get("books") or 0 for e in store.values()]
     new = [r for r in bp_learn._read(bp_learn.LEDGER) if r["date"] == date
            and (r["strategy"], r["player"], r["market"], r["side"], r["line"]) not in led0]
+    nh = hold_stale(date, {(r["strategy"], r["player"], r["market"], r["side"], r["line"]) for r in new})
+    if nh:
+        print(f"{nh} new log(s) held: FanDuel's price was over {STALE_MIN} min older than the log; re-priced next tick.")
     from collections import Counter
     dist = Counter(min(b, 8) for b in books)
     print(f"Early scan {date}: {len(props)} FanDuel props priced ({len(store)} sides); sources per side: "
@@ -1082,6 +1155,7 @@ def watch_scan(date, state, close_before=None):
     this is the last scan before their tip. Returns the tip times still ahead."""
     data = U.fetch_board(board_markets(date))
     d = U.load(U.DISCOVERY, {})
+    LAST_BOARD.update(data=data, d=d)
     have_csv = os.path.exists(os.path.join(HERE, f"bp_props_{date}.csv"))
     rows = board_rows(date) if have_csv else []
     rows += extra_rows(date, rows, data) if have_csv else [

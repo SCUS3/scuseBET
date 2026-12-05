@@ -25,7 +25,7 @@ def sources_for(date: str) -> dict:
 
 def sam_gate_on(date: str) -> bool:
     """Is 'under 50 = paper only' in force? Always before v2.2; from v2.2 only once SAM_GATE_MIN_N graded scored props exist."""
-    if date < V22:
+    if date < V22 or date >= C.SAM_GATE_FROM:            # owner, 12/05: from the 12/05 slate, under 50 is always paper
         return True
     from nbaprops.pricing import samscore as SS
     return SS.graded_n() >= C.SAM_GATE_MIN_N
@@ -55,7 +55,7 @@ def candidates(date: str, led: list[dict] | None = None) -> list[dict]:
     from nbaprops.app import value as V
     src = sources_for(date)
     rows = [r for r in (L._read(L.LEDGER) if led is None else led) if r["date"] == date and r["strategy"] in src
-            and (L._num(r.get("kelly_u")) or 0) > 0]
+            and (L._num(r.get("kelly_u")) or 0) > 0 and not r.get("hold_reprice")]   # held: price not yet re-confirmed
     groups: dict = {}
     for r in rows:
         groups.setdefault((norm(r["player"]), r["market"], r["side"], L._num(r["line"])), []).append(r)
@@ -174,9 +174,9 @@ def live_candidates(date: str) -> list[dict]:
     latest qualifying paste. Each prop once at that paste's price, fair and EV, ¼K stake; graded at that price.
     Game key from the pregame board, so pregame and live bets share the per-game cap."""
     from nbaprops.rules import livepastes as LP
-    try:                                               # owner, 12/04: live rows stay on paper until 30 graded qualifiers
-        if LP.qualified_record()["n"] < C.LIVE_BET_MIN_N:
-            return []
+    try:                                               # owner, 12/04-05: from the 12/05 slate, live rows stay on paper until
+        if date >= C.LIVE_FORWARD_FROM and LP.qualified_record()["n"] < C.LIVE_BET_MIN_N:   # 30 graded forward qualifiers
+            return []                                  # (earlier slates keep the rule they were staked under)
     except Exception:  # noqa: BLE001
         return []
     if date < C.LIVE_IN_TONIGHT:

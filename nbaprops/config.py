@@ -7,7 +7,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # ---------------------------------------------------------------- rule versions (see RECORDS.md)
 RULE_VERSIONS = [("v1", "0000-00-00"), ("v2", "2026-11-24"), ("v2.1", "2026-11-24"), ("v2.2", "2026-11-28"), ("v2.3", "2026-12-05")]   # v2.x rows count in the v2 views   # a rule change adds a line here and in RECORDS.md
 RULE_NOTES = {                  # what each version's staked rules are (RECORDS.md has the full text)
-    "v2.3": "From 12/05: 13-part Sam score (price band neutral until 100 graded per bucket; parts move off hand-set only when "
+    "v2.3": "From 12/05: under-50 Sam score = paper (no stake) on every slate (through 12/04 v2.2 staked them until 200 graded scored props; Dec 4 stakes, incl. Embiid's 0.50u, stay as staked); live rows need 30 graded forward live qualifiers; 13-part Sam score (price band neutral until 100 graded per bucket; parts move off hand-set only when "
             "their 90% CI excludes 0); live rows staked only while their qualifying record has 30+ graded props; same staked rules "
             "as v2.2. Its own record, so the new score is judged on its own slates.",
     "v1": "Unabated BETs, CrazyNinja +EV, CNO screener, alt ladder, halftime; old 'your score' model lists",
@@ -93,6 +93,7 @@ CNO_MIN_INTERVAL = 1.0         # seconds between CrazyNinja calls
 
 # ---------------------------------------------------------------- CrazyNinja screener paste / your rule
 SCREENER_MIN_EV = 0.02         # screener record bar
+SAM_GATE_FROM = "2026-12-05"   # v2.3: under 50 = paper on every slate from this date (Dec 4 stakes stay as staked under v2.2)
 SAM_GATE_MIN_N = 200           # v2.2: under-50 Sam scores are held out only once this many graded scored props exist
 STEAM_MIN = 0.01               # Steam: fair probability moved toward the side by 1+ point since its first sighting
 REDDIT_ACTIVE = False          # Reddit picks paused (no app; paste-only) -- hidden from the note and the Record tab

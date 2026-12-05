@@ -212,9 +212,10 @@
       "<p>The only list the model stakes: the union of market BETs (FanDuel at +2% EV or better against the devigged fair price, 3+ independent sources, a cautious worst-case devig above zero), alternate-line BETs (+4% or better, +300 or shorter), Sam's rule (screener +EV with the projection model agreeing) and screener picks at +2% or better. Each prop appears once at its largest quarter-Kelly stake, capped at 1.5u per player, 3.5u per game and 8u per night (lowest Sam scores trimmed first). Only picks with a Sam score of 50 or more are bet; the rest are tracked on paper. Every pick was logged before its game started. Tap a row for its breakdown.</p></div>" +
       (picks.length || (D.tracked || []).length ? "" : '<p class="note" style="border-bottom:1px solid var(--line);color:var(--accent)"><b style="color:var(--accent)">Picks post after the 12 PM ET run.</b> Until then, tonight\'s games with their spreads, totals, win chances, Matchup Scores and injuries.</p>') +
       '<div class="filters" id="t-filters"></div><p class="hint-sm">Game rows: tip · spread · total · Matchup Score</p><div id="t-table"></div></section></div></div>' +
+      lastNight(D.last_night) +
       '<div class="view" id="view-tracked-v" role="tabpanel" hidden>' +
       board("tracked", "Tracked, not bet", "Qualifying picks with a Sam score under 50: tracked on paper, no stake.", tableHtml([["Player", "l"], ["Prop", "l"], ["FD"], ["EV"], ["Sam"], ["Logged"]], tracked || '<tr><td class="l empty" colspan="6">None tonight.</td></tr>')) + "</div>";
-    jump([["tonight-bets", "Tonight's picks"], ["tracked", "Tracked, not bet"], ["footer", "Disclaimer"]]);
+    jump([["tonight-bets", "Tonight's picks"], ["last-night", "Last night"], ["tracked", "Tracked, not bet"], ["footer", "Disclaimer"]]);
     var bt = document.getElementById("tonight-bets");
     bt.addEventListener("click", function (e) {
       var s = e.target.closest("[data-seg]");
@@ -225,6 +226,21 @@
     });
     bt.addEventListener("keydown", function (e) { var r = e.target.closest && e.target.closest("tr.row"); if (r && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); r.click(); } });
     draw();
+  }
+
+  function lastNight(Y) {                // yesterday's staked list as listed (its rule version), results once graded
+    if (!Y || !(Y.rows || []).length) return "";
+    var d = new Date(Y.date + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+    var graded = Y.rows.every(function (r) { return r.result; });
+    var rows = Y.rows.map(function (r) {
+      return '<tr><td class="l"><span class="player">' + esc(r.player) + '</span><span class="chip">' + esc(r.tag) + '</span></td><td class="l"><span class="prop"><span class="mk">' + esc(r.market) + "</span>" + esc(side(r.side, r.line)) +
+        "</span></td><td>" + odds(r.price) + "</td><td>" + evp(r.ev) + "</td><td>" + Number(r.stake).toFixed(2) + 'u</td><td><span class="pill ' + tone(r.score) + '">' + (r.score == null ? "–" : Math.round(r.score)) + "</span> " + esc(r.tier || "") +
+        "</td><td>" + et(r.logged) + ' <span class="dim">' + (r.tag === "in-game" ? "in-game" : (r.min_before != null ? r.min_before + " min before tip" : "")) + "</span></td><td>" + esc(r.version) +
+        "</td><td>" + (r.result ? '<span class="res ' + esc(r.result) + '">' + esc(r.result) + "</span> " + esc(r.actual == null ? "" : r.actual) + (r.units_k != null ? " " + units(r.units_k, "¼K") : "") : '<span class="dim">pending</span>') + "</td></tr>";
+    }).join("");
+    return board("last-night", "Last night (" + d + ")" + (graded ? " · graded" : ""),
+      "Last night's staked list exactly as it was listed: logged before each bet was placed (in-game rows were logged during the game at the live price). Stakes and Sam scores at entry under that night's rules (" + esc(Y.rows[0].version) + "; the under-50 = paper rule starts Dec 5). Results fill in after the 4 AM grading; every row is also in Pick history.",
+      tableHtml([["Player", "l"], ["Prop", "l"], ["FD"], ["EV"], ["Stake", "", "Quarter-Kelly stake as staked that night."], ["Sam", "", "Sam score at entry."], ["Logged", "", "When it was logged, and minutes before tip (or in-game)."], ["Rules"], ["Result"]], rows));
   }
 
   // ---------------------------------------------------------------- Matchups
@@ -301,7 +317,7 @@
       var w = 0, l = 0, uk = 0, uf = 0; list.forEach(function (r) { w += r.result === "W"; l += r.result === "L"; uk += r.units_k; uf += r.units_flat; });
       document.getElementById("h-sum").innerHTML = list.length + " picks · " + w + "-" + l + " · " + units(uk, "¼K") + " · " + units(uf, "flat 1u");
       document.getElementById("h-body").innerHTML = list.map(function (r) {
-        return '<tr><td class="l">' + esc(r.date) + '</td><td class="l"><span class="player">' + esc(r.player) + "</span>" + (r.live ? '<span class="chip">in-game</span>' : "") + '</td><td class="l"><span class="prop"><span class="mk">' + esc(r.market) + "</span>" + esc(side(r.side, r.line)) +
+        return '<tr><td class="l">' + esc(r.date) + '</td><td class="l"><span class="player">' + esc(r.player) + "</span>" + '<span class="chip">' + (r.live ? "in-game" : "pregame") + "</span>" + '</td><td class="l"><span class="prop"><span class="mk">' + esc(r.market) + "</span>" + esc(side(r.side, r.line)) +
           "</span></td><td>" + odds(r.price) + "</td><td>" + odds(r.close) + "</td><td>" + clv(r.clv) + "</td><td>" + Number(r.stake).toFixed(2) + "u</td><td>" + units(r.units_k) + "</td><td>" + units(r.units_flat) +
           '</td><td><span class="res ' + esc(r.result) + '">' + esc(r.result) + "</span> " + esc(r.actual == null ? "" : r.actual) + "</td><td>" + et(r.logged) + "</td></tr>";
       }).join("") || '<tr><td class="l empty" colspan="11">No picks match.</td></tr>';

@@ -30,6 +30,9 @@ def _dec(a):
     return _odds.american_to_decimal(a)
 
 
+STAMPS: dict = {}                                       # (player, market, points, side) -> FanDuel modifiedOn
+
+
 def ladders(data, d, now):
     """{(event name, tip, player, market): {source id: {points: {"over": price, "under": price}}}} plus FanDuel's
     main line per key, from main lines, their alternateLines (exchanges) and Milestone-Alt groups (books)."""
@@ -61,6 +64,8 @@ def ladders(data, d, now):
                 if r.get("disabled") or r.get("statusId") not in (None, 1) or r.get("price") is None or r.get("points") is None:
                     continue
                 lad.setdefault(key, {}).setdefault(src, {}).setdefault(float(r["points"]), {})[sd] = r["price"]
+                if src == fd and (r.get("modifiedOn") or ln.get("modifiedOn")):     # FanDuel's price time (12/05)
+                    STAMPS[(name, tag, float(r["points"]), sd)] = str(r.get("modifiedOn") or ln.get("modifiedOn"))[:19] + "Z"
     return lad, mains
 
 
@@ -104,7 +109,8 @@ def scan(data, d, date, now):
                                      "why": f"EV {100 * ev:.1f}% (needs {100 * MIN_EV:g}%)"})
                     continue
                 cand = {"player": player, "market": mk, "side": sd, "line": pts, "odds": price, "fair": round(fair, 4),
-                        "ev": round(ev, 4), "books": len(two), "two_way": two, "tip": tip, "event": ev_name, "main": main}
+                        "ev": round(ev, 4), "books": len(two), "two_way": two, "tip": tip, "event": ev_name, "main": main,
+                        "price_ts": STAMPS.get((player, mk, pts, sd))}
                 b = best.get(player)
                 if b is None or cand["ev"] > b["ev"]:
                     best[player] = cand
@@ -196,6 +202,7 @@ def log(date, cands, now):
                      "strategy": c["key"], "player": c["player"], "market": c["market"], "side": c["side"], "line": c["line"],
                      "odds": c["odds"], "our_prob": c["fair"], "nv_prob": c["fair"], "kelly_u": stake, "oa_fair": c["fair"],
                      "oa_ev": c["ev"], "fair_src": "Unabated alt rung", "sources": c["books"], "cno_ev": c["cno"]["median_ev"],
+                     "price_ts": c.get("price_ts"),
                      "cno_min_ev": c["cno"]["min_ev"], "proj_note": c.get("proj_note"),
                      "bp_proj_raw": c.get("proj_raw"), "bp_proj_cal": c.get("proj_cal"), "dvp_tag": c.get("dvp_tag"),
                      "dvp": c.get("dvp"),
