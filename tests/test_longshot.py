@@ -86,3 +86,12 @@ def test_ledger_drops_other_slate_rows():
             {"date": "2026-12-03", "tip": "2026-12-04T03:00:00Z", "player": "Late game", "market": "PTS"},
             {"date": "2026-12-03", "tip": "", "player": "No tip", "market": "PTS"}]
     assert [r["player"] for r in L.drop_other_slate(rows)] == ["Late game", "No tip"]
+
+
+def test_candidates_listed_with_reasons(monkeypatch, tmp_path):
+    _patch(monkeypatch, tmp_path, 25.0, 28)
+    monkeypatch.setattr(LS, "_near_path", lambda d: str(tmp_path / "near.json"))
+    assert LS.consider("2026-12-03", [_cand(ev=0.03), _cand(player="B"), _cand(player="C", odds=150)]) == []
+    near = {r["player"]: r["why"] for r in LS.near_rows("2026-12-03")}
+    assert set(near) == {"Luka Doncic", "B"}                       # +150 is not long odds: not a candidate
+    assert "EV 3.0%" in near["Luka Doncic"] and "DvP hurts" in near["B"] and "from the line" in near["B"]

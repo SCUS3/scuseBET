@@ -185,6 +185,18 @@ def _today_lists(date):
                                   books=r.get("books") or "", stake=LP.units(r), score=LP.live_sam(r)[0], tier=LP.live_sam(r)[1] or "",
                                   why="live paste" + (f" ({r['clock']})" if r.get("clock") else ""), result=r.get("result") or ""))
         l["rows"].sort(key=lambda x: (0 if x.get("live") else -1, -(x["ev"] or 0) if not x.get("live") else -(x.get("score") or -1)))
+    try:                                               # Longshots: GO / WATCH picks, then candidates with why not (owner, 12/04)
+        from nbaprops.rules import longshot as LS
+        lrow = lambda r, why: dict(dots(r), player=r["player"], market=r["market"], side=r["side"], line=bp_learn._num(r["line"]),  # noqa: E731
+                                   price=bp_learn._num(r["odds"]), ev=bp_learn._num(r["ev"]), books=r.get("books") or "",
+                                   stake=bp_learn._num(r.get("stake")), score=bp_learn._num(r.get("sam")), tier="", why=why,
+                                   result=r.get("result") or "")
+        longs = [lrow(r, r["status"] + (" · " + r["boosts"] if r.get("boosts") else "")) for r in
+                 sorted(LS.read(date), key=lambda r: (r["status"] != "GO", -float(r["ev"])))]
+        longs += [lrow(r, "candidate · " + r["why"]) for r in sorted(LS.near_rows(date), key=lambda r: -float(r["ev"]))]
+        out.append({"key": "long", "label": "Longshots", "rows": longs})
+    except Exception:  # noqa: BLE001
+        pass
     out.insert(0, {"key": "live", "label": "Live +EV", "rows": lrows, "live": True})
     out.append({"key": "ev10", "label": "10%+ EV", "rows": hot10})
     return out

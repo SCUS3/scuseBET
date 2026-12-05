@@ -91,7 +91,7 @@ def scan(data, d, date, now):
                     fairs.append(f if sd == "over" else 1 - f)
                 fair = statistics.median(fairs)
                 ev = fair * _dec(price) - 1
-                if LS.LONG_MIN_ODDS <= price <= LS.LONG_MAX_ODDS and ev >= LS.LONG_MIN_EV:     # Longshots (12/03)
+                if LS.LONG_MIN_ODDS <= price <= LS.LONG_MAX_ODDS and ev >= LS.CAND_MIN_EV:     # Longshots + candidates (12/03, 12/04)
                     longs.append({"player": player, "market": mk, "side": sd, "line": pts, "odds": price, "fair": fair,
                                   "ev": ev, "books": len(two), "tip": tip, "game": ev_name, "main": main,
                                   "source": "Unabated alt rung"})
