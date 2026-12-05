@@ -215,7 +215,8 @@ def features(row, *, latest=False, unverified=False, ctx=None) -> dict:
 
 
 def price_part(price):
-    """Price band (owner, 12/04): +100 to +199 = 1 · +200 to +299 = .6 · +300 or longer = .3 · -101 to -150 = 0 · shorter = .2."""
+    """Price band (owner, 12/04): +100 to +199 = 1 · +200 to +299 = .6 · +300 or longer = .3 · -101 to -110 = .5 ·
+    -111 to -150 = 0 · shorter = .2."""
     if price is None:
         return 0.5
     if price >= 300:
@@ -224,7 +225,7 @@ def price_part(price):
         return 0.6
     if price >= 100:
         return 1.0
-    return 0.0 if price >= -150 else 0.2
+    return 0.5 if price >= -110 else 0.0 if price >= -150 else 0.2   # -101 to -110 smoothed (no cliff at even money)
 
 
 def script_part(side, spread):

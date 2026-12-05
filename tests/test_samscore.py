@@ -126,7 +126,7 @@ def test_learned_rescores_frozen_fractions_with_current_weights():
 
 
 def test_context_parts_12_04():
-    assert SS.price_part(150) == 1.0 and SS.price_part(-120) == 0.0 and SS.price_part(250) == 0.6 and SS.price_part(-200) == 0.2
+    assert SS.price_part(150) == 1.0 and SS.price_part(-120) == 0.0 and SS.price_part(-105) == 0.5 and SS.price_part(250) == 0.6 and SS.price_part(-200) == 0.2
     assert SS.script_part("over", -3) == 1.0 and SS.script_part("over", 12) == 0.0 and SS.script_part("under", 12) == 1.0
     assert SS.total_part("over", 240) == 1.0 and SS.total_part("under", 210) == 1.0
     assert SS.minutes_part("over", (34, 33, 2)) == 1.0 and SS.minutes_part("over", (20, 27, 4)) == 0.0

@@ -10,7 +10,8 @@ Parts (each 0-1 x its weight; missing data = neutral .5):
   importance  standings leverage (6th / 10th seed lines, weighted up as the season goes on) plus play-in race, playoff
             preview, even records and rivalry bonuses; halved for a mismatch (the favorite may rest starters) or a tank bowl
   script is now 'competitiveness': 1 - |2 x win probability - 1|, win probability from the spread (normal, SD 12)
-Lean: OVERS when the script and total parts are both .5 or more, UNDERS when both are under .5, else MIXED.
+Lean: competitiveness, total, DvP and rest each vote (.5 or more = overs). OVERS when at least 3 vote overs and at most
+one doesn't; UNDERS when at most one votes overs; else MIXED.
 
     python3 -m nbaprops.rules.matchups [--date YYYY-MM-DD]
 """
@@ -121,7 +122,11 @@ def game_importance(st, ht, at):
     if frozenset((ht, at)) in RIVALS or div:
         bonus += 0.15 if frozenset((ht, at)) in RIVALS else 0.1
         flags.append("Rivalry" if frozenset((ht, at)) in RIVALS else "Division game")
-    imp = min(base + bonus, 1.0)
+    rival = 0.0
+    if flags and flags[-1] in ("Rivalry", "Division game"):
+        rival = 0.15 if flags[-1] == "Rivalry" else 0.1
+        bonus -= rival
+    imp = min(rival + season_weight(st) * min(base + bonus, 1.0), 1.0)   # rivalry counts all season; standings ramp up
     hi, lo = (ht, at) if pa >= pb else (at, ht)
     if max(pa, pb) >= 0.6 and min(pa, pb) <= 0.35 and abs(pa - pb) >= 0.25:
         imp *= 0.5
@@ -133,9 +138,10 @@ def game_importance(st, ht, at):
 
 
 def quality_f(d1, d2):
-    """538 game quality: harmonic mean of the two teams' strength (point differential per game mapped -12..+12 -> 0..1)."""
-    a, b = (max(0.01, min((d + 12) / 24, 1.0)) for d in (d1, d2))
-    return round(2 * a * b / (a + b), 3)
+    """538 game quality: each team's point differential per game mapped from [-15, +15] onto [1, 100] FIRST (strictly
+    positive, so a +6 vs. -6 game can't divide by zero), then the harmonic mean, scaled back to 0-1."""
+    a, b = (1 + 99 * max(0.0, min((d + 15) / 30, 1.0)) for d in (d1, d2))
+    return round(2 * a * b / (a + b) / 100, 3)
 
 
 def importance_f(st, t):
@@ -148,8 +154,14 @@ def importance_f(st, t):
     gb = lambda o: ((o["w"] - me["w"]) + (me["l"] - o["l"])) / 2      # noqa: E731  games behind team o
     lines = [conf[k - 1] for k in (6, 7, 10, 11) if len(conf) >= k]
     prox = max([max(0.0, 1 - abs(gb(o)) / 6) for o in lines] or [0.0])
-    played = me["w"] + me["l"]
-    return round(prox * (0.4 + 0.6 * min(played / 82, 1.0)), 3)
+    return round(prox, 3)
+
+
+def season_weight(st):
+    """Standings-based importance ramps with the season: ~0.15 in November, ~0.3 by mid-December, 1.0 from ~70 games
+    (seed gaps early in the year are noise)."""
+    played = [x["w"] + x["l"] for x in st.values()] or [0]
+    return round(max(0.15, min(sum(played) / len(played) / 70, 1.0)), 3)
 
 
 def total_f(total):
@@ -260,9 +272,9 @@ def rank(date):
                 facts["flags"] = flags
         parts = {k: round(WEIGHTS[k] * f.get(k, 0.5), 1) for k in WEIGHTS}
         score = round(sum(parts.values()), 1)
-        s, t = f.get("script"), f.get("total")
-        lean = ("OVERS" if s is not None and t is not None and s >= 0.5 and t >= 0.5 else
-                "UNDERS" if s is not None and t is not None and s < 0.5 and t < 0.5 else "MIXED")
+        votes = [v for v in (f.get("script"), f.get("total"), f.get("defense"), f.get("rest")) if v is not None]
+        up = sum(v >= 0.5 for v in votes)                  # lean: competitiveness, total, DvP and rest each vote
+        lean = "OVERS" if votes and up >= len(votes) - 1 and up >= 3 else "UNDERS" if votes and up <= 1 else "MIXED"
         res.append({"game": e.get("shortName"), "tip": e.get("date"), "status": (e.get("status") or {}).get("type", {}).get("shortDetail", ""),
                     "score": score, "tier": "A" if score >= 75 else "B" if score >= 60 else "C" if score >= 45 else "D",
                     "lean": lean, "parts": parts, "fracs": {k: round(v, 2) for k, v in f.items()},
@@ -275,8 +287,8 @@ def note_lines(date):
     lines = ["## Matchups", "", "_Sam Matchup Score (0-100): each game ranked for prop betting from competitiveness (20: win "
              "probability from the spread), total (15), DvP (15), +EV props found (15), players out (10), game quality (10: both "
              "teams' point differential), importance (10: play-in race, playoff preview, even records, rivalry; halved for a "
-             "mismatch or tank bowl) and rest (5). Lean = overs when the game "
-             "should be close and high-scoring, unders when neither._", ""]
+             "mismatch or tank bowl) and rest (5). Lean: competitiveness, total, DvP and rest each vote; "
+             "OVERS when 3+ point to overs and at most one doesn't, UNDERS when at most one does, else MIXED._", ""]
     if not rows:
         return lines + ["_No games found._", ""]
     lines += ["| # | Game | Score | Lean | Spread (win %) | Total | Quality | Importance | Avg DvP | +EV props | Out | Rest |",
