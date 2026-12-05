@@ -5,8 +5,11 @@ import os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # ---------------------------------------------------------------- rule versions (see RECORDS.md)
-RULE_VERSIONS = [("v1", "0000-00-00"), ("v2", "2026-11-24"), ("v2.1", "2026-11-24"), ("v2.2", "2026-11-28")]   # v2.x rows count in the v2 views   # a rule change adds a line here and in RECORDS.md
+RULE_VERSIONS = [("v1", "0000-00-00"), ("v2", "2026-11-24"), ("v2.1", "2026-11-24"), ("v2.2", "2026-11-28"), ("v2.3", "2026-12-05")]   # v2.x rows count in the v2 views   # a rule change adds a line here and in RECORDS.md
 RULE_NOTES = {                  # what each version's staked rules are (RECORDS.md has the full text)
+    "v2.3": "From 12/05: 13-part Sam score (price band neutral until 100 graded per bucket; parts move off hand-set only when "
+            "their 90% CI excludes 0); live rows staked only while their qualifying record has 30+ graded props; same staked rules "
+            "as v2.2. Its own record, so the new score is judged on its own slates.",
     "v1": "Unabated BETs, CrazyNinja +EV, CNO screener, alt ladder, halftime; old 'your score' model lists",
     "v2": "Your rule (CNO +EV + BP agrees); Unabated +EV & BP agrees; Triple green (+EV + BP agrees + DvP helps, added "
           "before the first v2 slate); BETs with CNO > 0; alt ladder by DvP; Tonight's bets = BETs + alt BETs + your rule + "
@@ -99,6 +102,7 @@ LIVE_SAM_WEIGHTS = {"edge": 25, "proj": 20, "discount": 15, "game": 15, "fouls":
 LIVE_IN_TONIGHT = "2026-11-29"  # from this slate, live rows meeting Your rule or the CNO screener are staked in Tonight's bets
 LIVE_BET_MIN_SAM = 65          # ...when their live Sam score is B or better (65+)
 LIVE_BET_MIN_EV = 0.02         # ...and CrazyNinja EV at the latest paste is +2% or more
+LIVE_BET_MIN_N = 30            # ...and only while live rows that qualified (EV +2%, live Sam B+ at paste) have 30+ graded props
 LIVE_SAM_MIN_N = 40            # graded live rows with parts before the weights start adapting
 LIVE_SAM_SHRINK = 200          # adapt by n / (n + 200) toward the observed lift
 EV10_MIN = 0.10                # "10%+ EV" record (any source, each prop once): rare, usually right as lines post

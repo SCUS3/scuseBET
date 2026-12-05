@@ -517,6 +517,11 @@ def log_picks(rows, date):
     """Add this run's top picks per strategy to the ledger (a re-score of the same run replaces its rows)."""
     pulled = rows[0].get("pulled_at") if rows else ""
     ledger = _read(LEDGER)
+    mine = [r for r in ledger if r["date"] == date and r.get("pulled_at", "") == (pulled or "")
+            and r.get("strategy") not in VALUE_KEYS and r.get("tip")]
+    if mine and min(tip_iso(r["tip"]) if not str(r["tip"]).endswith("Z") else r["tip"] for r in mine) <= utc_now():
+        print(f"Model picks for the {pulled} run kept as logged: its games have started, so a re-score can't replace them.")
+        return                                          # 12/04: a post-tip re-score had re-picked 'learned' after results
     old = {(r["date"], r.get("pulled_at"), r["strategy"], r["player"], r["market"], r["side"]): r
            for r in ledger if r["date"] == date}
     keep = [r for r in ledger if not (r["date"] == date and r.get("pulled_at", "") == (pulled or "")
@@ -949,24 +954,21 @@ def sam_rows(graded):
             out.append(x)
     for t, desc in (("A", "80+"), ("B", "65-79"), ("C", "50-64"), ("paper", "under 50")):
         add("sam_tier_" + t, f"Tier {t} ({desc})", [(r, v) for r, v in sc if r.get("score_tier") == t])
-    from nbaprops.pricing import samscore as _ss            # the same props graded by today's learned score
-    lw = _ss.active_weights()
-    lsc = [(r, v, _ss.learned(r, lw)) for r, v in sc]
-    for t, desc in (("A", "80+"), ("B", "65-79"), ("C", "50-64"), ("paper", "under 50")):
-        add("sam_ltier_" + t, f"Learned {t} ({desc})", [(r, v) for r, v, s in lsc if s is not None and _ss.tier(s) == t])
+    # owner, 12/04: tier records use only the score frozen at entry (no rescored 'Learned' tiers)
     for part, lab in SAM_PART_LABELS.items():
         full = _C.SAM_WEIGHTS.get(part) or 0
         if full <= 0:
             continue
         lv = {"high": [], "mid": [], "low": []}
         for r, v in sc:
-            try:
-                pts = _json.loads(r.get("score_parts") or "{}").get(part)
+            try:                                         # the fraction frozen at entry (score_fracs), else parts / weight
+                fr = _json.loads(r.get("score_fracs") or "{}").get(part)
+                pts = None if fr is not None else _json.loads(r.get("score_parts") or "{}").get(part)
             except ValueError:
-                pts = None
-            if pts is None:
+                fr = pts = None
+            if fr is None and pts is None:
                 continue
-            f = float(pts) / full
+            f = float(fr) if fr is not None else float(pts) / full
             lv["high" if f >= 2 / 3 else "mid" if f >= 1 / 3 else "low"].append((r, v))
         if sum(1 for g in lv.values() if g) < 2:
             continue

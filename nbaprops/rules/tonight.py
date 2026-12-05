@@ -173,6 +173,12 @@ def live_candidates(date: str) -> list[dict]:
     when I paste"), with CrazyNinja EV of LIVE_BET_MIN_EV+ and a live Sam score of LIVE_BET_MIN_SAM+ (B or better) at the
     latest qualifying paste. Each prop once at that paste's price, fair and EV, ¼K stake; graded at that price.
     Game key from the pregame board, so pregame and live bets share the per-game cap."""
+    from nbaprops.rules import livepastes as LP
+    try:                                               # owner, 12/04: live rows stay on paper until 30 graded qualifiers
+        if LP.qualified_record()["n"] < C.LIVE_BET_MIN_N:
+            return []
+    except Exception:  # noqa: BLE001
+        return []
     if date < C.LIVE_IN_TONIGHT:
         return []
     from nbaprops.app import value as V

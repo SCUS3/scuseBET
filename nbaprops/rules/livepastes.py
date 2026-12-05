@@ -602,3 +602,23 @@ def units(r):
         return round(V.bet_kelly(p, odds, V.bet_cap()[0]), 2)
     except Exception:  # noqa: BLE001
         return 0.0
+
+
+def qualified_record():
+    """Graded live rows that met the staking rule at paste (EV +2% to the stale cap, live Sam B+ at paste), each prop once:
+    {n, w, l, p, units, clv, clv_n}."""
+    from nbaprops import config as C
+    seen = {}
+    for r in sorted(read(), key=lambda r: r["at"]):
+        if r.get("result") not in ("W", "L", "P"):
+            continue
+        ev = (_num(r.get("ev")) or 0) / 100
+        sam = _num(r.get("live_score"))
+        sam = live_sam(r)[0] if sam is None else sam
+        if C.LIVE_BET_MIN_EV <= ev <= C.LIVE_STALE_EV and sam is not None and sam >= C.LIVE_BET_MIN_SAM:
+            seen.setdefault((r["date"], r["player"], r["market"], r["side"], r["line"]), r)
+    q = list(seen.values())
+    cl = [_num(r.get("clv_ev")) for r in q if _num(r.get("clv_ev")) is not None]
+    return {"n": len(q), "w": sum(r["result"] == "W" for r in q), "l": sum(r["result"] == "L" for r in q),
+            "p": sum(r["result"] == "P" for r in q), "units": round(sum(_num(r.get("profit_u")) or 0 for r in q), 2),
+            "clv": round(sum(cl) / len(cl), 2) if cl else None, "clv_n": len(cl)}

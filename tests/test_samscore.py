@@ -126,8 +126,9 @@ def test_learned_rescores_frozen_fractions_with_current_weights():
 
 
 def test_context_parts_12_04():
-    assert SS.price_part(150) == 1.0 and SS.price_part(-120) == 0.0 and SS.price_part(-105) == 0.5 and SS.price_part(250) == 0.6 and SS.price_part(-200) == 0.2
+    assert SS.price_part(150) == 0.5 or SS.band_active()                # neutral until every bucket has 100 graded bets
     assert SS.script_part("over", -3) == 1.0 and SS.script_part("over", 12) == 0.0 and SS.script_part("under", 12) == 1.0
+    assert SS.script_part("over", 12, avg_min=18) == 1.0                # bench players gain minutes in blowouts
     assert SS.total_part("over", 240) == 1.0 and SS.total_part("under", 210) == 1.0
     assert SS.minutes_part("over", (34, 33, 2)) == 1.0 and SS.minutes_part("over", (20, 27, 4)) == 0.0
     assert SS.minutes_part("under", (20, 27, 4)) == 1.0
@@ -141,6 +142,14 @@ def test_context_missing_is_neutral(monkeypatch):
     monkeypatch.setattr(G, "minutes", lambda *a: None)
     miss = []
     out = SS.context_parts("2026-11-24", "X", "PTS", "over", 150, {"team": "BOS"}, miss)
-    assert out == {"price": 1.0, "script": 0.5, "total": 0.5, "minutes": 0.5, "rest": 0.5}
+    assert out == {"price": 0.5, "script": 0.5, "total": 0.5, "minutes": 0.5, "rest": 0.5}
     assert miss == ["script", "total", "minutes", "rest"]
     assert sum(SS.C.SAM_WEIGHTS.values()) == 100
+
+
+def test_price_band_curve_when_active(monkeypatch):
+    st = {b: (120, roi) for (b, _, _), roi in zip(SS.PRICE_BUCKETS, (0.0, -0.2, 0.0, 0.2, 0.05, -0.1))}
+    monkeypatch.setattr(SS, "price_band_stats", lambda: st)
+    assert SS.band_active()
+    assert SS.price_part(150) > SS.price_part(-130)                     # smooth curve from bucket ROI
+    assert abs(SS.price_part(-101) - SS.price_part(100)) < 0.3          # no cliff at even money

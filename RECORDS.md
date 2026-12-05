@@ -159,3 +159,18 @@ score" strategy, the 11/22 legacy halftime reversal flags, and every v1 BET. Sho
 - **Steam** (research, flat 1u): +EV now and the fair probability moved 1+ point toward the side since first seen that day.
 - **Live +EV** (research, flat 1u): every in-game +EV paste row, each prop once at its first +EV paste.
 - **10%+ EV** stays research, never staked. **Reddit** picks paused (no app).
+
+## Rules v2.3 (from the 12/05 slate)
+
+Same staked rules as v2.2; its own record so the new Sam score is judged only on slates it ranked.
+- **Sam score, 13 parts**: the original eight (hand-set 24/8/16/8/8/8/4/4) plus price band 6, game script 5, minutes
+  security 4, game total 3, rest 2. A part moves off its hand-set weight only when its fitted 90% CI excludes zero.
+- **Price band** scores a neutral 0.5 until every price bucket has 100 graded bets (the first bucket ROIs were in-sample),
+  then a smooth curve by implied probability, and the -10 long-odds penalty stops (no double count).
+- **Game script** is reversed for players averaging under 22 minutes (bench players gain minutes in blowouts).
+- **Tier records** use only the score frozen at entry (the rescored "Learned" tier splits are gone).
+- **Live rows** are staked only while the live rows that qualified (EV +2% to +15%, live Sam B+ at paste) have 30+ graded
+  props (44 at the start: 28-16, +21.2u flat, CLV +3.6% on 16).
+- **Model picks** of a run can no longer be replaced by a re-score once that run's games have started (12/03's "learned"
+  picks had been re-picked after results by the nightly re-score; restored and regraded).
+- The **Sam Matchup Score** is display only.

@@ -4,7 +4,9 @@ Parts (each 0-1 x its weight; missing data = neutral .5):
   total     pregame over/under: 210 or lower = 0 up to 240+ = 1 (points and possessions to go around)
   defense   average DvP of the game's props (1 softest .. 30 toughest): soft defenses on both sides score high
   market    +EV props found in this game today (Unabated, CNO pastes, alt ladder): 5+ = full
-  injuries  players ruled out on either side (RotoWire): 4+ = full (minutes and shots to redistribute)
+  injuries  prop opportunity, not team strength: minutes freed for teammates who have props tonight = each ruled-out
+            player's last-5 average (only if he played in the last 10 days; long absences are already absorbed), summed over
+            both teams with board props; 60 freed minutes = full
   rest      both rested = 1 · one team on a back-to-back = .5 · both = .25 (3 in 4 nights counts half a back-to-back)
   quality   FiveThirtyEight-style: harmonic mean of both teams' strength (point differential per game, -12 .. +12 -> 0 .. 1)
   importance  standings leverage (6th / 10th seed lines, weighted up as the season goes on) plus play-in race, playoff
@@ -24,7 +26,10 @@ import glob
 import json
 import os
 
-WEIGHTS = {"script": 20, "total": 15, "defense": 15, "market": 15, "injuries": 10, "quality": 10, "importance": 10, "rest": 5}
+WEIGHTS = {"script": 20, "total": 20, "defense": 15, "market": 15, "injuries": 10, "quality": 10, "importance": 5, "rest": 5}
+DISPLAY_ONLY = True          # owner, 12/04: never feeds the Sam score, the 8u trim or any qualification
+EARLY_IMPORTANCE_CAP = 1.0   # importance points through December (owner, 12/04)
+FREED_FULL = 60.0            # freed rotation minutes (players out, with props for teammates) for full injury marks
 LABELS = {"script": "Competitiveness", "total": "Game total", "defense": "Defense (DvP)", "market": "+EV props",
           "injuries": "Injuries", "quality": "Game quality", "importance": "Importance", "rest": "Rest"}
 OUT = ("out", "ofs")
@@ -92,9 +97,8 @@ def game_importance(st, ht, at):
       + play-in race: both teams within 3 games of the 10th seed line, same conference
       + playoff preview: both top-8 in the same conference (or both top-3 overall in different conferences)
       + similar records: both .450+ and within .100 of each other
-      + rivalry: same division, or a named rivalry
-      x mismatch: a top team (.600+) vs. a bad one (.350 or lower, .250+ apart): halved, and the favorite may rest starters
-      x tank bowl: both under .350: halved"""
+    Rivalry / division, mismatch (favorite may rest starters) and tank bowl are flagged for information only (no points)
+    until each has a tracked record (owner, 12/04)."""
     a, b = st.get(ht), st.get(at)
     if not a or not b:
         return None, []
@@ -118,22 +122,17 @@ def game_importance(st, ht, at):
     if pa >= 0.45 and pb >= 0.45 and abs(pa - pb) <= 0.10:
         bonus += 0.15
         flags.append("Even records")
+    imp = season_weight(st) * min(base + bonus, 1.0)    # standings parts ramp up with the season
+    # owner, 12/04: rivalry, tank bowl and "favorite may rest starters" are shown as info only (no points) until each has
+    # a tracked record
     div = any(ht in d and at in d for d in DIVISIONS.values())
     if frozenset((ht, at)) in RIVALS or div:
-        bonus += 0.15 if frozenset((ht, at)) in RIVALS else 0.1
-        flags.append("Rivalry" if frozenset((ht, at)) in RIVALS else "Division game")
-    rival = 0.0
-    if flags and flags[-1] in ("Rivalry", "Division game"):
-        rival = 0.15 if flags[-1] == "Rivalry" else 0.1
-        bonus -= rival
-    imp = min(rival + season_weight(st) * min(base + bonus, 1.0), 1.0)   # rivalry counts all season; standings ramp up
-    hi, lo = (ht, at) if pa >= pb else (at, ht)
+        flags.append(("Rivalry" if frozenset((ht, at)) in RIVALS else "Division game") + " (info)")
+    hi = ht if pa >= pb else at
     if max(pa, pb) >= 0.6 and min(pa, pb) <= 0.35 and abs(pa - pb) >= 0.25:
-        imp *= 0.5
-        flags.append(f"Mismatch: {hi} may rest starters late (unders / bench overs for {hi})")
+        flags.append(f"Mismatch: {hi} may rest starters late (info)")
     elif pa < 0.35 and pb < 0.35:
-        imp *= 0.5
-        flags.append("Tank bowl")
+        flags.append("Tank bowl (info)")
     return round(imp, 3), flags
 
 
@@ -194,6 +193,22 @@ def _outs(date):
     return out
 
 
+def freed_minutes(name, date, recent_days=10):
+    """Minutes a ruled-out player frees for teammates: his average over the last 5 games, counted only if he played within
+    `recent_days` (a long-term absence is already absorbed by the rotation and the props' lines). 0 if unknown."""
+    from nbaprops.sources import gamectx as G
+    from nbaprops.sources import espn as BX
+    games = (G._load_store().get(BX.norm(name)) or {}).get("games") or []
+    cut = f"{date}T15:00"
+    gs = sorted([g for g in games if (g.get("date") or "") < cut and g.get("MIN")], key=lambda g: g["date"], reverse=True)
+    if not gs:
+        return 0.0
+    last = dt.date.fromisoformat(gs[0]["date"][:10])
+    if (dt.date.fromisoformat(date) - last).days > recent_days:
+        return 0.0
+    return sum(g["MIN"] for g in gs[:5]) / len(gs[:5])
+
+
 def _ev_counts(date, board):
     from nbaprops.rules import ledger as L
     from nbaprops.sources.rotowire import norm
@@ -221,6 +236,11 @@ def rank(date):
     gl, rs = G.lines(date) or {}, G.rest(date) or {}
     board, outs = _board(date), _outs(date)
     evs = _ev_counts(date, board)
+    if date >= G._today():                             # minutes for ruled-out players not yet in the store (free ESPN)
+        try:
+            G.backfill_minutes({n: t for t, ns in outs.items() for n in ns}, log=lambda *a: None)
+        except Exception:  # noqa: BLE001
+            pass
     try:
         stn = standings(date)
     except Exception:  # noqa: BLE001
@@ -252,9 +272,19 @@ def rank(date):
         n_ev = evs.get(ht, 0) + evs.get(at, 0)
         f["market"] = min(n_ev / 5, 1.0)
         facts["ev_props"] = n_ev
-        o = outs.get(ht, []) + outs.get(at, [])
-        f["injuries"] = min(len(o) / 4, 1.0)
+        freed, detail = 0.0, {}
+        for t in (ht, at):
+            if not board.get(t):                       # no teammate props tonight: nothing to bet on the freed minutes
+                continue
+            for name in outs.get(t, []):
+                m = freed_minutes(name, date)
+                if m:
+                    freed += m
+                    detail.setdefault(t, []).append(f"{name} {m:.0f}")
+        f["injuries"] = min(freed / FREED_FULL, 1.0)
         facts["out"] = {t: outs.get(t, []) for t in (at, ht)}
+        facts["freed_min"] = round(freed)
+        facts["freed"] = detail
         if ht in rs and at in rs:
             pen = sum({"b2b": 1.0, "3in4": 0.5}.get(rs[t], 0.0) for t in (ht, at))
             f["rest"] = 1.0 if pen == 0 else 0.5 if pen <= 1 else 0.25
@@ -271,6 +301,8 @@ def rank(date):
                 facts["importance"] = round(100 * imp)
                 facts["flags"] = flags
         parts = {k: round(WEIGHTS[k] * f.get(k, 0.5), 1) for k in WEIGHTS}
+        if date[5:7] in ("10", "11", "12"):           # owner, 12/04: importance worth at most 1 point through December
+            parts["importance"] = min(parts["importance"], EARLY_IMPORTANCE_CAP)
         score = round(sum(parts.values()), 1)
         votes = [v for v in (f.get("script"), f.get("total"), f.get("defense"), f.get("rest")) if v is not None]
         up = sum(v >= 0.5 for v in votes)                  # lean: competitiveness, total, DvP and rest each vote
@@ -285,14 +317,15 @@ def rank(date):
 def note_lines(date):
     rows = rank(date)
     lines = ["## Matchups", "", "_Sam Matchup Score (0-100): each game ranked for prop betting from competitiveness (20: win "
-             "probability from the spread), total (15), DvP (15), +EV props found (15), players out (10), game quality (10: both "
-             "teams' point differential), importance (10: play-in race, playoff preview, even records, rivalry; halved for a "
-             "mismatch or tank bowl) and rest (5). Lean: competitiveness, total, DvP and rest each vote; "
+             "probability from the spread), total (20), DvP (15), +EV props found (15), injuries (10: minutes freed for "
+             "teammates with props), game quality (10: both teams' point differential), importance (5, at most 1 through "
+             "December: play-in race, playoff preview, even records) and rest (5). Display only: it never feeds the Sam "
+             "score, the 8u trim or any qualification. Lean: competitiveness, total, DvP and rest each vote; "
              "OVERS when 3+ point to overs and at most one doesn't, UNDERS when at most one does, else MIXED._", ""]
     if not rows:
         return lines + ["_No games found._", ""]
-    lines += ["| # | Game | Score | Lean | Spread (win %) | Total | Quality | Importance | Avg DvP | +EV props | Out | Rest |",
-              "| --: | :-- | --: | :-- | :-- | --: | --: | --: | --: | --: | :-- | :-- |"]
+    lines += ["| # | Game | Score | Lean | Spread (win %) | Total | Quality | Importance | Avg DvP | +EV props | Freed min | Out | Rest |",
+              "| --: | :-- | --: | :-- | :-- | --: | --: | --: | --: | --: | --: | :-- | :-- |"]
     for i, r in enumerate(rows, 1):
         fx = r["facts"]
         out = "; ".join(f"{t}: {', '.join(v)}" for t, v in (fx.get("out") or {}).items() if v) or "–"
@@ -301,7 +334,7 @@ def note_lines(date):
         fl = f" ({'; '.join(fx['flags'])})" if fx.get("flags") else ""
         lines.append(f"| {i} | {r['game']}{fl} | {r['score']:g} ({r['tier']}) | {r['lean']} | {fx.get('spread', '–')} ({wp or '–'}) | "
                      f"{fx.get('total', '–')} | {fx.get('quality', '–')} | {fx.get('importance', '–')} | {fx.get('dvp', '–')} | "
-                     f"{fx.get('ev_props', 0)} | {out} | {rest} |")
+                     f"{fx.get('ev_props', 0)} | {fx.get('freed_min', 0)} | {out} | {rest} |")
     return lines + [""]
 
 

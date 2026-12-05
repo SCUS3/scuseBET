@@ -203,7 +203,7 @@ def features(row, *, latest=False, unverified=False, ctx=None) -> dict:
     f["threes"] = 1.0 if market == "3PM" else 0.0
     f.update(context_parts(date, player, market, side, price, br, missing))
     pen = []
-    if price is not None and price > C.SAM_LONG_ODDS:
+    if price is not None and price > C.SAM_LONG_ODDS and not band_active():   # once the price band scores, no double count
         pen.append("long_odds")
     if (row.get("injury") or (br or {}).get("injury")) == "DTD":
         pen.append("dtd")
@@ -214,25 +214,78 @@ def features(row, *, latest=False, unverified=False, ctx=None) -> dict:
     return {"parts": {k: round(v, 3) for k, v in f.items()}, "missing": missing, "penalties": pen, "move": mv}
 
 
+PRICE_BUCKETS = [("-151 or shorter", -10000, -151), ("-150 to -111", -150, -111), ("-110 to -101", -110, -101),
+                 ("+100 to +199", 100, 199), ("+200 to +299", 200, 299), ("+300 or longer", 300, 100000)]
+PRICE_MIN_N = 100                                       # every bucket needs this many graded bets before the band scores
+_BAND: dict = {}
+
+
+def _bucket(price):
+    return next((b for b, lo, hi in PRICE_BUCKETS if lo <= price <= hi), None)
+
+
+def price_band_stats():
+    """{bucket: (n, roi)} over graded bets with a frozen Sam score (each prop once, flat 1u), cached on the ledger mtime."""
+    from nbaprops.rules import ledger as L
+    try:
+        key = os.path.getmtime(L.LEDGER)
+    except OSError:
+        return {}
+    if _BAND.get("key") != key:
+        seen, agg = set(), {}
+        for r in L._read(L.LEDGER):
+            if r.get("strategy") not in L.SAM_KEYS or r.get("score_entry") in (None, "") or r.get("result") not in ("W", "L"):
+                continue
+            k = (r["date"], r["player"], r["market"], r["side"], r["line"])
+            pr = _num(r.get("entry_price") or r.get("odds"))
+            if k in seen or pr is None:
+                continue
+            seen.add(k)
+            b = _bucket(pr)
+            if b is None:
+                continue
+            d = 1 + (pr / 100 if pr > 0 else 100 / -pr)
+            n, u = agg.get(b, (0, 0.0))
+            agg[b] = (n + 1, u + (d - 1 if r["result"] == "W" else -1))
+        _BAND.update(key=key, stats={b: (n, round(u / n, 3)) for b, (n, u) in agg.items()})
+    return _BAND["stats"]
+
+
+def band_active():
+    st = price_band_stats()
+    return all(st.get(b, (0, 0))[0] >= PRICE_MIN_N for b, _, _ in PRICE_BUCKETS)
+
+
 def price_part(price):
-    """Price band (owner, 12/04): +100 to +199 = 1 · +200 to +299 = .6 · +300 or longer = .3 · -101 to -110 = .5 ·
-    -111 to -150 = 0 · shorter = .2."""
-    if price is None:
+    """Price band. Owner, 12/04 follow-up: the first bucket results were in-sample, so every price scores a neutral .5
+    until each bucket has PRICE_MIN_N graded bets; then a smooth curve by implied probability (each bucket's ROI at its
+    centre, linear in between, .5 + 2 x ROI clipped 0-1), and the -10 long-odds penalty stops (no double count)."""
+    if price is None or not band_active():
         return 0.5
-    if price >= 300:
-        return 0.3
-    if price >= 200:
-        return 0.6
-    if price >= 100:
-        return 1.0
-    return 0.5 if price >= -110 else 0.0 if price >= -150 else 0.2   # -101 to -110 smoothed (no cliff at even money)
+    st = price_band_stats()
+    imp = lambda a: 100 / (a + 100) if a > 0 else -a / (-a + 100)     # noqa: E731
+    pts = sorted((imp((lo + hi) / 2 if abs(hi) < 10000 and abs(lo) < 10000 else (lo if abs(lo) < 10000 else hi)),
+                  max(0.0, min(0.5 + 2 * st[b][1], 1.0))) for b, lo, hi in PRICE_BUCKETS)
+    x = imp(price)
+    if x <= pts[0][0]:
+        return pts[0][1]
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        if x <= x1:
+            return round(y0 + (y1 - y0) * (x - x0) / (x1 - x0), 3)
+    return pts[-1][1]
 
 
-def script_part(side, spread):
+BENCH_MIN = 22                                          # under this many minutes a game, blowouts add minutes
+
+
+def script_part(side, spread, avg_min=None):
     """Game script from the pregame spread: overs want a close game (|spread| <= 4 = 1 · <= 7 = .7 · <= 10 = .4 · more = 0);
-    unders the reverse (a likely blowout sits starters)."""
+    unders the reverse (a likely blowout sits starters). Players averaging under BENCH_MIN minutes get the opposite:
+    blowouts give the bench more minutes (owner, 12/04)."""
     a = abs(spread)
     close = 1.0 if a <= 4 else 0.7 if a <= 7 else 0.4 if a <= 10 else 0.0
+    if avg_min is not None and avg_min < BENCH_MIN:
+        close = 1 - close
     return close if side == "over" else 1 - close
 
 
@@ -279,7 +332,7 @@ def context_parts(date, player, market, side, price, br, missing):
         mn = G.minutes(player, date)
     except Exception:  # noqa: BLE001
         mn = None
-    for k, ok, fn in (("script", gl and gl.get("spread") is not None, lambda: script_part(side, gl["spread"])),
+    for k, ok, fn in (("script", gl and gl.get("spread") is not None, lambda: script_part(side, gl["spread"], mn[0] if mn else None)),
                       ("total", gl and gl.get("total") is not None, lambda: total_part(side, gl["total"])),
                       ("minutes", mn is not None, lambda: minutes_part(side, mn)),
                       ("rest", rs is not None, lambda: rest_part(side, rs))):

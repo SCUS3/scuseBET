@@ -190,7 +190,7 @@ def adapt(write=True, date=None) -> dict:
     """Nightly: move the Sam score weights toward what results say, shrunk by sample size.
     Fit the parts on every graded prop (v1 + v2, each once, player-games weighted once, market baseline as offset),
     convert the log-odds effects to points on the hand-set scale, and blend: w = (1 - s) * hand + s * fitted, with
-    s = n / (n + SAM_ADAPT_N0). Below SAM_FIT_MIN player-games a part can shrink toward 0 but never flip sign (a
+    s = n / (n + SAM_ADAPT_N0), but only for parts whose fitted 90% CI excludes zero (the rest stay hand-set). Below SAM_FIT_MIN player-games a part can shrink toward 0 but never flip sign (a
     negative fit pulls it toward 0 only). Weights are rescaled to the hand-set total. Written to sam_weights.json
     (active) with the fit, so the latest score and Tonight's bets use them; frozen entry scores never change."""
     rows = dataset(fd_only=False)
@@ -204,13 +204,23 @@ def adapt(write=True, date=None) -> dict:
     pos = sum(max(coef[p], 0) for p in SS.PARTS if hand[p] > 0) or 1.0
     total = sum(hand.values())
     fitted = {p: coef[p] / pos * total for p in SS.PARTS}           # log-odds -> points, positive parts sum to 100
-    new = {}
-    for p in SS.PARTS:
+    new, moved = {}, []
+    for p, se in zip(SS.PARTS, f["se"]):
+        c = coef[p]
+        sig = se is not None and (c - 1.645 * se > 0 or c + 1.645 * se < 0)   # owner, 12/04: 90% CI must exclude 0
+        if not sig:
+            new[p] = float(hand[p])                    # otherwise the part stays hand-set, whatever s is
+            continue
+        moved.append(p)
         target = fitted[p] if n >= C.SAM_FIT_MIN else max(fitted[p], 0.0)
         new[p] = (1 - s) * hand[p] + s * target if hand[p] > 0 or n >= C.SAM_FIT_MIN else 0.0
-    scale = total / (sum(max(v, 0) for v in new.values()) or 1)
-    new = {p: round(v * scale, 1) for p, v in new.items()}
-    out = {"active": True, "mode": "shrunk", "n": round(n, 1), "props": len(rows), "s": round(s, 3), "weights": new,
+    if moved:                                           # rescale only the moved parts so hand-set parts keep their value
+        fixed = sum(v for p, v in new.items() if p not in moved)
+        mv = sum(max(new[p], 0) for p in moved) or 1
+        for p in moved:
+            new[p] = max(new[p], 0) * (total - fixed) / mv
+    new = {p: round(v, 1) for p, v in new.items()}
+    out = {"active": True, "mode": "shrunk", "n": round(n, 1), "props": len(rows), "s": round(s, 3), "weights": new, "moved": moved,
            "hand": hand, "coef": {p: round(c, 3) for p, c in coef.items()},
            "ci95": {p: (None if se is None else [round(c - 1.96 * se, 3), round(c + 1.96 * se, 3)])
                     for p, c, se in zip(SS.PARTS, [coef[p] for p in SS.PARTS], f["se"])},

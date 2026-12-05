@@ -17,8 +17,8 @@ def test_game_importance_flags():
     st.update({f"W{i}": {"w": 20 - i, "l": 2 + i, "diff": 0, "seed": i, "conf": "W"} for i in (2, 3, 4, 5, 6, 7, 10, 11, 12)})
     mis, fl = M.game_importance(st, "SA", "BKN")
     even, fl2 = M.game_importance(st, "HOU", "DAL")
-    assert any("Mismatch: SA" in f for f in fl) and even > mis
-    assert "Rivalry" in fl2 and "Even records" in fl2
+    assert any("Mismatch: SA" in f and "(info)" in f for f in fl) and even > mis
+    assert "Rivalry (info)" in fl2 and "Even records" in fl2
 
 
 def test_importance_ramps_with_season():
@@ -26,3 +26,10 @@ def test_importance_ramps_with_season():
     late = {k: dict(v, w=35, l=35) for k, v in early.items()}
     assert M.season_weight(early) < 0.35 and M.season_weight(late) == 1.0
     assert M.game_importance(early, "T6", "T7")[0] < M.game_importance(late, "T6", "T7")[0]
+
+
+def test_display_only():
+    import pathlib
+    root = pathlib.Path(M.__file__).resolve().parents[1]
+    users = [p for p in root.rglob("*.py") if "matchups" in p.read_text() and p.name != "matchups.py"]
+    assert {p.name for p in users} <= {"dashboard.py", "note.py"}          # never in scoring, trimming or qualification
