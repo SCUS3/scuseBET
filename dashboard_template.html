@@ -942,10 +942,20 @@ footer .brandline { font-family: var(--display); font-size: 16px; letter-spacing
   function samIntro() {
     return "The Sam score is ScuseBET's 0 to 100 rating for each bet that qualifies. It adds up 8 parts (market edge, market quality, Projection Model, DvP, line movement, role, form, consensus) and takes points off for long odds, an injury tag or an edge that looks too good to be true.";
   }
+  var PART_DEF = {                       // plain definition of each category, shown first (owner, 12/04)
+    edge: "the gap between FanDuel's price and the market's fair (no-vig) price: how much better than fair the bet is, in % of expected value.",
+    quality: "how trustworthy that fair price is: how many books and exchanges price the prop, and whether the independent devig checks agree.",
+    bp: "BettingPros' Projection Model: its projected stat for the player, compared with the line.",
+    dvp: "Defense vs. Position: how many of this stat the opponent allows to the player's position, ranked 1 (softest) to 30 (toughest).",
+    move: "how the line and price have moved since the bet was first seen today.",
+    role: "the player's expected job tonight: starter or bench, and whether regular teammates are ruled out.",
+    form: "the player's recent results against this same line (how often the side has hit lately).",
+    consensus: "agreement from other places: the same bet in several of your CrazyNinja pastes, or a proven Reddit poster on it."
+  };
   function partTip(label) {
     var k = PART_KEYS[label], now = (SW.now || {})[k], hand = (SW.hand || {})[k];
     var moved = now != null && hand != null && Math.abs(now - hand) >= 0.05;
-    return label + " is one of the 8 parts of the Sam score. " + samIntro().split(". ")[0] + ". " +
+    return label + " = " + (PART_DEF[k] || "") + " " + label + " is one of the 8 parts of the Sam score. " + samIntro().split(". ")[0] + ". " +
       label + " is worth up to " + now + " of those 100 points right now" +
       (moved ? " (it started at " + hand + "; each night the model moves it toward what has actually been winning)" : "") + ". " +
       "It rewards " + PART_WHAT[k] + " In this table: high = the bet earned at least two-thirds of this part's points, mid = one- to two-thirds, low = less. " +
