@@ -102,7 +102,7 @@ def tiles(rec, rows):
     t = next((r for r in rec if r["key"] == "tonight"), None) or {"w": 0, "l": 0, "p": 0, "kelly": 0, "flat": 0, "clv": None, "clv_n": 0}
     c = [r["clv"] for r in rows if r["clv"] is not None]
     return {"w": t["w"], "l": t["l"], "p": t["p"], "kelly": t["kelly"], "flat": t["flat"], "clv": t["clv"], "clv_n": t.get("clv_n"),
-            "beat": round(100 * sum(x > 0 for x in c) / len(c)) if c else None, "beat_n": len(c)}
+            "beat": round(100 * sum(x > 0 for x in c) / len(c)) if c else None, "beat_k": sum(x > 0 for x in c), "beat_n": len(c)}
 
 
 def _split(rows, keyf):
@@ -267,7 +267,8 @@ def tonight(date, now=None):
     for g in games:
         f = g.get("facts") or {}
         gl.append({"game": g["game"], "tip": g.get("tip"), "status": g.get("status"), "spread": f.get("spread"), "total": f.get("total"),
-                   "score": g["score"], "tier": g["tier"], "lean": g["lean"]})
+                   "score": g["score"], "tier": g["tier"], "lean": g["lean"], "win_prob": f.get("win_prob"),
+                   "out": f.get("out") or {}, "flags": f.get("flags") or []})
     return {"picks": picks, "tracked": tracked, "games": gl}
 
 

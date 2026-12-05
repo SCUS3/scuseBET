@@ -87,7 +87,7 @@
       s(t.w + "-" + t.l + (t.p ? "-" + t.p : ""), "Staked record", "Wins and losses of the model's staked list (every pick it put units on, graded from final box scores). Picks logged after tip never count.", "win rate " + (t.w + t.l ? pct(100 * t.w / (t.w + t.l)) : "–")) +
       s(sgn(t.kelly) + "u", "Units ¼K", "Profit at the stakes actually used: quarter-Kelly, 1u = 1% of bankroll, capped per player, game and night.", "flat 1u " + sgn(t.flat) + "u") +
       s(t.clv == null ? "–" : sgn(t.clv, 2) + "%", "CLV on " + (t.clv_n || 0) + " of " + n + " picks", "Closing-line value: the expected value of the entry price at the closing fair price. Only picks still listed at the close have one, so it covers " + (t.clv_n || 0) + " of the " + n + " graded picks.") +
-      s(t.beat == null ? "–" : t.beat + "%", "Beat the close", "Share of staked picks whose entry price beat the closing fair price (CLV above zero), out of the " + (t.beat_n || 0) + " picks with a closing price.", "of " + (t.beat_n || 0) + " with a close") +
+      s(t.beat == null ? "–" : t.beat + "%", "Beat the close · " + (t.beat_k || 0) + " of " + (t.beat_n || 0), "Share of staked picks whose entry price beat the closing fair price (CLV above zero): " + (t.beat_k || 0) + " of the " + (t.beat_n || 0) + " picks with a closing price.") +
       "</div>";
   }
   function board(id, title, note, body, cls) {
@@ -186,11 +186,17 @@
       list.sort(function (a, b) { var x = a[k], y = b[k]; if (x == null) return 1; if (y == null) return -1; return (x < y ? -1 : x > y ? 1 : 0) * d; });
       var by = {};
       list.forEach(function (p) { (by[p.game || "Other"] = by[p.game || "Other"] || []).push(p); });
-      var gl = (D.games || []).filter(function (g) { return by[g.game]; }); if (by.Other) gl.push({ game: "Other" });
+      var filtering = st.market || st.side || st.tier;
+      var gl = (D.games || []).filter(function (g) { return by[g.game] || !filtering; }); if (by.Other) gl.push({ game: "Other" });
+      var leanTxt = { OVERS: '<span class="pos">overs</span>', UNDERS: '<span class="neg">unders</span>', MIXED: "mixed" };
       var body = gl.map(function (g) {
-        var head = '<tr class="game"><td colspan="' + COLS.length + '"><span class="g">' + esc(g.game) + '</span><span class="gm">' +
-          [g.tip ? et(g.tip) : "", g.spread ? esc(g.spread) : "", g.total ? "total " + g.total : "", g.score != null ? "Matchup Score " + Math.round(g.score) + " (" + esc(g.tier) + ", " + esc((g.lean || "").toLowerCase()) + ")" : ""].filter(Boolean).join(" · ") + "</span></td></tr>";
-        return head + by[g.game].map(row).join("");
+        var wp = g.win_prob ? Object.keys(g.win_prob).map(function (t) { return esc(t) + " " + g.win_prob[t] + "%"; }).join(" / ") : "";
+        var outs = Object.keys(g.out || {}).filter(function (t) { return (g.out[t] || []).length; }).map(function (t) { return esc(t) + " out: " + esc(g.out[t].join(", ")); }).join(" · ");
+        var head = '<tr class="game"><td colspan="' + COLS.length + '"><div class="gwrap"><span class="g">' + esc(g.game) + '</span><span class="gm">' +
+          [g.tip ? et(g.tip) : "", g.spread ? esc(g.spread) : "", g.total ? "total " + g.total : "", wp ? "win " + wp : "",
+           g.score != null ? "Matchup Score " + Math.round(g.score) + " (" + esc(g.tier) + ", " + (leanTxt[g.lean] || esc((g.lean || "").toLowerCase())) + ")" : ""].filter(Boolean).join(" · ") +
+          (outs ? '<br><span class="dim">' + outs + "</span>" : "") + "</span></div></td></tr>";
+        return head + (by[g.game] || []).map(row).join("");
       }).join("") || '<tr><td class="l empty" colspan="' + COLS.length + '">No picks with a Sam score of 50+ match these filters tonight.</td></tr>';
       document.getElementById("t-table").innerHTML = tableHtml(COLS, body, st.sort);
       document.getElementById("t-filters").innerHTML = seg("Market", [["", "All"]].concat(markets.map(function (m) { return [m, m]; })), st.market) + seg("Side", [["", "Both"], ["over", "Over"], ["under", "Under"]], st.side) +
@@ -199,10 +205,11 @@
     var tracked = (D.tracked || []).map(function (p) {
       return '<tr><td class="l"><span class="player">' + esc(p.player) + '</span></td><td class="l"><span class="prop"><span class="mk">' + esc(p.market) + "</span>" + esc(side(p.side, p.line)) + "</span></td><td>" + odds(p.price) + "</td><td>" + evp(p.ev) + '</td><td><span class="pill ' + tone(p.score) + '">' + Math.round(p.score) + "</span> " + esc(p.tier) + "</td><td>" + et(p.logged) + "</td></tr>";
     }).join("");
-    app.innerHTML = hero("NBA player props · FanDuel · " + esc(D.date), "Tonight's picks", "The model's staked list for tonight: picks with a Sam score of 50 or more, grouped by game. Tap a row for its breakdown. Updated " + esc(D.updated || "") + ".", ["#tonight-bets", "See tonight's picks"], statsHtml(D.tiles)) +
+    app.innerHTML = hero("NBA player props · FanDuel · " + esc(D.date), "Tonight's picks", "The model's staked list for tonight: picks with a Sam score of 50 or more, grouped by game. Tap a row for its breakdown.", ["#tonight-bets", "See tonight's picks"], statsHtml(D.tiles)) +
       tabs([["picks", "Picks"], ["tracked-v", "Tracked, not bet"]]) +
-      '<div class="view" id="view-picks" role="tabpanel"><div id="tonight-bets"><section class="board"><div class="board-head"><h2>Tonight\'s picks · ' + picks.length + (picks.length === 1 ? " prop · " : " props · ") + picks.reduce(function (a, p) { return a + Number(p.stake || 0); }, 0).toFixed(2) + "u</h2>" +
+      '<div class="view" id="view-picks" role="tabpanel"><div id="tonight-bets"><section class="board"><div class="board-head"><h2>' + (picks.length ? "Tonight\'s picks · " + picks.length + (picks.length === 1 ? " prop · " : " props · ") + picks.reduce(function (a, p) { return a + Number(p.stake || 0); }, 0).toFixed(2) + "u" : "Tonight\'s slate · " + (D.games || []).length + " games") + "</h2>" +
       "<p>The only list the model stakes: the union of market BETs (FanDuel at +2% EV or better against the devigged fair price, 3+ independent sources, a cautious worst-case devig above zero), alternate-line BETs (+4% or better, +300 or shorter), Sam's rule (screener +EV with the projection model agreeing) and screener picks at +2% or better. Each prop appears once at its largest quarter-Kelly stake, capped at 1.5u per player, 3.5u per game and 8u per night (lowest Sam scores trimmed first). Only picks with a Sam score of 50 or more are bet; the rest are tracked on paper. Every pick was logged before its game started. Tap a row for its breakdown.</p></div>" +
+      (picks.length || (D.tracked || []).length ? "" : '<p class="note" style="border-bottom:1px solid var(--line);color:var(--accent)"><b style="color:var(--accent)">Picks post after the 12 PM ET run.</b> Until then, tonight\'s games with their spreads, totals, win chances, Matchup Scores and injuries.</p>') +
       '<div class="filters" id="t-filters"></div><p class="hint-sm">Game rows: tip · spread · total · Matchup Score</p><div id="t-table"></div></section></div></div>' +
       '<div class="view" id="view-tracked-v" role="tabpanel" hidden>' +
       board("tracked", "Tracked, not bet", "Qualifying picks with a Sam score under 50: tracked on paper, no stake.", tableHtml([["Player", "l"], ["Prop", "l"], ["FD"], ["EV"], ["Sam"], ["Logged"]], tracked || '<tr><td class="l empty" colspan="6">None tonight.</td></tr>')) + "</div>";

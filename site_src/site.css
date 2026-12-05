@@ -32,7 +32,7 @@ a.nav-btn[aria-current="page"] { border-color: var(--line); color: var(--ink); b
 .stat span { display: inline-flex; align-items: center; gap: 2px; }
 .stat small { font-size: 11px; color: var(--muted); margin-top: 3px; }
 @media (max-width: 640px) {
-  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; width: 100%; margin-top: 0; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 8px; width: 100%; margin-top: 0; }
   .stat span { letter-spacing: 0.1em; text-align: center; }
 }
 
@@ -61,3 +61,6 @@ input[type="search"] { background: var(--surface); color: var(--ink); border: 1p
 a.cta, a.btn { text-decoration: none; display: inline-block; }
 .hint-sm { display: none; }
 @media (max-width: 640px) { .hint-sm { display: block; margin: 0; padding: 8px 16px; font-size: 12px; line-height: 1.5; color: var(--muted); border-bottom: 1px solid var(--line); } }
+body[data-page="method"] h1, body[data-page="history"] h1 { font-size: clamp(40px, 11vw, 112px); }   /* longest titles fit at 390px */
+tr.game .gwrap { position: sticky; left: 12px; max-width: min(100%, calc(100vw - 2 * max(16px, 2vw) - 26px)); white-space: normal; }
+@media (max-width: 640px) { .stat span { letter-spacing: 0.06em; } }

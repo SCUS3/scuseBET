@@ -383,8 +383,9 @@ def publish(force=False) -> str:
     if not C.SITE_PUBLISH and not force:
         return "not published (config.SITE_PUBLISH is False)"
     stamp = os.path.join(ROOT, ".site_last_push")
+    changed = tonight_changed()                       # 12/05: a Tonight change always goes out (never lags a run)
     try:
-        if not force and (dt.datetime.now().timestamp() - os.path.getmtime(stamp)) < 60 * C.SITE_PUSH_EVERY_MIN:
+        if not force and not changed and (dt.datetime.now().timestamp() - os.path.getmtime(stamp)) < 60 * C.SITE_PUSH_EVERY_MIN:
             return "not published (pushed less than SITE_PUSH_EVERY_MIN ago)"
     except OSError:
         pass
@@ -424,7 +425,54 @@ def publish(force=False) -> str:
     if r.returncode != 0:
         return "push failed: " + r.stderr.strip()[:200]
     open(stamp, "w").close()
+    _save_tonight_hash()
     return "published: " + C.SITE_URL
+
+
+def _tonight_hash():
+    import hashlib
+    import json as _json
+    try:
+        d = _json.load(open(os.path.join(SITE, "data", "tonight.json")))
+    except (OSError, ValueError):
+        return None
+    d.pop("updated", None)                             # the clock alone isn't a change
+    return hashlib.sha256(_json.dumps(d, sort_keys=True, default=str).encode()).hexdigest()
+
+
+def tonight_changed():
+    try:
+        return open(os.path.join(ROOT, ".site_tonight_hash")).read().strip() != _tonight_hash()
+    except OSError:
+        return True
+
+
+def _save_tonight_hash():
+    h = _tonight_hash()
+    if h:
+        open(os.path.join(ROOT, ".site_tonight_hash"), "w").write(h)
+
+
+def tick(log=print):
+    """Every 15 min (scripts/firsttip.sh): refresh today's RotoWire snapshot if over an hour old (free public page), rebuild
+    the site from local data + free ESPN, and publish only when the Tonight page changed. No BettingPros/Unabated/Odds API."""
+    import glob
+    from nbaprops.app import props as P
+    from nbaprops.sources import rotowire as RW
+    date = P.eastern_today()
+    snaps = sorted(glob.glob(os.path.join(ROOT, "history", date, "rotowire_*.json")))
+    if not snaps or dt.datetime.now().timestamp() - os.path.getmtime(snaps[-1]) > 3600:
+        players = RW.fetch()
+        if players:
+            L.save_rotowire(players, date, dt.datetime.now(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"))
+    paths = build(date)
+    if scan(paths):
+        log("site tick: secret check failed; not published")
+        return
+    if C.SITE_PUBLISH and tonight_changed():
+        log("site tick: " + publish())
+    else:
+        log("site tick: Tonight unchanged")
 
 def main():
     date = sys.argv[sys.argv.index("--date") + 1] if "--date" in sys.argv else None

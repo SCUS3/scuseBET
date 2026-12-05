@@ -13,6 +13,7 @@ launchd runs scripts/firsttip.sh every 15 minutes; this decides whether now is t
 from __future__ import annotations
 
 import argparse
+import sys
 import datetime as dt
 import json
 import os
@@ -113,6 +114,19 @@ def early_due(now=None):
 
 
 def main():
+    try:
+        _main()
+    finally:                                            # 12/05: keep the public Tonight page current between runs (free)
+        if "--status" in sys.argv:
+            return
+        try:
+            from nbaprops.output import site as _site
+            _site.tick()
+        except Exception as e:  # noqa: BLE001
+            print(f"site tick failed: {e}")
+
+
+def _main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--status", action="store_true")
     a = ap.parse_args()
