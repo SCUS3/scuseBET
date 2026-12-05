@@ -66,7 +66,7 @@ def md_table(cols: list[tuple[str, str]], rows: list[list[str]]) -> list[str]:
 # Numbered note sections, most tailored (fewest, strictest) first down to the broadest research list.
 # Matched by the heading text after "## N. "; each is renumbered 1..n in this order.
 SECTION_ORDER = ["Triple green", "Top 10 by your score", "CNO screener", "Unabated +EV & the Projection Model agrees", "2 of 3",
-                 "Steam", "All +EV tonight", "Near misses to your rule", "Ladder candidates", "Proven posters today", "Top 10 by projection gap"]
+                 "Steam", "All +EV tonight", "Near misses to your rule", "Ladder candidates", "Longshots", "Proven posters today", "Top 10 by projection gap"]
 SECTION_TITLES = {"Top 10 by your score": "Your rule: CNO +EV + Projection Model agrees"}
 
 
@@ -703,15 +703,18 @@ def write_top_by_market(rows: list[dict], date: str, n: int = 10, kelly_note: st
         lines += table(ranked(group, lambda r: abs(r["pct_gap"])), "gap")
 
     lines = inject_live(lines, date, side_s, odds_s, bp_dot)
+    try:                                               # Longshots: a numbered section after the ladder (owner, 12/04)
+        from nbaprops.rules import longshot as _LS
+        _ls = _LS.note_lines(date)
+        _ls[0] = "## 0. Longshots"
+        k = next(i for i, ln in enumerate(lines) if ln.startswith("## ") and "Top 10 by projection gap" in ln)
+        lines = lines[:k] + _ls + lines[k:]
+    except Exception:  # noqa: BLE001
+        pass
     lines = order_sections(lines)
     try:                                               # its own algorithm and record (owner, 12/02)
         from nbaprops.rules import doubledouble as _DD
         lines += [""] + _DD.note_lines(date)
-    except Exception:  # noqa: BLE001
-        pass
-    try:                                               # Longshots: own record (owner, 12/03)
-        from nbaprops.rules import longshot as _LS
-        lines += [""] + _LS.note_lines(date)
     except Exception:  # noqa: BLE001
         pass
     lines = records_to_bottom(lines)
