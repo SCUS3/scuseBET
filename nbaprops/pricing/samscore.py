@@ -11,7 +11,12 @@ Each part is a 0-1 fraction times its weight (config.SAM_WEIGHTS), plus fixed pe
   form       side hit rate >= 60% = 1 · 50-59% = .6 · < 50% = 0
   consensus  2+ CrazyNinja pastes .4 · proven Reddit poster on the same side .6
   threes     1 for the 3PM market (weight 0: exists for the fit report)
-Missing data is neutral (config.SAM_NEUTRAL); 2+ missing parts = "partial data".
+  price      price band: +100 to +199 best, -101 to -150 worst (12/04)
+  script     pregame spread: close games help overs, likely blowouts help unders (ESPN, 12/04)
+  minutes    last-5 minutes, trend and fouls (ESPN game logs, 12/04)
+  total      game over/under: high totals help overs (ESPN, 12/04)
+  rest       back-to-back / 3 in 4 nights hurt overs (ESPN schedule, 12/04)
+Missing data is neutral (config.SAM_NEUTRAL); 2+ missing of the original parts = "partial data".
 Penalties: FanDuel longer than +200, player DTD, outlier EV, unverified both-sides.
 """
 from __future__ import annotations
@@ -196,6 +201,7 @@ def features(row, *, latest=False, unverified=False, ctx=None) -> dict:
     proven = (norm(player), market, side) in _proven_today(date, RP)
     f["consensus"] = (0.4 if (ce.get("seen") or 0) >= 2 else 0) + (0.6 if proven else 0)
     f["threes"] = 1.0 if market == "3PM" else 0.0
+    f.update(context_parts(date, player, market, side, price, br, missing))
     pen = []
     if price is not None and price > C.SAM_LONG_ODDS:
         pen.append("long_odds")
@@ -206,6 +212,82 @@ def features(row, *, latest=False, unverified=False, ctx=None) -> dict:
     if unverified:
         pen.append("unverified")
     return {"parts": {k: round(v, 3) for k, v in f.items()}, "missing": missing, "penalties": pen, "move": mv}
+
+
+def price_part(price):
+    """Price band (owner, 12/04): +100 to +199 = 1 · +200 to +299 = .6 · +300 or longer = .3 · -101 to -150 = 0 · shorter = .2."""
+    if price is None:
+        return 0.5
+    if price >= 300:
+        return 0.3
+    if price >= 200:
+        return 0.6
+    if price >= 100:
+        return 1.0
+    return 0.0 if price >= -150 else 0.2
+
+
+def script_part(side, spread):
+    """Game script from the pregame spread: overs want a close game (|spread| <= 4 = 1 · <= 7 = .7 · <= 10 = .4 · more = 0);
+    unders the reverse (a likely blowout sits starters)."""
+    a = abs(spread)
+    close = 1.0 if a <= 4 else 0.7 if a <= 7 else 0.4 if a <= 10 else 0.0
+    return close if side == "over" else 1 - close
+
+
+def total_part(side, total):
+    """Game total / pace: 210 or lower = 0 up to 240 or higher = 1 for overs; unders the reverse."""
+    x = max(0.0, min((float(total) - 210) / 30, 1.0))
+    return x if side == "over" else 1 - x
+
+
+def minutes_part(side, m):
+    """Minutes security from (avg MIN last 5, avg MIN games 6-15, avg PF last 10): 32+ min = 1 · 28 = .75 · 24 = .5 ·
+    18 = .25 · less = 0; trending up/down 4+ min = +/-.25; 3.5+ fouls a game = -.25. Overs use it; unders the reverse."""
+    a5, a15, pf = m
+    f = 1.0 if a5 >= 32 else 0.75 if a5 >= 28 else 0.5 if a5 >= 24 else 0.25 if a5 >= 18 else 0.0
+    if a15 is not None:
+        f += 0.25 if a5 - a15 >= 4 else -0.25 if a5 - a15 <= -4 else 0
+    if pf is not None and pf >= 3.5:
+        f -= 0.25
+    f = max(0.0, min(f, 1.0))
+    return f if side == "over" else 1 - f
+
+
+def rest_part(side, r):
+    """Rest: rested = 1 · 3 games in 4 nights = .5 · back-to-back = 0 for overs; unders the reverse."""
+    f = {"rested": 1.0, "3in4": 0.5, "b2b": 0.0}[r]
+    return f if side == "over" else 1 - f
+
+
+def context_parts(date, player, market, side, price, br, missing):
+    """The five 12/04 parts. Missing context = neutral (and listed in `missing`)."""
+    from nbaprops.sources import gamectx as G
+    out = {"price": price_part(price)}
+    tm = G.team((br or {}).get("team"))
+    fetch = date >= G._today()                         # never fetch while scoring old rows (backfill fills the caches)
+    try:
+        gl = (G.lines(date, fetch=fetch) or {}).get(tm) if tm else None
+    except Exception:  # noqa: BLE001
+        gl = None
+    try:
+        rs = (G.rest(date, fetch=fetch) or {}).get(tm) if tm else None
+    except Exception:  # noqa: BLE001
+        rs = None
+    try:
+        mn = G.minutes(player, date)
+    except Exception:  # noqa: BLE001
+        mn = None
+    for k, ok, fn in (("script", gl and gl.get("spread") is not None, lambda: script_part(side, gl["spread"])),
+                      ("total", gl and gl.get("total") is not None, lambda: total_part(side, gl["total"])),
+                      ("minutes", mn is not None, lambda: minutes_part(side, mn)),
+                      ("rest", rs is not None, lambda: rest_part(side, rs))):
+        if ok:
+            out[k] = fn()
+        else:
+            out[k] = C.SAM_NEUTRAL[k]
+            missing.append(k)
+    return out
 
 
 def total(feat, weights=None) -> float:
@@ -224,7 +306,7 @@ def score(row, **kw) -> dict:
     """{score, tier, parts (points), penalties, flags} for a row."""
     feat = features(row, **kw)
     s = total(feat, active_weights())
-    flags = (["partial data"] if len(feat["missing"]) >= 2 else []) + feat["penalties"]
+    flags = (["partial data"] if len([m for m in feat["missing"] if m in ("bp", "dvp", "form", "role")]) >= 2 else []) + feat["penalties"]
     return {"score": s, "tier": tier(s), "parts": points(feat, active_weights()), "fractions": feat["parts"],
             "penalties": feat["penalties"], "flags": flags, "move": feat["move"]}
 
@@ -256,7 +338,8 @@ def weights_on(date):
     """Sam weights in force when a row dated `date` was scored: the last nightly snapshot before that date, else hand-set."""
     from nbaprops.rules import learns as LR
     ws = [h for h in LR.history() if h["date"] < date and h.get("weights")]
-    return dict(C.SAM_WEIGHTS, **ws[-1]["weights"]) if ws else dict(C.SAM_WEIGHTS)
+    base = C.SAM_WEIGHTS if date >= C.SAM_WEIGHTS_V2_FROM else C.SAM_WEIGHTS_V1
+    return dict(base, **ws[-1]["weights"]) if ws else dict(base)
 
 
 def learned(row, weights=None):

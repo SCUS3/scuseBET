@@ -16,7 +16,7 @@ from nbaprops.rules import ledger as L
 HIST = os.path.join(L.HERE, "sam_weights_history.json")
 NOTES = os.path.join(L.HERE, "model_notes.json")
 LABELS = {"edge": "Market edge", "quality": "Market quality", "bp": "Projection Model", "dvp": "DvP", "move": "Line movement",
-          "role": "Role", "form": "Form", "consensus": "Consensus", "threes": "3PM market"}
+          "role": "Role", "form": "Form", "consensus": "Consensus", "threes": "3PM market", "price": "Price band", "script": "Game script", "minutes": "Minutes security", "total": "Game total", "rest": "Rest"}
 
 
 def history():
@@ -71,7 +71,7 @@ def daily(min_change=0.05):
     """[{date, n, changes: [{part, label, old, new, delta}], bets: totals, notes}] newest first."""
     from nbaprops.rules import tonight as TN
     h = history()
-    base = {"date": "start", "weights": C.SAM_WEIGHTS}
+    base = {"date": "start", "weights": C.SAM_WEIGHTS_V1}      # the first snapshots moved off the original 8-part weights
     try:
         rr = TN.record_rows()[0]
     except Exception:  # noqa: BLE001

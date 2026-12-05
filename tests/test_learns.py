@@ -6,7 +6,7 @@ def test_daily_changes_between_snapshots(tmp_path, monkeypatch):
     monkeypatch.setattr(LR, "NOTES", str(tmp_path / "n.json"))
     from nbaprops.rules import tonight as TN
     monkeypatch.setattr(TN, "record_rows", lambda version=None: ([], []))
-    base = dict(LR.C.SAM_WEIGHTS)
+    base = dict(LR.C.SAM_WEIGHTS_V1)
     LR.record("2026-11-24", {"n": 142, "weights": dict(base, dvp=7.8)})
     LR.record("2026-11-25", {"n": 222, "weights": dict(base, dvp=7.85, move=12.8)})
     LR.add_note("2026-11-25", "Cap rose.")

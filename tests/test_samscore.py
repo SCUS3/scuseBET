@@ -7,6 +7,9 @@ from nbaprops.pricing import samscore as SS
 from nbaprops.rules import ledger as L
 
 
+OLD_W = {"edge": 30, "quality": 10, "bp": 20, "dvp": 10, "move": 10, "role": 10, "form": 5, "consensus": 5, "threes": 0}
+
+
 @pytest.fixture
 def env(monkeypatch):
     st = {"ctx": {"tag": "agrees", "proj": 5.0, "gap": 2.5}, "board": {}, "ua": {}, "cno": {}, "proven": set()}
@@ -14,6 +17,8 @@ def env(monkeypatch):
     monkeypatch.setattr(SS, "board_row", lambda d, pl, m: st["board"])
     monkeypatch.setattr(SS, "stores", lambda d: (st["ua"], st["cno"]))
     monkeypatch.setattr(SS, "_proven_today", lambda d, RP: st["proven"])
+    monkeypatch.setattr(SS.C, "SAM_WEIGHTS", OLD_W)                # these tests pin the original 8 parts
+    monkeypatch.setattr(SS, "context_parts", lambda *a: {})
     monkeypatch.setattr(SS, "active_weights", lambda: SS.C.SAM_WEIGHTS)
     return st
 
@@ -118,3 +123,24 @@ def test_learned_rescores_frozen_fractions_with_current_weights():
     old = {"date": "2026-11-20", "score_parts": json.dumps({"edge": 15.0, "bp": 20.0}), "score_flags": ""}
     assert SS.learned(old, dict(C.SAM_WEIGHTS, edge=20.0, bp=10.0)) == 10.0 + 10.0   # parts / hand weights x new weights
     assert SS.learned({"date": "2026-11-27"}) is None
+
+
+def test_context_parts_12_04():
+    assert SS.price_part(150) == 1.0 and SS.price_part(-120) == 0.0 and SS.price_part(250) == 0.6 and SS.price_part(-200) == 0.2
+    assert SS.script_part("over", -3) == 1.0 and SS.script_part("over", 12) == 0.0 and SS.script_part("under", 12) == 1.0
+    assert SS.total_part("over", 240) == 1.0 and SS.total_part("under", 210) == 1.0
+    assert SS.minutes_part("over", (34, 33, 2)) == 1.0 and SS.minutes_part("over", (20, 27, 4)) == 0.0
+    assert SS.minutes_part("under", (20, 27, 4)) == 1.0
+    assert SS.rest_part("over", "b2b") == 0.0 and SS.rest_part("under", "b2b") == 1.0 and SS.rest_part("over", "3in4") == 0.5
+
+
+def test_context_missing_is_neutral(monkeypatch):
+    from nbaprops.sources import gamectx as G
+    monkeypatch.setattr(G, "lines", lambda *a, **k: {})
+    monkeypatch.setattr(G, "rest", lambda *a, **k: {})
+    monkeypatch.setattr(G, "minutes", lambda *a: None)
+    miss = []
+    out = SS.context_parts("2026-11-24", "X", "PTS", "over", 150, {"team": "BOS"}, miss)
+    assert out == {"price": 1.0, "script": 0.5, "total": 0.5, "minutes": 0.5, "rest": 0.5}
+    assert miss == ["script", "total", "minutes", "rest"]
+    assert sum(SS.C.SAM_WEIGHTS.values()) == 100

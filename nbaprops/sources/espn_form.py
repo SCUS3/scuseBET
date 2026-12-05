@@ -25,10 +25,10 @@ def _cache_path(date):
 
 
 def _games(pid):
-    """[{date, PTS, REB, AST, 3PM}] regular season, newest first, games with minutes only."""
+    """[{date, PTS, REB, AST, 3PM, MIN, PF}] regular season, newest first, games with minutes only."""
     g = BX._get(GAMELOG.format(pid=pid))
     labels = g.get("labels") or []
-    ix = {k: labels.index(k) for k in ("MIN", "3PT", "REB", "AST", "PTS") if k in labels}
+    ix = {k: labels.index(k) for k in ("MIN", "3PT", "REB", "AST", "PTS", "PF") if k in labels}
     evs = g.get("events") or {}
     out = []
     for st in g.get("seasonTypes") or []:
@@ -41,7 +41,9 @@ def _games(pid):
                     if int(float(s[ix["MIN"]] or 0)) <= 0:
                         continue
                     out.append({"date": (evs.get(e["eventId"]) or {}).get("gameDate", ""), "PTS": int(s[ix["PTS"]]),
-                                "REB": int(s[ix["REB"]]), "AST": int(s[ix["AST"]]), "3PM": int(str(s[ix["3PT"]]).split("-")[0])})
+                                "REB": int(s[ix["REB"]]), "AST": int(s[ix["AST"]]), "3PM": int(str(s[ix["3PT"]]).split("-")[0]),
+                                "MIN": int(float(s[ix["MIN"]] or 0)),       # minutes and fouls: Sam 'minutes' part (12/04)
+                                "PF": int(s[ix["PF"]]) if "PF" in ix else None})
                 except (KeyError, ValueError, IndexError):
                     continue
     return sorted(out, key=lambda x: x["date"], reverse=True)

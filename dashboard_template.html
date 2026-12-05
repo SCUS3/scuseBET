@@ -908,7 +908,7 @@ footer .brandline { font-family: var(--display); font-size: 16px; letter-spacing
     "Was": "The part's weight (its maximum points in the 100-point Sam score) before that night's update.",
     "Now": "The part's weight after that night's update.",
     "Change": "How much the weight moved that night. Up = results say this part predicts winners better than its weight gave it credit for; down = less.",
-    "Part": "One of the 8 parts of the Sam score.",
+    "Part": "One of the 13 parts of the Sam score.",
     "+EV": "CrazyNinja's EV for the live price when you pasted it, from the screener.",
     "Expected": "What a 1u bet at that price is expected to make on average, from the EV at paste: +0.04u means about 4 cents per dollar over many bets. Compare it with Units, what it actually made.",
     "HT exp": "ScuseBET's halftime expected final for the stat: first-half output plus the usual second-half share of the line. For a paste made before halftime, it is what the model expected once the half arrived. Blank if the player had no pregame line to snapshot.",
@@ -928,7 +928,8 @@ footer .brandline { font-family: var(--display); font-size: 16px; letter-spacing
   };
   var SW = DATA.sam_weights || {now: {}, hand: {}};
   var PART_KEYS = {"Market edge": "edge", "Market quality": "quality", "Projection Model": "bp", "BettingPros": "bp", "DvP": "dvp", "Line movement": "move",
-                   "Role": "role", "Form": "form", "Consensus": "consensus"};
+                   "Role": "role", "Form": "form", "Consensus": "consensus",
+                   "Price band": "price", "Game script": "script", "Minutes security": "minutes", "Game total": "total", "Rest": "rest"};
   var PART_WHAT = {
     edge: "how much the price beats the market's fair price when the bet was logged. A 6% edge or more earns all of it.",
     quality: "how solid the market price is: 8+ books pricing it, an exchange in the mix, CrazyNinja's most cautious check still positive, and Unabated and CrazyNinja both seeing value.",
@@ -937,10 +938,15 @@ footer .brandline { font-family: var(--display); font-size: 16px; letter-spacing
     move: "the line or price moving toward your side since it was first seen (all of it), not moving (half) or moving against you (none).",
     role: "the player being a projected starter, and for overs, a regular teammate being ruled out (more minutes and shots).",
     form: "how often your side has hit this line in recent games: 60% or more earns all of it, 50-59% earns most.",
-    consensus: "the bet showing up in 2 or more of your CrazyNinja screener pastes, and a proven Reddit poster making the same pick."
+    consensus: "the bet showing up in 2 or more of your CrazyNinja screener pastes, and a proven Reddit poster making the same pick.",
+    price: "plus-money prices from +100 to +199 (the best band so far); +200 to +299 earn most, +300 or longer some, and juiced -101 to -150 prices none.",
+    script: "for overs a close game (pregame spread 4 or less earns all of it, 10+ none, since blowouts sit starters); for unders the reverse.",
+    minutes: "for overs steady big minutes (32+ a game over the last 5 earns all of it), more if trending up, less if trending down or foul-prone; for unders the reverse.",
+    total: "for overs a high game total (240+ earns all of it, 210 or less none); for unders the reverse.",
+    rest: "for overs a rested team (no game the night before); a back-to-back earns none and 3 games in 4 nights half; for unders the reverse."
   };
   function samIntro() {
-    return "The Sam score is ScuseBET's 0 to 100 rating for each bet that qualifies. It adds up 8 parts (market edge, market quality, Projection Model, DvP, line movement, role, form, consensus) and takes points off for long odds, an injury tag or an edge that looks too good to be true.";
+    return "The Sam score is ScuseBET's 0 to 100 rating for each bet that qualifies. It adds up 13 parts (market edge, market quality, Projection Model, DvP, line movement, role, form, consensus, price band, game script, minutes security, game total, rest) and takes points off for long odds, an injury tag or an edge that looks too good to be true.";
   }
   var PART_DEF = {                       // plain definition of each category, shown first (owner, 12/04)
     edge: "the gap between FanDuel's price and the market's fair (no-vig) price: how much better than fair the bet is, in % of expected value.",
@@ -950,12 +956,17 @@ footer .brandline { font-family: var(--display); font-size: 16px; letter-spacing
     move: "how the line and price have moved since the bet was first seen today.",
     role: "the player's expected job tonight: starter or bench, and whether regular teammates are ruled out.",
     form: "the player's recent results against this same line (how often the side has hit lately).",
-    consensus: "agreement from other places: the same bet in several of your CrazyNinja pastes, or a proven Reddit poster on it."
+    consensus: "agreement from other places: the same bet in several of your CrazyNinja pastes, or a proven Reddit poster on it.",
+    price: "the FanDuel price band the bet was taken at (plus money vs. juiced).",
+    script: "the expected game flow from the pregame point spread: a close game or a likely blowout.",
+    minutes: "how secure the player's playing time is: recent minutes, their trend, and foul trouble.",
+    total: "the game's pregame over/under: how many points (and possessions) the market expects.",
+    rest: "days off before tonight: a back-to-back, 3 games in 4 nights, or rested."
   };
   function partTip(label) {
     var k = PART_KEYS[label], now = (SW.now || {})[k], hand = (SW.hand || {})[k];
     var moved = now != null && hand != null && Math.abs(now - hand) >= 0.05;
-    return label + " = " + (PART_DEF[k] || "") + " " + label + " is one of the 8 parts of the Sam score. " + samIntro().split(". ")[0] + ". " +
+    return label + " = " + (PART_DEF[k] || "") + " " + label + " is one of the 13 parts of the Sam score. " + samIntro().split(". ")[0] + ". " +
       label + " is worth up to " + now + " of those 100 points right now" +
       (moved ? " (it started at " + hand + "; each night the model moves it toward what has actually been winning)" : "") + ". " +
       "It rewards " + PART_WHAT[k] + " In this table: high = the bet earned at least two-thirds of this part's points, mid = one- to two-thirds, low = less. " +
