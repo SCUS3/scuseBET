@@ -7,8 +7,8 @@ Parts (each 0-1 x its weight; missing data = neutral .5):
   injuries  players ruled out on either side (RotoWire): 4+ = full (minutes and shots to redistribute)
   rest      both rested = 1 · one team on a back-to-back = .5 · both = .25 (3 in 4 nights counts half a back-to-back)
   quality   FiveThirtyEight-style: harmonic mean of both teams' strength (point differential per game, -12 .. +12 -> 0 .. 1)
-  importance  standings leverage: how close either team is to the 6th (playoff) or 10th (play-in) seed line in its
-            conference, weighted up as the season goes on (ESPN standings)
+  importance  standings leverage (6th / 10th seed lines, weighted up as the season goes on) plus play-in race, playoff
+            preview, even records and rivalry bonuses; halved for a mismatch (the favorite may rest starters) or a tank bowl
   script is now 'competitiveness': 1 - |2 x win probability - 1|, win probability from the spread (normal, SD 12)
 Lean: OVERS when the script and total parts are both .5 or more, UNDERS when both are under .5, else MIXED.
 
@@ -23,7 +23,7 @@ import glob
 import json
 import os
 
-WEIGHTS = {"script": 20, "total": 20, "defense": 15, "market": 15, "injuries": 10, "quality": 10, "importance": 5, "rest": 5}
+WEIGHTS = {"script": 20, "total": 15, "defense": 15, "market": 15, "injuries": 10, "quality": 10, "importance": 10, "rest": 5}
 LABELS = {"script": "Competitiveness", "total": "Game total", "defense": "Defense (DvP)", "market": "+EV props",
           "injuries": "Injuries", "quality": "Game quality", "importance": "Importance", "rest": "Rest"}
 OUT = ("out", "ofs")
@@ -76,6 +76,60 @@ def standings(date):
     os.makedirs(os.path.dirname(p), exist_ok=True)
     json.dump(out, open(p, "w"))
     return out
+
+
+DIVISIONS = {"Atlantic": {"BOS", "BKN", "NY", "PHI", "TOR"}, "Central": {"CHI", "CLE", "DET", "IND", "MIL"},
+             "Southeast": {"ATL", "CHA", "MIA", "ORL", "WSH"}, "Northwest": {"DEN", "MIN", "OKC", "POR", "UTAH"},
+             "Pacific": {"GS", "LAC", "LAL", "PHX", "SAC"}, "Southwest": {"DAL", "HOU", "MEM", "NO", "SA"}}
+RIVALS = {frozenset(x) for x in (("BOS", "LAL"), ("BOS", "NY"), ("BOS", "PHI"), ("BOS", "MIA"), ("NY", "BKN"), ("NY", "MIA"),
+                                  ("LAL", "LAC"), ("LAL", "GS"), ("LAL", "PHX"), ("LAL", "DEN"), ("GS", "CLE"), ("CHI", "DET"),
+                                  ("DAL", "SA"), ("HOU", "SA"), ("DAL", "HOU"), ("OKC", "DEN"), ("IND", "NY"), ("PHI", "BKN"))}
+
+
+def game_importance(st, ht, at):
+    """Importance (0-1) plus flags (owner, 12/04): standings leverage (6th / 10th seed lines), then
+      + play-in race: both teams within 3 games of the 10th seed line, same conference
+      + playoff preview: both top-8 in the same conference (or both top-3 overall in different conferences)
+      + similar records: both .450+ and within .100 of each other
+      + rivalry: same division, or a named rivalry
+      x mismatch: a top team (.600+) vs. a bad one (.350 or lower, .250+ apart): halved, and the favorite may rest starters
+      x tank bowl: both under .350: halved"""
+    a, b = st.get(ht), st.get(at)
+    if not a or not b:
+        return None, []
+    lev = [importance_f(st, t) for t in (ht, at)]
+    base = max(lev) * 0.7 + min(lev) * 0.3
+    pct = lambda x: x["w"] / max(x["w"] + x["l"], 1)   # noqa: E731
+    pa, pb = pct(a), pct(b)
+    flags, bonus = [], 0.0
+    same_conf = a["conf"] == b["conf"]
+    conf = sorted([x for x in st.values() if x["conf"] == a["conf"]], key=lambda x: x["seed"] or 99)
+    if same_conf and len(conf) >= 10:
+        tenth = conf[9]
+        gb = lambda x: abs(((tenth["w"] - x["w"]) + (x["l"] - tenth["l"])) / 2)   # noqa: E731
+        if gb(a) <= 3 and gb(b) <= 3:
+            bonus += 0.2
+            flags.append("Play-in race")
+    if (same_conf and a["seed"] and b["seed"] and a["seed"] <= 8 and b["seed"] <= 8) or \
+            (not same_conf and a["seed"] and b["seed"] and a["seed"] <= 3 and b["seed"] <= 3):
+        bonus += 0.2
+        flags.append("Playoff preview" if same_conf else "Finals preview")
+    if pa >= 0.45 and pb >= 0.45 and abs(pa - pb) <= 0.10:
+        bonus += 0.15
+        flags.append("Even records")
+    div = any(ht in d and at in d for d in DIVISIONS.values())
+    if frozenset((ht, at)) in RIVALS or div:
+        bonus += 0.15 if frozenset((ht, at)) in RIVALS else 0.1
+        flags.append("Rivalry" if frozenset((ht, at)) in RIVALS else "Division game")
+    imp = min(base + bonus, 1.0)
+    hi, lo = (ht, at) if pa >= pb else (at, ht)
+    if max(pa, pb) >= 0.6 and min(pa, pb) <= 0.35 and abs(pa - pb) >= 0.25:
+        imp *= 0.5
+        flags.append(f"Mismatch: {hi} may rest starters late (unders / bench overs for {hi})")
+    elif pa < 0.35 and pb < 0.35:
+        imp *= 0.5
+        flags.append("Tank bowl")
+    return round(imp, 3), flags
 
 
 def quality_f(d1, d2):
@@ -199,10 +253,11 @@ def rank(date):
         if ht in stn and at in stn:
             f["quality"] = quality_f(stn[ht]["diff"], stn[at]["diff"])
             facts["quality"] = round(100 * f["quality"])
-            imp = [importance_f(stn, t) for t in (ht, at)]
-            if all(x is not None for x in imp):
-                f["importance"] = round(max(imp) * 0.7 + min(imp) * 0.3, 3)
-                facts["importance"] = round(100 * f["importance"])
+            imp, flags = game_importance(stn, ht, at)
+            if imp is not None:
+                f["importance"] = imp
+                facts["importance"] = round(100 * imp)
+                facts["flags"] = flags
         parts = {k: round(WEIGHTS[k] * f.get(k, 0.5), 1) for k in WEIGHTS}
         score = round(sum(parts.values()), 1)
         s, t = f.get("script"), f.get("total")
@@ -218,8 +273,9 @@ def rank(date):
 def note_lines(date):
     rows = rank(date)
     lines = ["## Matchups", "", "_Sam Matchup Score (0-100): each game ranked for prop betting from competitiveness (20: win "
-             "probability from the spread), total (20), DvP (15), +EV props found (15), players out (10), game quality (10: both "
-             "teams' point differential), importance (5: playoff / play-in leverage) and rest (5). Lean = overs when the game "
+             "probability from the spread), total (15), DvP (15), +EV props found (15), players out (10), game quality (10: both "
+             "teams' point differential), importance (10: play-in race, playoff preview, even records, rivalry; halved for a "
+             "mismatch or tank bowl) and rest (5). Lean = overs when the game "
              "should be close and high-scoring, unders when neither._", ""]
     if not rows:
         return lines + ["_No games found._", ""]
@@ -230,7 +286,8 @@ def note_lines(date):
         out = "; ".join(f"{t}: {', '.join(v)}" for t, v in (fx.get("out") or {}).items() if v) or "–"
         rest = ", ".join(f"{t} {v}" for t, v in (fx.get("rest") or {}).items() if v != "rested") or "all rested"
         wp = " / ".join(f"{t} {v}%" for t, v in (fx.get("win_prob") or {}).items())
-        lines.append(f"| {i} | {r['game']} | {r['score']:g} ({r['tier']}) | {r['lean']} | {fx.get('spread', '–')} ({wp or '–'}) | "
+        fl = f" ({'; '.join(fx['flags'])})" if fx.get("flags") else ""
+        lines.append(f"| {i} | {r['game']}{fl} | {r['score']:g} ({r['tier']}) | {r['lean']} | {fx.get('spread', '–')} ({wp or '–'}) | "
                      f"{fx.get('total', '–')} | {fx.get('quality', '–')} | {fx.get('importance', '–')} | {fx.get('dvp', '–')} | "
                      f"{fx.get('ev_props', 0)} | {out} | {rest} |")
     return lines + [""]

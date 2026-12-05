@@ -910,7 +910,7 @@ footer .brandline { font-family: var(--display); font-size: 16px; letter-spacing
     "Rest": "Back-to-backs and 3 games in 4 nights tire legs and cut minutes; rested teams play normally.",
     "Win %": "Each team's chance to win from the pregame spread (normal model, 12-point SD). Near 50/50 = competitive, starters play.",
     "Quality": "Game quality, 0-100 (FiveThirtyEight-style): the harmonic mean of both teams' strength from point differential per game. Two good teams score high.",
-    "Importance": "Standings leverage, 0-100: how close either team is to its conference's 6th (playoff) or 10th (play-in) seed line, weighted up later in the season.",
+    "Importance": "How much the game matters, 0-100: standings leverage (6th / 10th seed lines, weighted up later in the season), plus play-in race, playoff or Finals preview, even records and rivalry. Halved for a mismatch (a top team vs. a bad one: the favorite may rest starters late) or a tank bowl.",
     "W-L-P": "Wins, losses and pushes for the plays in this row.",
     "Hit": "Win rate: wins divided by wins plus losses (pushes left out).",
     "Units": "Profit at 1 unit per play, at the logged price.",
@@ -1314,6 +1314,7 @@ footer .brandline { font-family: var(--display); font-size: 16px; letter-spacing
       var recs = Object.keys(f.records || {}).map(function (t) { return esc(t) + " " + esc(f.records[t]); }).join(" · ");
       var parts = Object.keys(M.weights || {}).map(function (k) { return esc(M.labels[k] || k) + " " + r.parts[k] + "/" + M.weights[k] + ((r.missing || []).indexOf(k) >= 0 ? "*" : ""); }).join(" · ");
       return '<tr><td class="l">' + (i + 1) + '</td><td class="l"><span class="player">' + esc(r.game) + '</span><div class="dim" style="font-size:12px">' + esc(r.status || "") + (recs ? " · " + recs : "") + "</div>" +
+        ((f.flags || []).length ? '<div style="margin:3px 0">' + f.flags.map(function (x) { return '<span class="chip"' + (/^Mismatch|Tank/.test(x) ? ' style="color:var(--bad)"' : "") + ">" + esc(x) + "</span>"; }).join(" ") + "</div>" : "") +
         '<div class="dim" style="font-size:12px;white-space:normal">' + parts + "</div></td><td><span class=\"pill " + (r.score >= 75 ? "t-good" : r.score >= 60 ? "t-mid" : "t-low") + '">' + r.score + "</span> " + esc(r.tier) +
         "</td><td>" + (leanTxt[r.lean] || esc(r.lean)) + "</td><td>" + esc(f.spread || "–") + "</td><td>" +
         (f.win_prob ? Object.keys(f.win_prob).map(function (t) { return esc(t) + " " + f.win_prob[t] + "%"; }).join("<br>") : "–") +
@@ -1321,7 +1322,7 @@ footer .brandline { font-family: var(--display); font-size: 16px; letter-spacing
         "</td><td>" + (f.ev_props || 0) + '</td><td class="l" style="white-space:normal;min-width:180px">' + outs + '</td><td class="l">' + rest + "</td></tr>";
     }).join("");
     el.innerHTML = board("Matchups: tonight's games for props",
-      "The <b>Sam Matchup Score</b> (0-100) ranks each game for player-prop betting: competitiveness (20: win probability from the spread; close games keep starters in), game total (20), the defenses' DvP (15: soft defenses score high), +EV props found today (15), players ruled out (10: minutes and shots to go around), game quality (10: both teams' point differential, FiveThirtyEight-style), importance (5: how close either team is to the playoff or play-in line) and rest (5). " +
+      "The <b>Sam Matchup Score</b> (0-100) ranks each game for player-prop betting: competitiveness (20: win probability from the spread; close games keep starters in), game total (15), the defenses' DvP (15: soft defenses score high), +EV props found today (15), players ruled out (10: minutes and shots to go around), game quality (10: both teams' point differential, FiveThirtyEight-style), importance (10: playoff / play-in leverage, plus play-in races, playoff or Finals previews, even records and rivalries; halved for a mismatch, where the favorite may rest starters, or a tank bowl) and rest (5). " +
       "A 75+ · B 60-74 · C 45-59 · D under 45. Lean = Overs when the game should be close and high-scoring, Unders when it projects lopsided and low-scoring. * = no data (neutral). Spreads and totals from ESPN (DraftKings line); injuries from RotoWire.",
       th([["#", "l"], ["Game", "l"], ["Matchup score"], ["Lean"], ["Spread"], ["Win %"], ["Total"], ["Quality"], ["Importance"], ["Avg DvP"], ["+EV props"], ["Out", "l"], ["Rest", "l"]]),
       rows || '<tr><td class="l dim" colspan="13">No games found for tonight.</td></tr>');

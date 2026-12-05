@@ -9,3 +9,13 @@ def test_parts():
     assert M.importance_f(st, "F") > M.importance_f(st, "A")          # 6th seed line vs. a team 5 games clear
     assert M.total_f(240) == 1.0 and M.total_f(205) == 0.0
     assert sum(M.WEIGHTS.values()) == 100 and M._wpct("15-5") == 0.75 and M._wpct(None) is None
+
+
+def test_game_importance_flags():
+    st = {"SA": {"w": 18, "l": 4, "diff": 9, "seed": 1, "conf": "W"}, "BKN": {"w": 5, "l": 17, "diff": -9, "seed": 15, "conf": "E"},
+          "DAL": {"w": 11, "l": 11, "diff": 0, "seed": 9, "conf": "W"}, "HOU": {"w": 12, "l": 10, "diff": 1, "seed": 8, "conf": "W"}}
+    st.update({f"W{i}": {"w": 20 - i, "l": 2 + i, "diff": 0, "seed": i, "conf": "W"} for i in (2, 3, 4, 5, 6, 7, 10, 11, 12)})
+    mis, fl = M.game_importance(st, "SA", "BKN")
+    even, fl2 = M.game_importance(st, "HOU", "DAL")
+    assert any("Mismatch: SA" in f for f in fl) and even > mis
+    assert "Rivalry" in fl2 and "Even records" in fl2
