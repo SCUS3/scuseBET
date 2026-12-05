@@ -1,7 +1,9 @@
-/* ScuseBET public site: one static script for every page. Each page loads its own data/<page>.json. No trackers. */
+/* ScuseBET public site: one static script for every page, built on the dashboard's own markup and classes (.nav, .hero,
+   .stats, .tabs, .board, .seg, sortable th, expandable tr.row / tr.detail). Each page loads data/<page>.json. No trackers. */
 (function () {
   "use strict";
   var PAGE = document.body.getAttribute("data-page");
+  var app = document.getElementById("app");
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function odds(v) { if (v == null || v === "") return "–"; v = Math.round(Number(v)); return (v > 0 ? "+" : "") + v; }
   function sgn(v, d) { if (v == null || isNaN(v)) return "–"; v = Number(v); return (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(d == null ? 2 : d); }
@@ -9,31 +11,51 @@
   function pct(v, d) { return v == null ? "–" : Number(v).toFixed(d == null ? 1 : d) + "%"; }
   function clv(v) { return v == null ? '<span class="dim">–</span>' : '<span class="' + (v > 0 ? "pos" : v < 0 ? "neg" : "") + '">' + sgn(v, 2) + "%</span>"; }
   function evp(v) { return v == null ? "–" : sgn(100 * v, 1) + "%"; }
-  function side(s, line) { return (s === "over" ? "o" : "u") + line; }
+  function side(s, line) { return (s === "over" ? "O " : "U ") + line; }
   function et(iso, withDay) {
     if (!iso) return "–";
-    var d = new Date(iso);
-    try { return d.toLocaleString("en-US", Object.assign({ hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }, withDay ? { month: "short", day: "numeric" } : {})) + " ET"; }
-    catch (e) { return d.toISOString().slice(11, 16) + " UTC"; }
+    try { return new Date(iso).toLocaleString("en-US", Object.assign({ hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }, withDay ? { month: "short", day: "numeric" } : {})) + " ET"; }
+    catch (e) { return String(iso).slice(11, 16) + " UTC"; }
   }
-  function tier(s) { return s >= 65 ? "t-good" : s >= 50 ? "t-mid" : "t-low"; }
+  function tone(s) { return s >= 65 ? "t-good" : s >= 50 ? "t-mid" : "t-low"; }
   function info(text) { return '<button type="button" class="info" data-tip="' + esc(text) + '" aria-label="More info">i</button>'; }
   function wl(r) { return r.w + "-" + r.l + (r.p ? "-" + r.p : ""); }
   function winN(r) { var d = r.w + r.l; return d ? pct(100 * r.w / d) + ' <span class="dim">(n ' + d + ")</span>" : "–"; }
 
-  // ---------------------------------------------------------------- theme + tips
+  // ---------------------------------------------------------------- nav, theme, tips
   var root = document.documentElement;
-  try { var th = localStorage.getItem("sb-theme"); if (th) root.setAttribute("data-theme", th); } catch (e) {}
-  var tb = document.querySelector("button.theme");
+  var tb = document.querySelector(".theme");
   if (tb) tb.addEventListener("click", function () {
     var next = root.getAttribute("data-theme") === "light" ? "dark" : "light";
     root.setAttribute("data-theme", next);
     try { localStorage.setItem("sb-theme", next); } catch (e) {}
   });
+  var mb = document.querySelector(".menu-btn"), menu = document.getElementById("menu");
+  if (mb) {
+    mb.addEventListener("click", function (e) { e.stopPropagation(); var o = menu.hidden; menu.hidden = !o; mb.setAttribute("aria-expanded", String(o)); });
+    document.addEventListener("click", function (e) { if (!menu.hidden && !menu.contains(e.target)) { menu.hidden = true; mb.setAttribute("aria-expanded", "false"); } });
+  }
+  var VIEWS = [];
+  function showView(key) {
+    VIEWS.forEach(function (v) {
+      var t = document.getElementById("tab-" + v[0]), el = document.getElementById("view-" + v[0]);
+      if (t) t.setAttribute("aria-selected", String(v[0] === key)); if (el) el.hidden = v[0] !== key;
+    });
+  }
+  function jump(chips) {                  // the dashboard's .nav-jump chip row: this page's sections
+    var el = document.getElementById("nav-jump"); if (!el) return;
+    el.innerHTML = '<span class="jump-label">Jump to</span>' + chips.map(function (c) { return '<button type="button" data-jump="' + c[0] + '">' + esc(c[1]) + "</button>"; }).join("");
+    el.onclick = function (e) {
+      var b = e.target.closest("[data-jump]"); if (!b) return;
+      var t = document.getElementById(b.getAttribute("data-jump"));
+      if (t && t.closest(".view[hidden]")) showView(t.closest(".view").id.replace("view-", ""));
+      if (t) t.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+  }
   var tip = document.createElement("div"); tip.id = "tip"; tip.hidden = true; tip.setAttribute("role", "tooltip"); document.body.appendChild(tip);
   var tipFor = null;
   function showTip(b) {
-    tip.textContent = b.getAttribute("data-tip"); tip.hidden = false; tipFor = b; b.setAttribute("aria-expanded", "true");
+    tip.innerHTML = "<p>" + esc(b.getAttribute("data-tip")) + "</p>"; tip.hidden = false; tipFor = b; b.setAttribute("aria-expanded", "true");
     var r = b.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
     var x = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), window.innerWidth - w - 8), y = r.bottom + 8;
     if (y + h > window.innerHeight - 8) y = Math.max(8, r.top - h - 8);
@@ -42,38 +64,68 @@
   function hideTip() { if (tipFor) tipFor.setAttribute("aria-expanded", "false"); tip.hidden = true; tipFor = null; }
   document.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest(".info");
-    if (b) { e.stopPropagation(); if (tipFor === b) hideTip(); else showTip(b); return; }
+    if (b) { e.preventDefault(); e.stopPropagation(); if (tipFor === b) hideTip(); else showTip(b); return; }
     hideTip();
-  });
+  }, true);
   document.addEventListener("mouseover", function (e) { var b = e.target.closest && e.target.closest(".info"); if (b && matchMedia("(hover:hover)").matches) showTip(b); });
   document.addEventListener("mouseout", function (e) { var b = e.target.closest && e.target.closest(".info"); if (b && tipFor === b && matchMedia("(hover:hover)").matches) hideTip(); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") hideTip(); });
   window.addEventListener("scroll", hideTip, { passive: true });
+  document.addEventListener("click", function (e) { var t = e.target.closest && e.target.closest('.tabs [role="tab"]'); if (t) showView(t.id.replace("tab-", "")); });
 
-  function card(title, note, body, extra) {
-    return '<section class="card"' + (extra || "") + '><div class="card-head"><h2>' + title + "</h2>" + (note ? "<p>" + note + "</p>" : "") + "</div>" + body + "</section>";
+  // ---------------------------------------------------------------- dashboard building blocks
+  var SUB = document.body.getAttribute("data-sub") || "";
+  function hero(eyebrow, title, lede, cta, stats) {
+    return '<header class="hero"><div class="eyebrow">' + eyebrow + "</div><h1>" + title + '</h1><p class="lede">' + lede + "</p>" +
+      (cta ? '<a class="cta" href="' + cta[0] + '">' + esc(cta[1]) + "</a>" : "") + (SUB ? '<div class="sub">' + esc(SUB) + "</div>" : "") + (stats || "") + "</header>";
   }
-  function table(head, rows) {
+  function statsHtml(t) {
+    if (!t) return "";
+    var s = function (v, label, tipText, small) { return '<div class="stat"><b>' + v + "</b><span>" + label + info(tipText + (small ? " (" + small + ")" : "")) + "</span></div>"; };
+    var n = t.w + t.l + (t.p || 0);
+    return '<div class="stats">' +
+      s(t.w + "-" + t.l + (t.p ? "-" + t.p : ""), "Staked record", "Wins and losses of the model's staked list (every pick it put units on, graded from final box scores). Picks logged after tip never count.", "win rate " + (t.w + t.l ? pct(100 * t.w / (t.w + t.l)) : "–")) +
+      s(sgn(t.kelly) + "u", "Units ¼K", "Profit at the stakes actually used: quarter-Kelly, 1u = 1% of bankroll, capped per player, game and night.", "flat 1u " + sgn(t.flat) + "u") +
+      s(t.clv == null ? "–" : sgn(t.clv, 2) + "%", "CLV on " + (t.clv_n || 0) + " of " + n + " picks", "Closing-line value: the expected value of the entry price at the closing fair price. Only picks still listed at the close have one, so it covers " + (t.clv_n || 0) + " of the " + n + " graded picks.") +
+      s(t.beat == null ? "–" : t.beat + "%", "Beat the close", "Share of staked picks whose entry price beat the closing fair price (CLV above zero), out of the " + (t.beat_n || 0) + " picks with a closing price.", "of " + (t.beat_n || 0) + " with a close") +
+      "</div>";
+  }
+  function board(id, title, note, body, cls) {
+    var tall = ((body || "").match(/<tr/g) || []).length > 14;
+    return '<section class="board' + (tall ? " tall" : "") + (cls ? " " + cls : "") + '"' + (id ? ' id="' + id + '"' : "") + '><div class="board-head"><h2>' + title + "</h2>" + (note ? "<p>" + note + "</p>" : "") + "</div>" + body + "</section>";
+  }
+  function tableHtml(head, rows, sortState) {
     return '<div class="scroll"><table><thead><tr>' + head.map(function (h) {
-      return '<th class="' + (h[1] || "") + '">' + h[0] + (h[2] ? " " + info(h[2]) : "") + "</th>";
+      var label = h[0], cls = h[1] || "", tipText = h[2], key = h[3];
+      var aria = sortState && key ? (sortState.key === key ? (sortState.dir < 0 ? "descending" : "ascending") : "none") : null;
+      var inner = key ? '<button type="button" class="sort" data-sort="' + key + '">' + label + "</button>" : label;
+      return '<th class="' + cls + '"' + (aria ? ' aria-sort="' + aria + '"' : "") + ">" + inner + (tipText ? info(tipText) : "") + "</th>";
     }).join("") + "</tr></thead><tbody>" + (rows || "") + "</tbody></table></div>";
   }
+  function seg(name, opts, cur) {
+    return '<div class="ctl"><span class="label">' + name + '</span><div class="seg" role="group" aria-label="' + esc(name) + '">' + opts.map(function (o) {
+      return '<button type="button" data-seg="' + esc(name) + '" data-v="' + esc(o[0]) + '" aria-pressed="' + (o[0] === cur) + '">' + esc(o[1]) + "</button>";
+    }).join("") + "</div></div>";
+  }
+  function tabs(views) {
+    VIEWS = views;
+    return '<div class="tabs" role="tablist">' + views.map(function (v, i) { return '<button type="button" role="tab" id="tab-' + v[0] + '" aria-selected="' + (i === 0) + '" aria-controls="view-' + v[0] + '">' + esc(v[1]) + "</button>"; }).join("") + "</div>";
+  }
 
-  // ---------------------------------------------------------------- charts (inline SVG, no libraries)
+  // ---------------------------------------------------------------- charts (inline SVG)
   function lineChart(series, lines, opts) {
     var W = 720, H = 240, L = 44, R = 28, T = 14, B = 30, xs = series.length;
     if (!xs) return '<p class="note">Nothing graded yet.</p>';
     var vals = []; lines.forEach(function (l) { series.forEach(function (s) { if (s[l.key] != null) vals.push(s[l.key]); }); });
     var lo = Math.min(0, Math.min.apply(null, vals)), hi = Math.max(0, Math.max.apply(null, vals)); if (hi === lo) hi = lo + 1;
     var X = function (i) { return L + (xs === 1 ? (W - L - R) / 2 : i * (W - L - R) / (xs - 1)); }, Y = function (v) { return T + (hi - v) * (H - T - B) / (hi - lo); };
-    var g = "", ticks = 4;
-    for (var k = 0; k <= ticks; k++) { var v = lo + k * (hi - lo) / ticks; g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="var(--grid)"/><text x="' + (L - 6) + '" y="' + (Y(v) + 4) + '" text-anchor="end">' + (opts && opts.suffix ? v.toFixed(0) + opts.suffix : v.toFixed(1)) + "</text>"; }
-    g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(0) + '" y2="' + Y(0) + '" stroke="var(--muted)" stroke-width="1"/>';
+    var g = "";
+    for (var k = 0; k <= 4; k++) { var v = lo + k * (hi - lo) / 4; g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="var(--grid)"/><text x="' + (L - 6) + '" y="' + (Y(v) + 4) + '" text-anchor="end">' + (opts && opts.suffix ? v.toFixed(0) + opts.suffix : v.toFixed(1)) + "</text>"; }
+    g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(0) + '" y2="' + Y(0) + '" stroke="var(--muted)"/>';
     var step = Math.max(1, Math.ceil(xs / 8));
     series.forEach(function (s, i) { if (i % step === 0 || i === xs - 1) g += '<text x="' + X(i) + '" y="' + (H - 10) + '" text-anchor="middle">' + esc(s.date.slice(5)) + "</text>"; });
     lines.forEach(function (l) {
-      var pts = series.map(function (s, i) { return s[l.key] == null ? null : X(i) + "," + Y(s[l.key]); }).filter(Boolean);
-      g += '<polyline fill="none" stroke="' + l.color + '" stroke-width="2.5" points="' + pts.join(" ") + '"/>';
+      g += '<polyline fill="none" stroke="' + l.color + '" stroke-width="2.5" points="' + series.map(function (s, i) { return s[l.key] == null ? null : X(i) + "," + Y(s[l.key]); }).filter(Boolean).join(" ") + '"/>';
       series.forEach(function (s, i) { if (s[l.key] != null) g += '<circle cx="' + X(i) + '" cy="' + Y(s[l.key]) + '" r="3" fill="' + l.color + '"><title>' + esc(s.date + ": " + l.label + " " + s[l.key]) + "</title></circle>"; });
     });
     return '<div class="scroll chartbox"><svg class="chart" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc(opts && opts.label || "chart") + '">' + g + "</svg></div>" +
@@ -96,81 +148,74 @@
     if (opts.ref != null) g += '<line x1="' + X(opts.ref) + '" x2="' + X(opts.ref) + '" y1="2" y2="' + (H - 4) + '" stroke="var(--c3)" stroke-dasharray="5 4" stroke-width="2"/>';
     return '<div class="scroll chartbox"><svg class="chart" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc(opts.label || "bar chart") + '">' + g + "</svg></div>";
   }
-
-  // ---------------------------------------------------------------- shared bits
-  function tilesHtml(t) {
-    return '<div class="tiles">' +
-      '<div class="tile"><div class="v">' + t.w + "-" + t.l + (t.p ? "-" + t.p : "") + '</div><div class="k">Staked record ' + info("Wins and losses of the model's staked list (every pick it put units on, graded from final box scores). Picks logged after tip never count.") + '</div><div class="s">win rate ' + winN(t) + "</div></div>" +
-      '<div class="tile"><div class="v">' + sgn(t.kelly) + 'u</div><div class="k">Units, ¼K ' + info("Profit in units at the stakes actually used (quarter-Kelly, 1u = 1% of bankroll, capped per player, game and night). The same record at a flat 1u a pick is shown below.") + '</div><div class="s">flat 1u: ' + sgn(t.flat) + "u</div></div>" +
-      '<div class="tile"><div class="v">' + (t.clv == null ? "–" : sgn(t.clv, 2) + "%") + '</div><div class="k">Average CLV ' + info("Closing-line value: the expected value of the entry price measured against the fair price at the close. Positive means the price beat the closing market, the best long-run sign of real edge.") + '</div><div class="s">n ' + (t.clv_n || 0) + " picks seen at the close</div></div>" +
-      '<div class="tile"><div class="v">' + (t.beat == null ? "–" : t.beat + "%") + '</div><div class="k">Beat the close ' + info("Share of staked picks whose entry price beat the closing fair price (CLV above zero), out of the picks with a closing price.") + '</div><div class="s">of ' + (t.beat_n || 0) + " picks with a close</div></div></div>";
-  }
   function load(cb) {
     fetch("data/" + PAGE + ".json", { cache: "no-cache" }).then(function (r) { return r.json(); }).then(cb).catch(function () {
-      document.getElementById("app").innerHTML = '<p class="dim">Data could not load. Try again in a minute.</p>';
+      app.innerHTML = '<p class="empty">Data could not load. Try again in a minute.</p>';
     });
   }
-  var app = document.getElementById("app");
 
   // ---------------------------------------------------------------- Tonight
   function renderTonight(D) {
-    var picks = D.picks || [], st = { market: "", side: "", tier: "", sort: "score" }, open = null;
+    var picks = (D.picks || []).map(function (p, i) { return Object.assign({ _i: i }, p); });
+    var st = { market: "", side: "", tier: "", sort: { key: "score", dir: -1 } }, open = {};
     var markets = Array.from(new Set(picks.map(function (p) { return p.market; }))).sort();
-    function pickHtml(p, i) {
-      return '<button type="button" class="pick" data-i="' + i + '" aria-expanded="' + (open === i) + '"><div class="top"><span><span class="player">' + esc(p.player) + '</span> <span class="dim">' + esc(p.team || "") + "</span></span>" +
-        '<span class="pill ' + tier(p.score) + '">' + Math.round(p.score) + "</span></div>" +
-        '<div><span class="mk">' + esc(p.market) + "</span>" + esc(side(p.side, p.line)) + " · <b>" + odds(p.price) + "</b> FanDuel</div>" +
-        '<div class="nums"><span>EV ' + evp(p.ev) + "</span><span>stake " + Number(p.stake).toFixed(2) + "u ¼K</span><span>logged " + et(p.logged) + (p.min_before != null ? " · " + p.min_before + " min before tip" : "") + "</span></div></button>";
-    }
-    function detailHtml(p) {
-      var bars = (p.bars || []).map(function (b) {
-        return '<div class="bar"><span>' + esc(b.label) + '</span><span class="track"><span class="fill" style="display:block;width:' + (b.max ? Math.max(0, Math.min(100, 100 * b.pts / b.max)) : 0) + '%"></span></span><span class="dim">' + b.pts + "/" + b.max + "</span></div>";
+    var COLS = [["Player", "l", null, "player"], ["Prop", "l", null, "market"], ["FD", "", "FanDuel price when the pick was logged.", "price"], ["EV", "", "How much FanDuel's price beat the fair price at entry.", "ev"],
+      ["Stake", "", "Quarter-Kelly stake (1u = 1% of bankroll).", "stake"], ["Sam", "", "Sam score 0-100 (13 parts). Tap a row for the breakdown.", "score"], ["Logged", "", "When the pick was logged, and minutes before tip.", "logged"]];
+    function detail(p) {
+      var parts = (p.bars || []).map(function (b) {
+        return '<div class="part"><div class="top"><span>' + esc(b.label) + "</span><b>" + b.pts + " / " + b.max + '</b></div><div class="bar"><i style="width:' + (b.max ? Math.max(0, Math.min(100, 100 * b.pts / b.max)) : 0) + '%"></i></div></div>';
       }).join("");
-      var m = p.minutes, mu = p.matchup;
-      return '<div class="detail"><div><h3>Sam score ' + Math.round(p.score) + " (" + esc(p.tier) + ") " + info("ScuseBET's 0-100 rating: 13 parts, each worth up to the points shown. It ranks picks; it never changes a stake. Under 50 is tracked, not bet.") + '</h3><div class="bars" style="margin-top:8px">' + (bars || '<p class="dim">No part breakdown for this pick.</p>') + "</div></div>" +
-        '<dl class="facts"><dt>EV at entry</dt><dd>' + evp(p.ev) + "</dd><dt>Fair price</dt><dd>" + odds(p.fair_odds) + (p.fair ? " (" + pct(100 * p.fair) + ")" : "") + "</dd><dt>Sources</dt><dd>" + (p.sources || "–") + " books / exchanges</dd>" +
-        "<dt>FanDuel at entry</dt><dd>" + odds(p.price) + "</dd><dt>FanDuel now</dt><dd>" + odds(p.price_now) + "</dd>" +
-        "<dt>Matchup Score</dt><dd>" + (mu && mu.score != null ? Math.round(mu.score) + " (" + esc(mu.tier) + ", " + esc((mu.lean || "").toLowerCase()) + ")" : "–") + "</dd>" +
-        "<dt>Minutes</dt><dd>" + (m ? m.avg5 + " last 5" + (m.avg15 != null ? " · " + m.avg15 + " games 6-15" : "") + (m.pf != null ? " · " + m.pf + " fouls" : "") : "–") + "</dd>" +
-        "<dt>Form (last 10)</dt><dd>" + (p.form10 ? esc(p.form10) + " cleared " + esc(side(p.side, p.line)) : "–") + "</dd>" +
-        "<dt>Injury status</dt><dd>" + esc(p.injury || "active") + "</dd><dt>Logged</dt><dd>" + et(p.logged, true) + (p.min_before != null ? " (" + p.min_before + " min before tip)" : "") + "</dd>" +
-        "<dt>From</dt><dd>" + esc((p.records || []).join(", ") || "–") + "</dd></dl></div>";
+      var m = p.minutes, mu = p.matchup, f = function (k, v) { return "<span>" + k + " <b>" + v + "</b></span>"; };
+      return '<tr class="detail"><td colspan="' + COLS.length + '"><div class="parts">' + (parts || '<span class="dim">No part breakdown for this pick.</span>') + '</div><div class="facts">' +
+        f("EV", evp(p.ev)) + f("Fair", odds(p.fair_odds) + (p.fair ? " (" + pct(100 * p.fair) + ")" : "")) + f("Sources", p.sources || "–") +
+        f("FanDuel at entry", odds(p.price)) + f("now", odds(p.price_now)) +
+        f("Matchup Score", mu && mu.score != null ? Math.round(mu.score) + " (" + esc(mu.tier) + ", " + esc((mu.lean || "").toLowerCase()) + ")" : "–") +
+        f("Minutes", m ? m.avg5 + " last 5" + (m.avg15 != null ? " · " + m.avg15 + " games 6-15" : "") + (m.pf != null ? " · " + m.pf + " fouls" : "") : "–") +
+        f("Last 10", p.form10 ? esc(p.form10) + " cleared " + esc(side(p.side, p.line)) : "–") + f("Status", esc(p.injury || "active")) +
+        f("Logged", et(p.logged, true) + (p.min_before != null ? " (" + p.min_before + " min before tip)" : "")) + f("From", esc((p.records || []).join(", ") || "–")) +
+        "</div></td></tr>";
+    }
+    function row(p) {
+      return '<tr class="row" tabindex="0" data-i="' + p._i + '" aria-expanded="' + !!open[p._i] + '"><td class="l"><span class="player">' + esc(p.player) + '</span><span class="team">' + esc(p.team || "") + "</span></td>" +
+        '<td class="l"><span class="prop"><span class="mk">' + esc(p.market) + "</span>" + esc(side(p.side, p.line)) + "</span></td><td>" + odds(p.price) + "</td><td>" + evp(p.ev) + "</td><td>" + Number(p.stake).toFixed(2) + 'u</td><td><span class="pill ' + tone(p.score) + '">' + Math.round(p.score) + "</span> " + esc(p.tier) +
+        "</td><td>" + et(p.logged) + (p.min_before != null ? ' <span class="dim">' + p.min_before + "m</span>" : "") + "</td></tr>" + (open[p._i] ? detail(p) : "");
     }
     function draw() {
-      var list = picks.map(function (p, i) { return Object.assign({ _i: i }, p); }).filter(function (p) {
-        return (!st.market || p.market === st.market) && (!st.side || p.side === st.side) && (!st.tier || p.tier === st.tier);
-      });
-      var key = { score: function (p) { return -(p.score || 0); }, ev: function (p) { return -(p.ev || 0); }, tip: function (p) { return p.tip || ""; } }[st.sort];
-      list.sort(function (a, b) { var x = key(a), y = key(b); return x < y ? -1 : x > y ? 1 : 0; });
-      var byGame = {}; list.forEach(function (p) { (byGame[p.game || "Other"] = byGame[p.game || "Other"] || []).push(p); });
-      var games = (D.games || []).filter(function (g) { return byGame[g.game]; });
-      if (byGame.Other) games.push({ game: "Other" });
-      var html = games.map(function (g) {
-        var ps = byGame[g.game], body = "";
-        ps.forEach(function (p) { body += pickHtml(p, p._i); if (open === p._i) body += detailHtml(p); });
-        return '<section class="card"><div class="card-head"><div class="game-head"><h2>' + esc(g.game) + "</h2>" +
-          (g.score != null ? '<span class="pill ' + tier(g.score) + '">' + Math.round(g.score) + "</span> " + info("Sam Matchup Score: how good this game looks for player props (closeness, total, injuries freed up, quality, rest).") : "") +
-          '<span class="meta">' + [g.tip ? et(g.tip) : "", g.spread ? esc(g.spread) : "", g.total ? "total " + g.total : "", g.lean ? esc(g.lean.toLowerCase()) : ""].filter(Boolean).join(" · ") + "</span></div></div>" +
-          '<div class="picks">' + body + "</div></section>";
-      }).join("");
-      document.getElementById("games").innerHTML = html || '<p class="dim" style="padding:16px 0">No picks with a Sam score of 50+ match these filters tonight.</p>';
+      var list = picks.filter(function (p) { return (!st.market || p.market === st.market) && (!st.side || p.side === st.side) && (!st.tier || p.tier === st.tier); });
+      var k = st.sort.key, d = st.sort.dir;
+      list.sort(function (a, b) { var x = a[k], y = b[k]; if (x == null) return 1; if (y == null) return -1; return (x < y ? -1 : x > y ? 1 : 0) * d; });
+      var by = {};
+      list.forEach(function (p) { (by[p.game || "Other"] = by[p.game || "Other"] || []).push(p); });
+      var gl = (D.games || []).filter(function (g) { return by[g.game]; }); if (by.Other) gl.push({ game: "Other" });
+      var body = gl.map(function (g) {
+        var head = '<tr class="game"><td colspan="' + COLS.length + '"><span class="g">' + esc(g.game) + '</span><span class="gm">' +
+          [g.tip ? et(g.tip) : "", g.spread ? esc(g.spread) : "", g.total ? "total " + g.total : "", g.score != null ? "Matchup Score " + Math.round(g.score) + " (" + esc(g.tier) + ", " + esc((g.lean || "").toLowerCase()) + ")" : ""].filter(Boolean).join(" · ") + "</span></td></tr>";
+        return head + by[g.game].map(row).join("");
+      }).join("") || '<tr><td class="l empty" colspan="' + COLS.length + '">No picks with a Sam score of 50+ match these filters tonight.</td></tr>';
+      document.getElementById("t-table").innerHTML = tableHtml(COLS, body, st.sort);
+      document.getElementById("t-filters").innerHTML = seg("Market", [["", "All"]].concat(markets.map(function (m) { return [m, m]; })), st.market) + seg("Side", [["", "Both"], ["over", "Over"], ["under", "Under"]], st.side) +
+        seg("Tier", [["", "All"], ["A", "A"], ["B", "B"], ["C", "C"]], st.tier) + seg("Sort", [["score", "Sam score"], ["ev", "EV"], ["tip", "Tip time"]], st.sort.key);
     }
     var tracked = (D.tracked || []).map(function (p) {
-      return '<tr><td class="l"><span class="player">' + esc(p.player) + '</span></td><td class="l"><span class="mk">' + esc(p.market) + "</span>" + esc(side(p.side, p.line)) + "</td><td>" + odds(p.price) + "</td><td>" + evp(p.ev) + "</td><td>" + Math.round(p.score) + " (" + esc(p.tier) + ")</td><td>" + et(p.logged) + "</td></tr>";
+      return '<tr><td class="l"><span class="player">' + esc(p.player) + '</span></td><td class="l"><span class="prop"><span class="mk">' + esc(p.market) + "</span>" + esc(side(p.side, p.line)) + "</span></td><td>" + odds(p.price) + "</td><td>" + evp(p.ev) + '</td><td><span class="pill ' + tone(p.score) + '">' + Math.round(p.score) + "</span> " + esc(p.tier) + "</td><td>" + et(p.logged) + "</td></tr>";
     }).join("");
-    app.innerHTML = '<header class="hero"><div class="eyebrow">NBA player props · FanDuel · ' + esc(D.date) + "</div><h1>Tonight's picks</h1>" +
-      '<p class="sub">The model\'s staked list for tonight: picks with a Sam score of 50 or more, grouped by game. Tap a pick for its breakdown. Updated ' + esc(D.updated || "") + ".</p></header>" +
-      tilesHtml(D.tiles) +
-      '<div class="controls"><label>Market <select id="f-market"><option value="">All</option>' + markets.map(function (m) { return "<option>" + esc(m) + "</option>"; }).join("") + "</select></label>" +
-      '<label>Side <select id="f-side"><option value="">Both</option><option value="over">Over</option><option value="under">Under</option></select></label>' +
-      '<label>Tier <select id="f-tier"><option value="">All</option><option>A</option><option>B</option><option>C</option></select></label>' +
-      '<label>Sort <select id="f-sort"><option value="score">Sam score</option><option value="ev">EV</option><option value="tip">Tip time</option></select></label></div>' +
-      '<div class="games" id="games"></div>' +
-      card("Tracked, not bet", "Qualifying picks with a Sam score under 50: tracked on paper, no stake.", table([["Player", "l"], ["Prop", "l"], ["FD"], ["EV"], ["Sam"], ["Logged"]], tracked || '<tr><td class="l dim" colspan="6">None tonight.</td></tr>'));
-    ["market", "side", "tier", "sort"].forEach(function (k) { document.getElementById("f-" + k).addEventListener("change", function (e) { st[k] = e.target.value; draw(); }); });
-    document.getElementById("games").addEventListener("click", function (e) {
-      var b = e.target.closest(".pick"); if (!b) return; var i = Number(b.getAttribute("data-i")); open = open === i ? null : i; draw();
+    app.innerHTML = hero("NBA player props · FanDuel · " + esc(D.date), "Tonight's picks", "The model's staked list for tonight: picks with a Sam score of 50 or more, grouped by game. Tap a row for its breakdown. Updated " + esc(D.updated || "") + ".", ["#tonight-bets", "See tonight's picks"], statsHtml(D.tiles)) +
+      tabs([["picks", "Picks"], ["tracked-v", "Tracked, not bet"]]) +
+      '<div class="view" id="view-picks" role="tabpanel"><div id="tonight-bets"><section class="board"><div class="board-head"><h2>Tonight\'s picks · ' + picks.length + (picks.length === 1 ? " prop · " : " props · ") + picks.reduce(function (a, p) { return a + Number(p.stake || 0); }, 0).toFixed(2) + "u</h2>" +
+      "<p>The only list the model stakes: the union of market BETs (FanDuel at +2% EV or better against the devigged fair price, 3+ independent sources, a cautious worst-case devig above zero), alternate-line BETs (+4% or better, +300 or shorter), Sam's rule (screener +EV with the projection model agreeing) and screener picks at +2% or better. Each prop appears once at its largest quarter-Kelly stake, capped at 1.5u per player, 3.5u per game and 8u per night (lowest Sam scores trimmed first). Only picks with a Sam score of 50 or more are bet; the rest are tracked on paper. Every pick was logged before its game started. Tap a row for its breakdown.</p></div>" +
+      '<div class="filters" id="t-filters"></div><p class="hint-sm">Game rows: tip · spread · total · Matchup Score</p><div id="t-table"></div></section></div></div>' +
+      '<div class="view" id="view-tracked-v" role="tabpanel" hidden>' +
+      board("tracked", "Tracked, not bet", "Qualifying picks with a Sam score under 50: tracked on paper, no stake.", tableHtml([["Player", "l"], ["Prop", "l"], ["FD"], ["EV"], ["Sam"], ["Logged"]], tracked || '<tr><td class="l empty" colspan="6">None tonight.</td></tr>')) + "</div>";
+    jump([["tonight-bets", "Tonight's picks"], ["tracked", "Tracked, not bet"], ["footer", "Disclaimer"]]);
+    var bt = document.getElementById("tonight-bets");
+    bt.addEventListener("click", function (e) {
+      var s = e.target.closest("[data-seg]");
+      if (s) { var n = s.getAttribute("data-seg").toLowerCase(), v = s.getAttribute("data-v"); if (n === "sort") st.sort = { key: v, dir: v === "tip" ? 1 : -1 }; else st[n] = v; draw(); return; }
+      var h = e.target.closest("button.sort");
+      if (h) { var key = h.getAttribute("data-sort"); st.sort = { key: key, dir: st.sort.key === key ? -st.sort.dir : (key === "player" || key === "market" || key === "logged" ? 1 : -1) }; draw(); return; }
+      var r = e.target.closest("tr.row"); if (r && !e.target.closest(".info")) { var i = r.getAttribute("data-i"); open[i] = !open[i]; draw(); }
     });
+    bt.addEventListener("keydown", function (e) { var r = e.target.closest && e.target.closest("tr.row"); if (r && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); r.click(); } });
     draw();
   }
 
@@ -180,24 +225,27 @@
     var rows = (D.rows || []).map(function (r, i) {
       var f = r.facts || {};
       var wp = f.win_prob ? Object.keys(f.win_prob).map(function (t) { return esc(t) + " " + f.win_prob[t] + "%"; }).join("<br>") : "–";
-      var flags = (f.flags || []).map(function (x) { return '<span class="chip' + (/Mismatch|Tank/.test(x) ? " warn" : "") + '">' + esc(x) + "</span>"; }).join("");
+      var flags = (f.flags || []).map(function (x) { return '<span class="chip"' + (/Mismatch|Tank/.test(x) ? ' style="color:var(--bad)"' : "") + ">" + esc(x) + "</span>"; }).join("");
       var outs = Object.keys(f.out || {}).map(function (t) { return (f.out[t] || []).length ? "<b>" + esc(t) + "</b>: " + esc(f.out[t].join(", ")) : ""; }).filter(Boolean).join("<br>") || "–";
-      return '<tr><td class="l">' + (i + 1) + '</td><td class="l"><span class="player">' + esc(r.game) + '</span><div class="dim" style="font-size:12px">' + esc(r.status || "") + "</div>" + (flags ? "<div>" + flags + "</div>" : "") + "</td>" +
+      return '<tr><td class="l rk">' + (i + 1) + '</td><td class="l"><span class="player">' + esc(r.game) + '</span><div class="dim" style="font-size:12px">' + esc(r.status || "") + "</div>" + (flags ? '<div style="margin-left:-6px">' + flags + "</div>" : "") + "</td>" +
         '<td><span class="pill ' + (r.score >= 75 ? "t-good" : r.score >= 60 ? "t-mid" : "t-low") + '">' + r.score + "</span> " + esc(r.tier) + "</td><td>" + (lean[r.lean] || esc(r.lean)) + "</td><td>" + esc(f.spread || "–") + "</td><td>" + wp + "</td><td>" + (f.total == null ? "–" : f.total) +
         "</td><td>" + (f.quality == null ? "–" : f.quality) + "</td><td>" + (f.importance == null ? "–" : f.importance) + "</td><td>" + (f.ev_props || 0) + "</td><td>" + (f.freed_min || 0) + '</td><td class="l" style="white-space:normal;min-width:180px">' + outs + "</td></tr>";
     }).join("");
-    app.innerHTML = '<header class="hero"><div class="eyebrow">Tonight · ' + esc(D.date) + '</div><h1>Matchups</h1><p class="sub">Tonight\'s games ranked for player-prop betting by the Sam Matchup Score (0-100). Display only: it never changes a pick or a stake.</p></header>' +
-      card("Sam Matchup Score", "Competitiveness 20 (win probability from the spread) · game total 20 · +EV props found 15 · injuries 10 (minutes freed for teammates with props) · game quality 10 · importance 5 (at most 1 point through December) · rest 5; matchup defense 15 is scored but not shown publicly. A 75+ · B 60-74 · C 45-59 · D under 45. Flags marked (info) carry no points.",
-        table([["#", "l"], ["Game", "l"], ["Score", "", "Sam Matchup Score, 0-100: how good this game looks for player props tonight."], ["Lean", "", "Competitiveness, game total, matchup defense and rest each vote. Overs = 3+ point to overs and at most one doesn't; Unders = at most one points to overs; Mixed = in between."],
+    var top = (D.rows || [])[0];
+    app.innerHTML = hero("Tonight · " + esc(D.date), "Matchups", "Tonight's games ranked for player-prop betting by the Sam Matchup Score (0-100). Display only: it never changes a pick or a stake.", ["#matchups", "See the games"],
+      '<div class="stats"><div class="stat"><b>' + (D.rows || []).length + '</b><span>Games</span></div><div class="stat"><b>' + (top ? esc(top.game) : "–") + '</b><span>Top matchup</span></div><div class="stat"><b>' + (top ? top.score : "–") + "</b><span>Top score</span></div></div>") +
+      board("matchups", "Sam Matchup Score", "Competitiveness 20 (win probability from the spread) · game total 20 · +EV props found 15 · injuries 10 (minutes freed for teammates with props) · game quality 10 · importance 5 (at most 1 point through December) · rest 5; matchup defense 15 is scored but not shown publicly. A 75+ · B 60-74 · C 45-59 · D under 45. Flags marked (info) carry no points.",
+        tableHtml([["#", "l"], ["Game", "l"], ["Score", "", "Sam Matchup Score, 0-100: how good this game looks for player props tonight."], ["Lean", "", "Competitiveness, game total, matchup defense and rest each vote. Overs = 3+ point to overs and at most one doesn't; Unders = at most one points to overs; Mixed = in between."],
           ["Spread", "", "Pregame point spread (DraftKings via ESPN)."], ["Win %", "", "Each team's chance to win from the spread (normal model, 12-point SD)."], ["Total", "", "Pregame over/under."],
           ["Quality", "", "FiveThirtyEight-style game quality, 0-100: each team's point differential mapped to 1-100, then the harmonic mean."], ["Importance", "", "Standings leverage (playoff / play-in lines), play-in race, playoff preview and even records, ramped up as the season goes on."],
-          ["+EV props", "", "How many +EV props the model found in this game today."], ["Freed min", "", "Injuries scoring: minutes ruled-out players free for teammates with props tonight (each one's last-5 average, only if he played in the last 10 days). 60 = full marks. Prop opportunity, not team strength."], ["Out", "l", "Players ruled out (RotoWire)."]],
-          rows || '<tr><td class="l dim" colspan="12">No games found.</td></tr>'));
+          ["+EV props", "", "How many +EV props the model found in this game today."], ["Freed min", "", "Injuries scoring: minutes ruled-out players free for teammates with props tonight (each one's last-5 average, only if he played in the last 10 days). 60 = full marks."], ["Out", "l", "Players ruled out (RotoWire)."]],
+          rows || '<tr><td class="l empty" colspan="12">No games found.</td></tr>'));
+    jump([["matchups", "Matchups"], ["footer", "Disclaimer"]]);
   }
 
   // ---------------------------------------------------------------- Records
   function recTable(rows) {
-    return table([["Record", "l"], ["W-L-P"], ["Win rate", "", "Wins / (wins + losses), with the number of decided picks."], ["Flat 1u", "", "Profit at a flat 1 unit per pick."], ["¼K", "", "Profit at the quarter-Kelly stakes the record logs (research records have none)."], ["ROI", "", "Flat profit per unit risked."], ["CLV", "", "Average closing-line value of the entry price, in % EV, over the picks seen at the close (n)."]],
+    return tableHtml([["Record", "l"], ["W-L-P"], ["Win rate", "", "Wins / (wins + losses), with the number of decided picks."], ["Flat 1u", "", "Profit at a flat 1 unit per pick."], ["¼K", "", "Profit at the quarter-Kelly stakes the record logs (research records have none)."], ["ROI", "", "Flat profit per unit risked."], ["CLV", "", "Average closing-line value of the entry price, in % EV, over the picks seen at the close (n)."]],
       rows.map(function (r) {
         return '<tr><td class="l">' + esc(r.label) + "</td><td>" + wl(r) + "</td><td>" + winN(r) + "</td><td>" + units(r.flat) + "</td><td>" + (r.kelly == null ? '<span class="dim">–</span>' : units(r.kelly)) + "</td><td>" + pct(r.roi) + "</td><td>" + clv(r.clv) + (r.clv_n ? ' <span class="dim">(n ' + r.clv_n + ")</span>" : "") + "</td></tr>";
       }).join(""));
@@ -206,32 +254,32 @@
     var R = D.records || [], ch = D.charts || {}, s = ch.series || [];
     var main = R.filter(function (r) { return r.main; }), research = R.filter(function (r) { return !r.main; });
     var calOk = (ch.calibration || []).every(function (c) { return c.n >= (ch.cal_min || 30); });
-    var cal = (ch.calibration || []).map(function (c) { return { bucket: c.bucket, n: c.n, gap: Math.round((c.actual - c.pred) * 10) / 10, pred: c.pred, actual: c.actual }; });
-    var calRows = cal.map(function (c) { return '<tr><td class="l">' + esc(c.bucket) + "</td><td>" + c.n + "</td><td>" + pct(c.pred) + "</td><td>" + pct(c.actual) + '</td><td class="' + (c.gap > 0 ? "pos" : c.gap < 0 ? "neg" : "") + '">' + sgn(c.gap, 1) + "</td></tr>"; }).join("");
-    var L = D.live || {}, lb = L.backfilled || {}, lf = L.forward || {};
-    var liveRows = [["Live (forward, from " + esc(D.live_from) + ")", lf], ["Live, backfilled research (before " + esc(D.live_from) + ")", lb]].map(function (x) {
+    var cal = (ch.calibration || []).map(function (c) { return { k: c.bucket, n: c.n, v: Math.round((c.actual - c.pred) * 10) / 10, pred: c.pred, actual: c.actual }; });
+    var calRows = cal.map(function (c) { return '<tr><td class="l">' + esc(c.k) + "</td><td>" + c.n + "</td><td>" + pct(c.pred) + "</td><td>" + pct(c.actual) + '</td><td class="' + (c.v > 0 ? "pos" : c.v < 0 ? "neg" : "") + '">' + sgn(c.v, 1) + "</td></tr>"; }).join("");
+    var L = D.live || {};
+    var liveRows = [["Live (forward, from " + esc(D.live_from) + ")", L.forward || {}], ["Live, backfilled research (before " + esc(D.live_from) + ")", L.backfilled || {}]].map(function (x) {
       var r = x[1]; return '<tr><td class="l">' + x[0] + "</td><td>" + wl(r) + "</td><td>" + winN(r) + "</td><td>" + units(r.flat) + '</td><td class="dim">–</td><td>' + (r.n ? pct(100 * r.flat / r.n) : "–") + "</td><td>" + clv(r.clv) + (r.clv_n ? ' <span class="dim">(n ' + r.clv_n + ")</span>" : "") + "</td></tr>";
     }).join("");
-    var c = function (v) { return "var(--" + v + ")"; };
-    app.innerHTML = '<header class="hero"><div class="eyebrow">Graded every night from final box scores</div><h1>Records</h1><p class="sub">Every record, graded nightly. Picks logged after tip never count. Units are flat 1u or quarter-Kelly (¼K), labeled everywhere.</p></header>' +
-      tilesHtml(D.tiles) +
-      card("Main records", "The model's staked list (what it bets) and the market records it is built from.", recTable(main)) +
-      '<div class="boards">' +
-      card("Staked list: cumulative units", "Running profit of the model's staked list by night, at flat 1u and at the ¼K stakes used.", lineChart(s, [{ key: "cum_flat", label: "Flat 1u", color: c("c1") }, { key: "cum_kelly", label: "¼K", color: c("c2") }], { label: "cumulative units" })) +
-      card("Average CLV by night", "Bars = each night's average closing-line value (% EV); dashed line = the overall average (" + (ch.clv_avg == null ? "–" : sgn(ch.clv_avg, 2) + "%") + ", n " + (ch.clv_n || 0) + ").",
-        barChart(s.filter(function (x) { return x.clv != null; }).map(function (x) { return { date: x.date, n: x.clv_n, clv: x.clv }; }), "clv", "date", { ref: ch.clv_avg, fmt: function (v) { return sgn(v, 2) + "%"; }, label: "CLV by night" })) +
-      card("Win rate vs. expected", "Actual win rate each night against the rate the entry fair prices expected. The gap is luck plus edge; over many nights edge shows up as actual above expected.", lineChart(s, [{ key: "win", label: "Actual win %", color: c("c1") }, { key: "exp", label: "Expected win % (entry fair)", color: c("c3") }], { suffix: "%", label: "win rate vs expected" })) +
-      card("Calibration", (calOk ? "" : "<b>Small sample</b>: some buckets have fewer than " + (ch.cal_min || 30) + " picks. ") + "Picks bucketed by their fair win probability at entry: predicted vs. actual hit rate.",
-        barChart(cal.map(function (x) { return { k: x.bucket, n: x.n, v: x.gap }; }), "v", "k", { fmt: function (v) { return sgn(v, 1) + " pts"; }, label: "calibration gap" }) +
-        table([["Fair win %", "l"], ["n"], ["Predicted"], ["Actual"], ["Actual − predicted"]], calRows)) +
-      card("By market (flat 1u)", "", barChart(ch.by_market || [], "flat", "k", { fmt: function (v) { return sgn(v) + "u"; } })) +
-      card("Over vs. under (flat 1u)", "", barChart(ch.by_side || [], "flat", "k", { fmt: function (v) { return sgn(v) + "u"; } })) +
-      card("By price band (flat 1u)", "", barChart(ch.by_band || [], "flat", "k", { fmt: function (v) { return sgn(v) + "u"; } })) +
-      card("By EV at entry (flat 1u)", "", barChart(ch.by_ev || [], "flat", "k", { fmt: function (v) { return sgn(v) + "u"; } })) +
-      "</div>" +
-      card("Live (in-game) records", "Live rows from in-game price checks, flat 1u, never part of the main record. Rows before " + esc(D.live_from) + " were backfilled from saved pastes and are research only; the forward record starts " + esc(D.live_from) + ".", recTable([]).replace("<tbody></tbody>", "<tbody>" + liveRows + "</tbody>")) +
-      '<details class="card research"><summary>Research and comparison records (' + research.length + ")</summary>" + recTable(research) + "</details>" +
-      '<p class="dim">Before the current rules (to Nov 23): <a href="v1.html">v1 archive</a>.</p>';
+    var c = function (v) { return "var(--" + v + ")"; }, u = function (v) { return sgn(v) + "u"; };
+    app.innerHTML = hero("Graded every night from final box scores", "Records", "Every record, graded nightly. Picks logged after tip never count. Units are flat 1u or quarter-Kelly (¼K), labeled everywhere.", ["#main-records", "See the records"], statsHtml(D.tiles)) +
+      tabs([["main", "Main"], ["charts", "Charts"], ["research", "Research"]]) +
+      '<div class="view" id="view-main" role="tabpanel">' +
+      board("main-records", "Main records", "The model's staked list (what it bets) and the market records it is built from.", recTable(main)) +
+      board("live", "Live (in-game) records", "Flat 1u, never part of the main records. Rows before " + esc(D.live_from) + " were backfilled from saved pastes and are research only; the forward record starts " + esc(D.live_from) + ".", recTable([]).replace("<tbody></tbody>", "<tbody>" + liveRows + "</tbody>")) +
+      '<p class="sub" style="text-align:center">Before the current rules (to Nov 23): <a href="v1.html">v1 archive</a>.</p></div>' +
+      '<div class="view" id="view-charts" role="tabpanel" hidden><div class="boards2">' +
+      board("cum", "Staked list: cumulative units", "Running profit by night, at flat 1u and at the ¼K stakes used.", lineChart(s, [{ key: "cum_flat", label: "Flat 1u", color: c("c1") }, { key: "cum_kelly", label: "¼K", color: c("c2") }], { label: "cumulative units" })) +
+      board("clv", "Average CLV by night", "Bars = each night's average CLV (% EV); dashed line = the record's average (" + (ch.clv_avg == null ? "–" : sgn(ch.clv_avg, 2) + "%") + ", on " + (ch.clv_n || 0) + " picks).",
+        barChart(s.filter(function (x) { return x.clv != null; }).map(function (x) { return { date: x.date, n: x.clv_n, clv: x.clv }; }), "clv", "date", { ref: ch.clv_avg, fmt: function (v) { return sgn(v, 2) + "%"; } })) +
+      board("winexp", "Win rate vs. expected", "Actual win rate each night against the rate the entry fair prices expected: the gap is luck plus edge.", lineChart(s, [{ key: "win", label: "Actual win %", color: c("c1") }, { key: "exp", label: "Expected win % (entry fair)", color: c("c3") }], { suffix: "%" })) +
+      board("calib", "Calibration", (calOk ? "" : "<b>Small sample</b>: buckets under " + (ch.cal_min || 30) + " picks. ") + "Picks bucketed by fair win probability at entry: actual minus predicted hit rate.",
+        barChart(cal, "v", "k", { fmt: function (v) { return sgn(v, 1) + " pts"; } }) + tableHtml([["Fair win %", "l"], ["n"], ["Predicted"], ["Actual"], ["Actual − predicted"]], calRows)) +
+      board("mkt", "By market (flat 1u)", "", barChart(ch.by_market || [], "flat", "k", { fmt: u })) +
+      board("side", "Over vs. under (flat 1u)", "", barChart(ch.by_side || [], "flat", "k", { fmt: u })) +
+      board("band", "By price band (flat 1u)", "", barChart(ch.by_band || [], "flat", "k", { fmt: u })) +
+      board("evb", "By EV at entry (flat 1u)", "", barChart(ch.by_ev || [], "flat", "k", { fmt: u })) + "</div></div>" +
+      '<div class="view" id="view-research" role="tabpanel" hidden>' + board("research-records", "Research and comparison records (" + research.length + ")", "Paper records: no stakes. Kept to test ideas against the main records.", recTable(research)) + "</div>";
+    jump([["main-records", "Main records"], ["live", "Live"], ["cum", "Charts"], ["calib", "Calibration"], ["research-records", "Research"], ["footer", "Disclaimer"]]);
   }
 
   // ---------------------------------------------------------------- History
@@ -245,20 +293,20 @@
       var w = 0, l = 0, uk = 0, uf = 0; list.forEach(function (r) { w += r.result === "W"; l += r.result === "L"; uk += r.units_k; uf += r.units_flat; });
       document.getElementById("h-sum").innerHTML = list.length + " picks · " + w + "-" + l + " · " + units(uk, "¼K") + " · " + units(uf, "flat 1u");
       document.getElementById("h-body").innerHTML = list.map(function (r) {
-        return '<tr><td class="l">' + esc(r.date) + '</td><td class="l"><span class="player">' + esc(r.player) + "</span>" + (r.live ? ' <span class="chip">in-game</span>' : "") + '</td><td class="l"><span class="mk">' + esc(r.market) + "</span>" + esc(side(r.side, r.line)) +
-          "</td><td>" + odds(r.price) + "</td><td>" + odds(r.close) + "</td><td>" + clv(r.clv) + "</td><td>" + Number(r.stake).toFixed(2) + "u</td><td>" + units(r.units_k) + "</td><td>" + units(r.units_flat) +
+        return '<tr><td class="l">' + esc(r.date) + '</td><td class="l"><span class="player">' + esc(r.player) + "</span>" + (r.live ? '<span class="chip">in-game</span>' : "") + '</td><td class="l"><span class="prop"><span class="mk">' + esc(r.market) + "</span>" + esc(side(r.side, r.line)) +
+          "</span></td><td>" + odds(r.price) + "</td><td>" + odds(r.close) + "</td><td>" + clv(r.clv) + "</td><td>" + Number(r.stake).toFixed(2) + "u</td><td>" + units(r.units_k) + "</td><td>" + units(r.units_flat) +
           '</td><td><span class="res ' + esc(r.result) + '">' + esc(r.result) + "</span> " + esc(r.actual == null ? "" : r.actual) + "</td><td>" + et(r.logged) + "</td></tr>";
-      }).join("") || '<tr><td class="l dim" colspan="11">No picks match.</td></tr>';
+      }).join("") || '<tr><td class="l empty" colspan="11">No picks match.</td></tr>';
     }
-    app.innerHTML = '<header class="hero"><div class="eyebrow">Every graded staked pick</div><h1>Pick history</h1><p class="sub">The model\'s staked list, pick by pick: entry price, closing fair price, CLV, the ¼K stake used and the units won or lost (¼K and flat 1u).</p></header>' +
-      '<div class="controls"><label>Player <input type="search" id="h-q" placeholder="Search a player"></label>' +
-      '<label>Date <select id="h-date"><option value="">All</option>' + dates.map(function (d) { return "<option>" + d + "</option>"; }).join("") + "</select></label>" +
-      '<label>Market <select id="h-market"><option value="">All</option>' + markets.map(function (m) { return "<option>" + esc(m) + "</option>"; }).join("") + "</select></label>" +
-      '<label>Result <select id="h-result"><option value="">All</option><option>W</option><option>L</option><option>P</option></select></label>' +
-      '<a class="btn" href="data/history.csv" download="scusebet_history.csv">Download CSV</a></div>' +
-      '<p id="h-sum" class="dim"></p>' +
-      card("Graded picks", "Closing = the fair price at the close (no-vig). In-game picks were logged during the game and are part of the staked list.",
-        table([["Date", "l"], ["Player", "l"], ["Prop", "l"], ["Entry"], ["Close", "", "Fair (no-vig) price at the close, in American odds."], ["CLV", "", "Expected value of the entry price at the closing fair price, in %."], ["Stake", "", "Quarter-Kelly stake used (1u = 1% of bankroll)."], ["¼K"], ["Flat 1u"], ["Result"], ["Logged"]], "").replace("<tbody></tbody>", '<tbody id="h-body"></tbody>'));
+    var sel = function (id, label, opts) { return '<div class="ctl"><span class="label">' + label + '</span><select id="' + id + '" style="background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius);padding:8px 10px;font:14px var(--body)"><option value="">All</option>' + opts.map(function (o) { return "<option>" + esc(o) + "</option>"; }).join("") + "</select></div>"; };
+    var w = rows.filter(function (r) { return r.result === "W"; }).length;
+    app.innerHTML = hero("Every graded staked pick", "Pick history", "The model's staked list, pick by pick: entry price, closing fair price, CLV, the ¼K stake used and the units won or lost (¼K and flat 1u).", ["data/history.csv", "Download CSV"],
+      '<div class="stats"><div class="stat"><b>' + rows.length + '</b><span>Graded picks</span></div><div class="stat"><b>' + w + "-" + (rows.length - w) + "</b><span>W-L</span></div></div>") +
+      '<section class="board tall" id="history"><div class="board-head"><h2>Graded picks</h2><p id="h-sum"></p></div>' +
+      '<div class="filters"><div class="ctl"><span class="label">Player</span><input type="search" id="h-q" placeholder="Search a player"></div>' + sel("h-date", "Date", dates) + sel("h-market", "Market", markets) + sel("h-result", "Result", ["W", "L", "P"]) +
+      '<a class="btn ghost" href="data/history.csv" download="scusebet_history.csv">Download CSV</a></div>' +
+      tableHtml([["Date", "l"], ["Player", "l"], ["Prop", "l"], ["Entry"], ["Close", "", "Fair (no-vig) price at the close, in American odds."], ["CLV", "", "Expected value of the entry price at the closing fair price, in %."], ["Stake", "", "Quarter-Kelly stake used (1u = 1% of bankroll)."], ["¼K"], ["Flat 1u"], ["Result"], ["Logged"]], "").replace("<tbody></tbody>", '<tbody id="h-body"></tbody>') + "</section>";
+    jump([["history", "Graded picks"], ["footer", "Disclaimer"]]);
     document.getElementById("h-q").addEventListener("input", function (e) { st.q = e.target.value; draw(); });
     ["date", "market", "result"].forEach(function (k) { document.getElementById("h-" + k).addEventListener("change", function (e) { st[k] = e.target.value; draw(); }); });
     draw();
@@ -269,22 +317,23 @@
     var w = (D.weights || []).map(function (x) { return '<tr><td class="l">' + esc(x.label) + "</td><td>" + (x.w == null ? "–" : x.w) + "</td></tr>"; }).join("");
     var v = (D.versions || []).slice().reverse().map(function (x) { return '<tr><td class="l">' + esc(x.v) + '</td><td class="l">' + esc(x.from === "0000-00-00" ? "start" : x.from) + '</td><td class="l" style="white-space:normal;min-width:260px">' + esc(x.note) + "</td></tr>"; }).join("");
     var f = (D.feed || []).map(function (d) { return "<li><b>" + esc(d.date) + "</b>: " + esc((d.weights || []).concat(d.notes || []).join("; ")) + "</li>"; }).join("");
-    app.innerHTML = '<header class="hero"><div class="eyebrow">How it works</div><h1>Methodology</h1></header>' +
-      '<div class="boards">' +
-      card("Fair prices", "", '<div class="card-body prose"><p>Each prop\'s fair price comes from other markets, not from FanDuel. Prices from several sportsbooks and betting exchanges are <b>devigged</b> (the bookmaker\'s margin removed so both sides add up to 100%), and the fair probability is their median. A pick needs <b>3 or more</b> independent sources at FanDuel\'s line. Exchanges count because their prices come from bettors trading against each other. A second, deliberately cautious devig (the worst case across methods) must also show value.</p><p><b>EV</b> is how much FanDuel\'s price beats that fair price.</p></div>') +
-      card("What qualifies a pick", "", '<div class="card-body prose"><p>The <b>staked list</b> is the union of: market BETs (EV +2% or more at FanDuel\'s line, 3+ sources, cautious devig above zero), alternate-line BETs (+4% or more, +300 or shorter), <b>Sam\'s rule</b> (screener +EV and the projection model agreeing), screener picks at +2% or more, and in-game picks at +2% with a live Sam score of B or better (only while that live record has 30+ graded picks). Live prices showing more than +15% EV are treated as stale and ignored.</p><p>Picks with a Sam score under 50 are tracked, not bet.</p></div>') +
-      card("The Sam score", "13 parts; current weights (points out of 100). A part moves off its starting weight only when the nightly fit's 90% interval excludes zero.", table([["Part", "l"], ["Weight"]], w)) +
-      card("Staking", "", '<div class="card-body prose"><p>Quarter-Kelly on the fair probability, 1 unit = 1% of bankroll, capped at <b>' + D.caps.player + "u per player</b>, <b>" + D.caps.game + "u per game</b> and <b>" + D.caps.night + 'u per night</b>; the lowest Sam scores are trimmed first. Results are also shown at a flat 1u per pick.</p></div>') +
-      card("No writes after tip", "", '<div class="card-body prose"><p>A pick counts only if it was logged before its game started (in-game picks are logged during the game at the live price and marked). Nothing is changed after tip: a later re-score can\'t replace a run\'s picks, and records use the score frozen at entry.</p></div>') +
-      card("Grading", "", '<div class="card-body prose"><p>Every night at 4 AM ET the day\'s picks are graded from final ESPN box scores. Closing-line value (CLV) compares the entry price with the fair price at the close; positive CLV is the best long-run sign of real edge.</p></div>') +
+    var p = function (id, t, body) { return board(id, t, "", '<div class="prose">' + body + "</div>"); };
+    app.innerHTML = hero("How it works", "Methodology", "How fair prices are built, what qualifies a pick, how the Sam score and stakes work, and how picks are graded.", ["#fair", "Read it"]) +
+      '<div class="boards2">' +
+      p("fair", "Fair prices", "<p>Each prop's fair price comes from other markets, not from FanDuel. Prices from several sportsbooks and betting exchanges are <b>devigged</b> (the bookmaker's margin removed so both sides add up to 100%), and the fair probability is their median. A pick needs <b>3 or more</b> independent sources at FanDuel's line. Exchanges count because their prices come from bettors trading against each other. A second, deliberately cautious devig (the worst case across methods) must also show value.</p><p><b>EV</b> is how much FanDuel's price beats that fair price.</p>") +
+      p("qualify", "What qualifies a pick", "<p>The <b>staked list</b> is the union of: market BETs (EV +2% or more at FanDuel's line, 3+ sources, cautious devig above zero), alternate-line BETs (+4% or more, +300 or shorter), <b>Sam's rule</b> (screener +EV and the projection model agreeing), screener picks at +2% or more, and in-game picks at +2% with a live Sam score of B or better (only while that live record has 30+ graded picks). Live prices showing more than +15% EV are treated as stale and ignored.</p><p>Picks with a Sam score under 50 are tracked, not bet.</p>") +
+      board("sam", "The Sam score", "13 parts; current weights (points out of 100). A part moves off its starting weight only when the nightly fit's 90% interval excludes zero.", tableHtml([["Part", "l"], ["Weight"]], w)) +
+      p("staking", "Staking", "<p>Quarter-Kelly on the fair probability, 1 unit = 1% of bankroll, capped at <b>" + D.caps.player + "u per player</b>, <b>" + D.caps.game + "u per game</b> and <b>" + D.caps.night + "u per night</b>; the lowest Sam scores are trimmed first. Results are also shown at a flat 1u per pick.</p>") +
+      p("tip", "No writes after tip", "<p>A pick counts only if it was logged before its game started (in-game picks are logged during the game at the live price and marked). Nothing is changed after tip: a later re-score can't replace a run's picks, and records use the score frozen at entry.</p>") +
+      p("grading", "Grading", "<p>Every night at 4 AM ET the day's picks are graded from final ESPN box scores. Closing-line value (CLV) compares the entry price with the fair price at the close; positive CLV is the best long-run sign of real edge.</p>") +
       "</div>" +
-      card("Changelog by rule version", "", table([["Version", "l"], ["From", "l"], ["What changed", "l"]], v)) +
-      card("What changed", "From the nightly learning log: score weight moves and rule notes.", '<div class="card-body prose"><ul>' + (f || "<li>No changes yet.</li>") + "</ul></div>");
+      board("changelog", "Changelog by rule version", "", tableHtml([["Version", "l"], ["From", "l"], ["What changed", "l"]], v)) +
+      board("changes", "What changed", "From the nightly learning log: score weight moves and rule notes.", '<div class="prose"><ul>' + (f || "<li>No changes yet.</li>") + "</ul></div>");
+    jump([["fair", "Fair prices"], ["qualify", "Qualifying"], ["sam", "Sam score"], ["staking", "Staking"], ["changelog", "Changelog"], ["changes", "What changed"]]);
   }
-
   function renderV1(D) {
-    app.innerHTML = '<header class="hero"><div class="eyebrow">Archive</div><h1>v1 archive</h1><p class="sub">Results under the first rule set, before November 24. Kept public for the full history.</p></header>' +
-      card("v1 records", "", recTable(D.records || []));
+    app.innerHTML = hero("Archive", "v1 archive", "Results under the first rule set, before November 24. Kept public for the full history.") + board("v1", "v1 records", "", recTable(D.records || []));
+    jump([["v1", "v1 records"], ["footer", "Disclaimer"]]);
   }
   var R = { v1: renderV1, tonight: renderTonight, matchups: renderMatchups, records: renderRecords, history: renderHistory, method: renderMethod };
   if (R[PAGE]) load(function (D) { R[PAGE](D); });

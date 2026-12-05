@@ -162,8 +162,31 @@ SOURCES = ("<b>Data sources &amp; disclaimer.</b> ScuseBET builds its boards fro
            "1-800-GAMBLER. 21+.")
 
 
-def shell(page, title, updated):
-    nav = "".join(f'<a href="{href}"' + (' aria-current="page"' if key == page else "") + f">{label}</a>" for href, key, label in NAV)
+def dashboard_css():
+    """The dashboard artifact's own <style> block, verbatim, so the public site matches its dimensions exactly."""
+    import re
+    t = open(os.path.join(ROOT, "dashboard_template.html")).read()
+    m = re.search(r"<style>(.*?)</style>", t, re.S)
+    return (m.group(1) if m else "") + "\nbody { margin: 0; }\n"
+
+
+def _sub(date, updated):
+    """The dashboard hero's .sub line: date · FanDuel lines · updated · rules."""
+    try:
+        d = dt.date.fromisoformat(date).strftime("%A, %B %-d") if date else ""
+    except ValueError:
+        d = ""
+    return " · ".join(x for x in (d, "FanDuel lines", "updated " + updated,
+                                  "Rules v2.3: stakes only on the staked list; the rest is research") if x)
+
+
+MENU_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>'
+
+
+def shell(page, title, updated, date=None):
+    cur = lambda key: ' aria-current="page"' if key == page else ""    # noqa: E731
+    links = "".join(f'<a class="nav-btn" href="{href}"{cur(key)}>{label}</a>' for href, key, label in NAV)
+    menu = "".join(f'<a href="{href}"{cur(key)}>{label}</a>' for href, key, label in NAV)
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -176,11 +199,23 @@ def shell(page, title, updated):
 <link rel="stylesheet" href="assets/site.css">
 <script>try{{var t=localStorage.getItem("sb-theme");if(t)document.documentElement.setAttribute("data-theme",t)}}catch(e){{}}</script>
 </head>
-<body data-page="{page}">
+<body data-page="{page}" data-sub="{html.escape(_sub(date, updated))}">
 <div class="wrap">
-<nav class="top"><a class="logo" href="index.html">SCUSE<b>BET</b></a><div class="links">{nav}</div><button type="button" class="theme">Theme</button></nav>
-<main id="app" class="wrap" style="width:100%"><p class="dim">Loading…</p></main>
-<footer><div>{SOURCES}</div><div><span class="brand">ScuseBET</span> models: Sam score, Sam Matchup Score, Sam's rule, BETs and alt BETs, CNO screener, Longshots, Double-double +EV, Live +EV and the research records. FanDuel-priced props only. Updated {html.escape(updated)}.</div></footer>
+  <nav class="nav" aria-label="ScuseBET">
+    <div class="nav-left">
+      <button type="button" class="nav-btn menu-btn" aria-expanded="false" aria-controls="menu">{MENU_SVG}<span class="lbl">Menu</span></button>
+      <div class="menu" id="menu" hidden>{menu}</div>
+      <div class="nav-links">{links}</div>
+    </div>
+    <a class="logo" href="index.html" aria-label="ScuseBET home">SCUSE<span>BET</span></a>
+    <div class="nav-right"><button type="button" class="nav-btn theme">Theme</button></div>
+    <div class="nav-jump jump" id="nav-jump"></div>
+  </nav>
+  <main id="app" class="view"><p class="empty">Loading…</p></main>
+  <footer id="footer">
+    <div class="disclaimer">{SOURCES}</div>
+    <div><span class="brandline">ScuseBET</span> models: Sam score, Sam Matchup Score, Sam's rule, BETs and alt BETs, CNO screener, Longshots, Double-double +EV, Live +EV and the research records. FanDuel-priced props only. Updated {html.escape(updated)}.</div>
+  </footer>
 </div>
 <script src="assets/site.js"></script>
 </body>
@@ -224,19 +259,21 @@ def build(date=None) -> list[str]:
         w.writeheader()
         w.writerows(data["history"]["rows"])
     paths.append(p)
-    for name in ("site.css", "site.js"):
-        shutil.copyfile(os.path.join(SRC, name), os.path.join(SITE, "assets", name))
-        paths.append(os.path.join(SITE, "assets", name))
+    with open(os.path.join(SITE, "assets", "site.css"), "w") as f:      # dashboard CSS verbatim + public additions
+        f.write("/* Built from dashboard_template.html's <style> block + site_src/site.css. Do not edit here. */\n"
+                + dashboard_css() + "\n" + open(os.path.join(SRC, "site.css")).read())
+    shutil.copyfile(os.path.join(SRC, "site.js"), os.path.join(SITE, "assets", "site.js"))
+    paths += [os.path.join(SITE, "assets", n) for n in ("site.css", "site.js")]
     pages = {"index.html": ("tonight", "Tonight"), "matchups.html": ("matchups", "Matchups"), "records.html": ("records", "Records"),
              "history.html": ("history", "Pick history"), "methodology.html": ("method", "Methodology"), "v1.html": ("v1", "v1 archive")}
     for name, (page, title) in pages.items():
         p = os.path.join(SITE, name)
         with open(p, "w") as f:
-            f.write(shell(page, title, updated))
+            f.write(shell(page, title, updated, date))
         paths.append(p)
     extra = {"robots.txt": "User-agent: *\nDisallow: /\n",
-             "404.html": shell("404", "Not found", updated).replace('<p class="dim">Loading…</p>',
-                                                                    '<h1>Not found</h1><p><a href="index.html">Back to tonight</a></p>')}
+             "404.html": shell("404", "Not found", updated).replace('<p class="empty">Loading…</p>',
+                                                                    '<header class="hero"><h1>Not found</h1><p class="lede"><a href="index.html">Back to tonight</a></p></header>')}
     for name, text in extra.items():
         p = os.path.join(SITE, name)
         with open(p, "w") as f:
