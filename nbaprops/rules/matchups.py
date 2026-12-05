@@ -1,13 +1,15 @@
-"""Sam Matchup Score (owner, 12/04): ranks each of the night's games for player-prop betting, 0-100.
+"""Sam Matchup Score (owner, 12/04; FiveThirtyEight-style quality and importance added the same night): ranks each of the night's games for player-prop betting, 0-100.
 
 Parts (each 0-1 x its weight; missing data = neutral .5):
-  script    pregame spread: |spread| <= 3 = 1 · <= 6 = .75 · <= 9 = .5 · <= 12 = .25 · more = 0 (blowouts bench starters)
   total     pregame over/under: 210 or lower = 0 up to 240+ = 1 (points and possessions to go around)
   defense   average DvP of the game's props (1 softest .. 30 toughest): soft defenses on both sides score high
   market    +EV props found in this game today (Unabated, CNO pastes, alt ladder): 5+ = full
   injuries  players ruled out on either side (RotoWire): 4+ = full (minutes and shots to redistribute)
   rest      both rested = 1 · one team on a back-to-back = .5 · both = .25 (3 in 4 nights counts half a back-to-back)
-  stakes    both teams' records: good teams and an even matchup play their starters full minutes
+  quality   FiveThirtyEight-style: harmonic mean of both teams' strength (point differential per game, -12 .. +12 -> 0 .. 1)
+  importance  standings leverage: how close either team is to the 6th (playoff) or 10th (play-in) seed line in its
+            conference, weighted up as the season goes on (ESPN standings)
+  script is now 'competitiveness': 1 - |2 x win probability - 1|, win probability from the spread (normal, SD 12)
 Lean: OVERS when the script and total parts are both .5 or more, UNDERS when both are under .5, else MIXED.
 
     python3 -m nbaprops.rules.matchups [--date YYYY-MM-DD]
@@ -21,9 +23,9 @@ import glob
 import json
 import os
 
-WEIGHTS = {"script": 25, "total": 20, "defense": 15, "market": 15, "injuries": 10, "rest": 10, "stakes": 5}
-LABELS = {"script": "Game script", "total": "Game total", "defense": "Defense (DvP)", "market": "+EV props",
-          "injuries": "Injuries", "rest": "Rest", "stakes": "Stakes"}
+WEIGHTS = {"script": 20, "total": 20, "defense": 15, "market": 15, "injuries": 10, "quality": 10, "importance": 5, "rest": 5}
+LABELS = {"script": "Competitiveness", "total": "Game total", "defense": "Defense (DvP)", "market": "+EV props",
+          "injuries": "Injuries", "quality": "Game quality", "importance": "Importance", "rest": "Rest"}
 OUT = ("out", "ofs")
 
 
@@ -40,9 +42,60 @@ def _wpct(rec):
         return None
 
 
+def win_prob(spread):
+    """Win probability for the team with this spread (negative = favored): normal, SD 12 points."""
+    import math
+    return 0.5 * (1 + math.erf(-spread / (12 * math.sqrt(2))))
+
+
 def script_f(spread):
-    a = abs(spread)
-    return 1.0 if a <= 3 else 0.75 if a <= 6 else 0.5 if a <= 9 else 0.25 if a <= 12 else 0.0
+    """Competitiveness (538): 1 at 50/50, 0 at certain; a 12-point spread is about .37."""
+    return round(1 - abs(2 * win_prob(spread) - 1), 3)
+
+
+def standings(date):
+    """{team: {w, l, diff, seed, conf}} from ESPN (cached per date)."""
+    from nbaprops.rules import ledger as L
+    from nbaprops.sources import espn as BX
+    p = os.path.join(L.HERE, "history", date, f"standings_{date}.json")
+    try:
+        return json.load(open(p))
+    except (OSError, ValueError):
+        pass
+    try:
+        j = BX._get("https://site.api.espn.com/apis/v2/sports/basketball/nba/standings")
+    except Exception:  # noqa: BLE001
+        return {}
+    out = {}
+    for c in j.get("children", []):
+        for e in c["standings"]["entries"]:
+            st = {s["name"]: s.get("value") for s in e["stats"]}
+            out[e["team"]["abbreviation"]] = {"w": int(st.get("wins") or 0), "l": int(st.get("losses") or 0),
+                                              "diff": float(st.get("differential") or 0), "seed": int(st.get("playoffSeed") or 0),
+                                              "conf": c.get("abbreviation") or c.get("name")}
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    json.dump(out, open(p, "w"))
+    return out
+
+
+def quality_f(d1, d2):
+    """538 game quality: harmonic mean of the two teams' strength (point differential per game mapped -12..+12 -> 0..1)."""
+    a, b = (max(0.01, min((d + 12) / 24, 1.0)) for d in (d1, d2))
+    return round(2 * a * b / (a + b), 3)
+
+
+def importance_f(st, t):
+    """Standings leverage for one team: within 6 games of its conference's 6th or 10th seed line = up to 1, weighted
+    by how far into the season (0.4 at the start, 1.0 at 82 games)."""
+    me = st.get(t)
+    if not me:
+        return None
+    conf = sorted([x for x in st.values() if x["conf"] == me["conf"]], key=lambda x: x["seed"] or 99)
+    gb = lambda o: ((o["w"] - me["w"]) + (me["l"] - o["l"])) / 2      # noqa: E731  games behind team o
+    lines = [conf[k - 1] for k in (6, 7, 10, 11) if len(conf) >= k]
+    prox = max([max(0.0, 1 - abs(gb(o)) / 6) for o in lines] or [0.0])
+    played = me["w"] + me["l"]
+    return round(prox * (0.4 + 0.6 * min(played / 82, 1.0)), 3)
 
 
 def total_f(total):
@@ -102,6 +155,10 @@ def rank(date):
     gl, rs = G.lines(date) or {}, G.rest(date) or {}
     board, outs = _board(date), _outs(date)
     evs = _ev_counts(date, board)
+    try:
+        stn = standings(date)
+    except Exception:  # noqa: BLE001
+        stn = {}
     res = []
     for e in sb.get("events", []):
         comp = (e.get("competitions") or [{}])[0]
@@ -117,6 +174,7 @@ def rank(date):
             f["script"] = script_f(line["spread"])
             fav = ht if line["spread"] < 0 else at
             facts["spread"] = f"{fav} -{abs(line['spread']):g}" if line["spread"] else "pick'em"
+            facts["competitive"] = round(100 * f["script"])
         if line.get("total") is not None:
             f["total"] = total_f(line["total"])
             facts["total"] = line["total"]
@@ -135,10 +193,16 @@ def rank(date):
             pen = sum({"b2b": 1.0, "3in4": 0.5}.get(rs[t], 0.0) for t in (ht, at))
             f["rest"] = 1.0 if pen == 0 else 0.5 if pen <= 1 else 0.25
             facts["rest"] = {t: rs[t] for t in (at, ht)}
-        wp = [_wpct(rec[t]) for t in (ht, at)]
-        if all(x is not None for x in wp):
-            f["stakes"] = 0.5 * (sum(wp) / 2) + 0.5 * (1 - abs(wp[0] - wp[1]))
-            facts["records"] = {at: rec[at], ht: rec[ht]}
+        facts["records"] = {at: rec[at], ht: rec[ht]}
+        if line.get("spread") is not None:
+            facts["win_prob"] = {at: round(100 * win_prob(-line["spread"])), ht: round(100 * win_prob(line["spread"]))}
+        if ht in stn and at in stn:
+            f["quality"] = quality_f(stn[ht]["diff"], stn[at]["diff"])
+            facts["quality"] = round(100 * f["quality"])
+            imp = [importance_f(stn, t) for t in (ht, at)]
+            if all(x is not None for x in imp):
+                f["importance"] = round(max(imp) * 0.7 + min(imp) * 0.3, 3)
+                facts["importance"] = round(100 * f["importance"])
         parts = {k: round(WEIGHTS[k] * f.get(k, 0.5), 1) for k in WEIGHTS}
         score = round(sum(parts.values()), 1)
         s, t = f.get("script"), f.get("total")
@@ -153,19 +217,22 @@ def rank(date):
 
 def note_lines(date):
     rows = rank(date)
-    lines = ["## Matchups", "", "_Sam Matchup Score (0-100): each game ranked for prop betting from the pregame spread (25), "
-             "total (20), DvP (15), +EV props found (15), players out (10), rest (10) and stakes (5). Lean = overs when the game "
+    lines = ["## Matchups", "", "_Sam Matchup Score (0-100): each game ranked for prop betting from competitiveness (20: win "
+             "probability from the spread), total (20), DvP (15), +EV props found (15), players out (10), game quality (10: both "
+             "teams' point differential), importance (5: playoff / play-in leverage) and rest (5). Lean = overs when the game "
              "should be close and high-scoring, unders when neither._", ""]
     if not rows:
         return lines + ["_No games found._", ""]
-    lines += ["| # | Game | Score | Lean | Spread | Total | Avg DvP | +EV props | Out | Rest |",
-              "| --: | :-- | --: | :-- | :-- | --: | --: | --: | :-- | :-- |"]
+    lines += ["| # | Game | Score | Lean | Spread (win %) | Total | Quality | Importance | Avg DvP | +EV props | Out | Rest |",
+              "| --: | :-- | --: | :-- | :-- | --: | --: | --: | --: | --: | :-- | :-- |"]
     for i, r in enumerate(rows, 1):
         fx = r["facts"]
         out = "; ".join(f"{t}: {', '.join(v)}" for t, v in (fx.get("out") or {}).items() if v) or "–"
         rest = ", ".join(f"{t} {v}" for t, v in (fx.get("rest") or {}).items() if v != "rested") or "all rested"
-        lines.append(f"| {i} | {r['game']} | {r['score']:g} ({r['tier']}) | {r['lean']} | {fx.get('spread', '–')} | "
-                     f"{fx.get('total', '–')} | {fx.get('dvp', '–')} | {fx.get('ev_props', 0)} | {out} | {rest} |")
+        wp = " / ".join(f"{t} {v}%" for t, v in (fx.get("win_prob") or {}).items())
+        lines.append(f"| {i} | {r['game']} | {r['score']:g} ({r['tier']}) | {r['lean']} | {fx.get('spread', '–')} ({wp or '–'}) | "
+                     f"{fx.get('total', '–')} | {fx.get('quality', '–')} | {fx.get('importance', '–')} | {fx.get('dvp', '–')} | "
+                     f"{fx.get('ev_props', 0)} | {out} | {rest} |")
     return lines + [""]
 
 
