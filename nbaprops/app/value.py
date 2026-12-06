@@ -1526,6 +1526,10 @@ def run_cno_paste(args):
         lrows = [r for r in lrows if not r["live"].startswith("LIVE: no live")]
         from nbaprops.rules import livepastes as LP
         _new = LP.add(args.date, [dict(r, ev=str(r.get("ev") or "").replace("%", "")) for r in lrows], bp_learn.utc_now())
+        try:                                             # owner, 12/05: every pasted live prop gets ESPN's minutes, fouls and
+            LP.enrich(args.date)                         # margin at the paste and a combo projection when BettingPros has none
+        except Exception:  # noqa: BLE001
+            pass
         _byk = {(x["player"], x["market"], x["side"], str(_f(x["line"]))): x for x in LP.read(args.date)}   # latest saved row
         if lrows:
             print(f"Live rows ({len(lrows)}, games under way; display only):")

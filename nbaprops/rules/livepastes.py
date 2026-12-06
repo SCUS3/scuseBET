@@ -184,6 +184,74 @@ def stats_at(game_id, at_iso):
     return st, clock
 
 
+def state_at(game_id, at_iso):
+    """Game state at a wall-clock time from ESPN's play-by-play: {"period", "clock", "margin", "pf": {norm name: fouls}}.
+    Fouls = personal / shooting / loose-ball / offensive fouls (technicals and the duplicate turnover entry skipped)."""
+    j = _summary(game_id)
+    names = {}
+    for t in (j.get("boxscore") or {}).get("players", []):
+        for st in t.get("statistics", [])[:1]:
+            for a in st.get("athletes", []):
+                names[str(a.get("athlete", {}).get("id"))] = a.get("athlete", {}).get("displayName", "")
+    out = {"period": None, "clock": "", "margin": None, "pf": {}}
+    for p in j.get("plays", []):
+        wc = p.get("wallclock") or ""
+        if not wc or wc > at_iso:
+            break
+        out["period"] = (p.get("period") or {}).get("number") or out["period"]
+        out["clock"] = (p.get("clock") or {}).get("displayValue", "")
+        if p.get("homeScore") is not None and p.get("awayScore") is not None:
+            out["margin"] = abs(int(p["homeScore"]) - int(p["awayScore"]))
+        typ = ((p.get("type") or {}).get("text") or "").lower()
+        if "foul" in typ and "turnover" not in typ and "technical" not in typ and "flagrant" not in typ:
+            ids = [str(x.get("athlete", {}).get("id")) for x in p.get("participants") or []]
+            if ids:
+                k = norm(names.get(ids[0], ""))
+                out["pf"][k] = out["pf"].get(k, 0) + 1
+    return out
+
+
+def box_minutes(game_id):
+    """{norm name: minutes} from ESPN's box score as it stands now."""
+    j = _summary(game_id)
+    out = {}
+    for t in (j.get("boxscore") or {}).get("players", []):
+        for st in t.get("statistics", [])[:1]:
+            keys = st.get("keys") or []
+            for a in st.get("athletes", []):
+                d = dict(zip(keys, a.get("stats") or []))
+                try:
+                    out[norm(a.get("athlete", {}).get("displayName", ""))] = int(d.get("minutes"))
+                except (TypeError, ValueError):
+                    pass
+    return out
+
+
+def derived_proj(date, player, market):
+    """A projection for a market BettingPros has no row for, from the same player's other BettingPros rows today
+    (PTS = P+A - AST, P+R - REB or PRA - REB - AST, and so on). None when no combination is complete."""
+    from nbaprops.pricing import projctx as _P
+    idx = _P.load(date)[0]
+    k = norm(player)
+
+    def g(m):
+        r = idx.get((k, m))
+        try:
+            return float(r["bp_proj"]) if r else None
+        except (TypeError, ValueError):
+            return None
+    recipes = {"PTS": [("P+A", "-AST"), ("P+R", "-REB"), ("PRA", "-REB", "-AST")],
+               "REB": [("P+R", "-PTS"), ("R+A", "-AST"), ("PRA", "-PTS", "-AST")],
+               "AST": [("P+A", "-PTS"), ("R+A", "-REB"), ("PRA", "-PTS", "-REB")],
+               "P+A": [("PTS", "AST"), ("PRA", "-REB")], "P+R": [("PTS", "REB"), ("PRA", "-AST")],
+               "R+A": [("REB", "AST"), ("PRA", "-PTS")], "PRA": [("PTS", "REB", "AST"), ("P+A", "REB"), ("P+R", "AST")]}
+    for rec in recipes.get(market, []):
+        vals = [(-1 if m.startswith("-") else 1, g(m.lstrip("-"))) for m in rec]
+        if all(v is not None for _, v in vals):
+            return round(sum(s * v for s, v in vals), 1)
+    return None
+
+
 PARTS = {"PTS": ("PTS",), "REB": ("REB",), "AST": ("AST",), "3PM": ("3PM",), "P+A": ("PTS", "AST"), "P+R": ("PTS", "REB"),
          "R+A": ("REB", "AST"), "PRA": ("PTS", "REB", "AST")}
 
@@ -194,7 +262,8 @@ def enrich(date) -> int:
     import json
     from nbaprops.rules import halftime as H
     rows = read()
-    mine = [r for r in rows if r["date"] == date and (r.get("live_now") in ("", None) or r.get("half_exp") in ("", None))]
+    mine = [r for r in rows if r["date"] == date and (r.get("live_now") in ("", None) or r.get("half_exp") in ("", None)
+                                                      or r.get("period") in ("", None))]
     if not mine:
         return 0
     exp, game_of = {}, {}
@@ -224,9 +293,52 @@ def enrich(date) -> int:
             s = st.get(k) or {"PTS": 0, "REB": 0, "AST": 0, "3PM": 0}
             r["live_now"] = sum(s[p] for p in PARTS[r["market"]])
             r["clock"] = r.get("clock") or clock
+        if gid and _fill_state(r, gid, k):
+            n += 1
+            continue
         n += 1
     _write(rows)
     return n
+
+
+def _fill_state(r, gid, k) -> bool:
+    """Period, clock, margin and fouls at the paste (play-by-play); minutes from the box score only when the paste is
+    under 15 min old (the box score is 'now', not 'at the paste'). Then the live parts and live Sam are re-saved."""
+    import json
+    if r.get("period") not in ("", None):
+        return False
+    try:
+        s = state_at(gid, r["at"])
+    except Exception:  # noqa: BLE001
+        return False
+    if not s["period"]:
+        return False
+    r["period"] = s["period"]
+    if s["clock"]:
+        r["clock"] = f"{s['clock']} - {s['period']}"
+    c = s["clock"] or "0"
+    try:
+        left = int(c.split(":")[0]) + float(c.split(":")[1]) / 60 if ":" in c else float(c) / 60
+    except ValueError:
+        left = None
+    per = s["period"]
+    e = None if left is None else (12.0 * min(per - 1, 4) + 5.0 * max(per - 5, 0) + (12.0 if per <= 4 else 5.0) - left)
+    r["elapsed"] = "" if e is None else round(e, 1)
+    r["margin"] = "" if s["margin"] is None else s["margin"]
+    r["pf"] = s["pf"].get(k, 0)
+    try:
+        age = (dt.datetime.now(dt.UTC) - dt.datetime.fromisoformat(r["at"].replace("Z", "+00:00"))).total_seconds()
+    except ValueError:
+        age = 1e9
+    if r.get("min") in ("", None) and age < 900:
+        m = box_minutes(gid).get(k)
+        r["min"] = "" if m is None else m
+    try:
+        r["live_parts"] = json.dumps(live_parts(r))
+        r["live_score"] = live_sam(dict(r, live_parts=""))[0]
+    except Exception:  # noqa: BLE001
+        pass
+    return True
 
 
 def grade(date) -> tuple[int, int]:
@@ -396,6 +508,13 @@ def _tags(r):
         t = _P.context(r["date"], r["player"], r["market"], r["side"], float(r["line"]))["tag"]
     except Exception:  # noqa: BLE001
         t = "none"
+    if t == "none":                                    # no BettingPros row for this market: build it from the combos
+        try:
+            p, line = derived_proj(r["date"], r["player"], r["market"]), float(r["line"])
+            if p is not None and p != line:
+                t = "lean agrees" if (p > line) == (r.get("side") == "over") else "lean disagrees"
+        except Exception:  # noqa: BLE001
+            pass
     try:
         d = _P.dvp_effect(r["side"], _P.dvp_of(r["date"], r["player"], r["market"]))
     except Exception:  # noqa: BLE001
@@ -507,6 +626,11 @@ def live_parts(r, prev=None):
             proj = _P.context(r["date"], r["player"], r["market"], r["side"], float(r["line"])).get("proj")
         except Exception:  # noqa: BLE001
             proj = None
+        if proj is None:
+            try:
+                proj = derived_proj(r["date"], r["player"], r["market"])
+            except Exception:  # noqa: BLE001
+                proj = None
     if r.get("side") == "under" and None not in (proj, now) and now >= proj:
         f["proj"] = 0.0                                 # already past his own projection: it no longer backs the under
     if None in (proj, line, now, el) or el <= 0 or t not in ("agrees", "lean agrees"):
