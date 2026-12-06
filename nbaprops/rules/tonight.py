@@ -329,7 +329,7 @@ def build(date: str, led: list[dict] | None = None, now=None) -> list[dict]:
                 sc, tr = LP.live_sam(x["live_row"])
                 x.update(score=sc, tier=tr or "", score_entry=sc)
                 if tr == "paper" and not x["held"] and gate:
-                    x["held"] = f"paper only: live Sam score {sc:g} (under 50)"
+                    x["held"] = f"Bench: live Sam score {sc:g} (under 50)"
                 continue
             best = max(x["rows"], key=lambda r: L._num(r["kelly_u"]))
             try:
@@ -348,7 +348,7 @@ def build(date: str, led: list[dict] | None = None, now=None) -> list[dict]:
                 elif past and x["score_entry"] is not None:     # no saved decision: the score frozen at logging
                     x["score"], x["tier"] = x["score_entry"], SS.tier(x["score_entry"])
                 if x["tier"] == "paper" and not x["held"] and gate:
-                    x["held"] = f"paper only: Sam score {x['score']:g} (under 50)"
+                    x["held"] = f"Bench: Sam score {x['score']:g} (under 50)"
     if sam and dec != dec0:
         save_decisions(date, dec)
     for o, u in contra:
@@ -453,7 +453,7 @@ def record_rows(version: str | None = None) -> tuple[list[dict], list]:
                 continue
             pu = L._num(best.get("profit_u")) or 0.0
             held = ("outlier" if x["held"].startswith("check: outlier") else "data error" if x["case"] == "data error" else
-                    "paper" if x["held"].startswith("paper only") else "trimmed" if x["held"].startswith("trimmed") else
+                    "paper" if x["held"].startswith(("paper only", "Bench")) else "trimmed" if x["held"].startswith("trimmed") else
                     "removed" if x["held"].startswith("removed by owner") else "other side" if x["held"] else "")
             out.append(dict(best, strategy="tonight", kelly_u=x["stake"], profit_kelly=round(pu * x["stake"], 4),
                             tn_case=x["case"], tn_held=held))

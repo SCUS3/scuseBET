@@ -35,12 +35,13 @@ _CSV: dict = {}
 
 
 def label(score, tier_=None) -> str:
-    """Display form of a Sam score: '51 (C)', '44.4 (paper)'. '' if no score."""
+    """Display form of a Sam score: '51 (C)', '44.4 (Bench)'. '' if no score."""
     try:
         sc = float(score)
     except (TypeError, ValueError):
         return ""
-    return f"{sc:g} ({tier_ or tier(sc)})"
+    t = tier_ or tier(sc)
+    return f"{sc:g} ({'Bench' if t == 'paper' else t})"     # owner, 12/05: under 50 is shown as 'Bench' (stored as 'paper')
 
 
 def label_row(row) -> str:

@@ -281,7 +281,7 @@ def write_top_by_market(rows: list[dict], date: str, n: int = 10, kelly_note: st
               "The only list to bet. The union of BETs (Unabated EV +2% and CrazyNinja worst case > 0), alt BETs, Your-rule "
               + ("and CNO screener props (from 11/28)" if date >= "2026-11-28" else "and Triple green props") + "; each prop once at its largest qualifying ¼K stake (not summed), then capped at 1.5u per "
               "player and 3.5u per game across this whole list and 8u per night (from 11/24 the lowest Sam scores are trimmed first). "
-              "Sam score (0-100, latest; entry = frozen at logging): A 80+, B 65-79, C 50-64, under 50 = paper only (held out"
+              "Sam score (0-100, latest; entry = frozen at logging): A 80+, B 65-79, C 50-64, under 50 = Bench, no stake (held out"
               + ("; from 11/28 only once 200 graded props have a score" if date >= "2026-11-28" else "") + "); "
               "display and ranking only, it never changes a stake or qualifies a -EV play. Check = re-checked / unverified "
               "(both sides were +EV), a contradicting rung, partial data or a score penalty. Everything else in this note is a paper record.", ""]
@@ -339,7 +339,7 @@ def write_top_by_market(rows: list[dict], date: str, n: int = 10, kelly_note: st
         lines += ["_No bets yet tonight._", ""]
     if held:
         def _why(h):
-            return ("Sam score under 50 (paper)" if h.startswith("paper only") else
+            return ("Sam score under 50 (Bench)" if h.startswith(("paper only", "Bench")) else
                     "Edge looks too good: " + h.split("(", 1)[1].rstrip(")") if h.startswith("check: outlier") else
                     "Trimmed by the 8u nightly cap" if h.startswith("trimmed") else h)
         hb = [[x["player"], x["market"], side_s(x["side"]), fmt(x["line"]), odds_s(x["price"]),

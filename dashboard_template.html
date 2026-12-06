@@ -455,6 +455,7 @@ footer .brandline { font-family: var(--display); font-size: 16px; letter-spacing
     var g = Math.round((Number(proj) - Number(line)) * 10) / 10;
     return isNaN(g) ? "" : ' <span class="dim">(' + (g > 0 ? "+" : "") + g.toFixed(1) + ")</span>";
   }
+  function tierName(t) { return t === "paper" ? "Bench" : t; }   // owner, 12/05: under 50 shown as Bench
   function tone(v) { return v >= 70 ? "t-good" : v >= 55 ? "t-mid" : "t-low"; }
   function sideTxt(r) { return (r.side === "over" ? "O " : r.side === "under" ? "U " : "") + num(r.line); }
   function key(r) { return r.player + "|" + r.market + "|" + r.side; }
@@ -512,7 +513,7 @@ footer .brandline { font-family: var(--display); font-size: 16px; letter-spacing
 
   function heldWhy(h) {                  // short reason for a held-out prop
     var m;
-    if ((m = /^paper only: Sam score ([\d.]+)/.exec(h))) return "Sam score under 50 (paper)";
+    if ((m = /^(?:paper only|Bench): Sam score ([\d.]+)/.exec(h))) return "Sam score under 50 (Bench)";
     if ((m = /^check: outlier EV \(([^)]+)\)/.exec(h))) return "Edge looks too good: " + m[1];
     if (/^both sides \+EV/.test(h)) return h.replace(/^both sides \+EV: /, "Both sides +EV: ");
     if (/^trimmed/.test(h)) return "Trimmed by the 8u nightly cap";
@@ -542,7 +543,7 @@ footer .brandline { font-family: var(--display); font-size: 16px; letter-spacing
         '</td><td title="' + esc(x.bp_note || "") + '">' + (x.bp_proj == null ? '<span class="dim">–</span>' : bp + x.bp_proj.toFixed(1) + ' <span class="dim">(' + (x.bp_gap > 0 ? "+" : "") + x.bp_gap.toFixed(1) + ")</span>") +
         "</td><td>" + odds(x.price) + "</td><td>" + (x.ev == null ? "–" : (x.ev > 0 ? "+" : "") + Math.round(x.ev * 1000) / 10 + "%") + "</td><td>" + dv +
         "</td><td><b>" + u(x.stake) + "</b>" + ([x.case, x.flags].concat(x.score_flags || []).filter(Boolean).length ? '<div class="dim">' + esc([x.case, x.flags].concat(x.score_flags || []).filter(Boolean).join(", ")) + "</div>" : "") +
-        "</td><td>" + (x.score == null ? '<span class="dim">–</span>' : "<b>" + x.score.toFixed(0) + "</b> (" + esc(x.tier || "") + ")" + (x.score_entry != null && x.score_entry !== x.score ? ' <span class="dim">· entry ' + x.score_entry.toFixed(0) + "</span>" : "")) + "</td></tr>";
+        "</td><td>" + (x.score == null ? '<span class="dim">–</span>' : "<b>" + x.score.toFixed(0) + "</b> (" + esc(tierName(x.tier || "")) + ")" + (x.score_entry != null && x.score_entry !== x.score ? ' <span class="dim">· entry ' + x.score_entry.toFixed(0) + "</span>" : "")) + "</td></tr>";
     }).join("");
     var total = tb.reduce(function (s, x) { return s + x.stake; }, 0);
     var pre = tb.reduce(function (s, x) { return s + (x.stake_capped != null ? x.stake_capped : x.stake); }, 0);
@@ -588,7 +589,7 @@ footer .brandline { font-family: var(--display); font-size: 16px; letter-spacing
         '</td><td class="l"><span class="mk">' + esc(x.market) + "</span> " + (x.side === "over" ? "o" : "u") + x.line + "</td><td>" + odds(x.price) + "</td><td>" +
         (x.ev == null ? "–" : '<span class="' + (x.ev > 0 ? "pos" : "neg") + '">' + (x.ev > 0 ? "+" : "") + (Math.round(x.ev * 1000) / 10).toFixed(1) + "%</span>") + "</td><td>" +
         dot(x.bp) + (x.bp_proj == null ? '<span class="dim">–</span>' : Number(x.bp_proj).toFixed(1) + ptsGap(x.bp_proj, x.line)) + "</td><td>" + dot(x.dvp_dot) + (x.dvp == null ? '<span class="dim">–</span>' : x.dvp) + "</td><td>" +
-        (x.score == null ? '<span class="dim">–</span>' : Number(x.score).toFixed(0) + (x.tier ? " (" + esc(x.tier) + ")" : "")) +
+        (x.score == null ? '<span class="dim">–</span>' : Number(x.score).toFixed(0) + (x.tier ? " (" + esc(tierName(x.tier)) + ")" : "")) +
         "</td><td>" + (x.stake == null || x.stake === "" ? '<span class="dim">–</span>' : Number(x.stake).toFixed(2) + "u") +
         (live ? "</td><td>" + (x.bet_to == null ? "–" : odds(x.bet_to)) + "</td><td>" + (x.live_now == null || x.live_now === "" ? "–" : esc(String(x.live_now))) + (x.clock ? ' <span class="dim">' + esc(x.clock) + "</span>" : "") : "") +
         '</td><td class="hide-sm">' + esc(String(x.books || "")) + "</td></tr>";
@@ -935,7 +936,7 @@ footer .brandline { font-family: var(--display); font-size: 16px; letter-spacing
     "Final": "The player's final stat for this prop.",
     "Result": "W = won, L = lost, P = push, · = not graded yet.",
     "Time": "When you pasted the row, Eastern time.",
-    "Why": "The rule that kept this prop off tonight's bets. Sam score under 50 = tracked on paper, not bet. Edge looks too good = over 10% EV without 5+ books and a fresh price, often a stale line. Both sides +EV = the over and under both looked good, so neither is bet until re-checked.",
+    "Why": "The rule that kept this prop off tonight's bets. Sam score under 50 = on the Bench: tracked, not bet. Edge looks too good = over 10% EV without 5+ books and a fresh price, often a stale line. Both sides +EV = the over and under both looked good, so neither is bet until re-checked.",
     "DvP": "How the opponent's defense ranks against this player's position, from 1 (softest) to 30 (toughest). 🟢 = it helps this bet (soft defense for an over, tough for an under), 🔴 = it hurts, no dot = middle of the pack (11-20).",
     "Proj Model": "The projection model's number for the player before the game (The Projection Model's projection), and how far it is from the line. 🟢 = the projection is on this bet's side, 🔴 = the other side.",
     "BP proj": "The Projection Model's projection for the player before the game, and in brackets how far it is from the line. 🟢 = the projection is on this bet's side, 🔴 = the other side.",
@@ -992,7 +993,7 @@ footer .brandline { font-family: var(--display); font-size: 16px; letter-spacing
   }
   function tierTip() {
     return samIntro() + " It never changes how much is bet; it decides which qualifying bets make Tonight's bets and in what order. " +
-      "A = 80+, B = 65-79, C = 50-64, paper = under 50 (tracked but not bet). The weights update every night from results" +
+      "A = 80+, B = 65-79, C = 50-64, Bench = under 50 (tracked but not bet). The weights update every night from results" +
       (SW.at ? " (last update " + SW.at + (SW.n ? ", from " + Math.round(SW.n) + " graded player-games" : "") + ")" : "") + ". " +
       "In this table each tier's record shows whether higher scores really win more.";
   }
@@ -1155,7 +1156,7 @@ footer .brandline { font-family: var(--display); font-size: 16px; letter-spacing
             LPS.rows.slice().sort(function (a, b) { return (Number(b.ev) || -1e9) - (Number(a.ev) || -1e9); }).map(function (r) {
               var res = r.result ? '<span class="res ' + esc(r.result) + '">' + esc(r.result) + "</span>" : '<span class="res pend">·</span>';
               return '<tr><td class="l">' + esc(etTime(r.at)) + '</td><td class="l"><span class="player">' + esc(r.player) + '</span>' + (r.algos && r.algos.length ? ' <span title="Also in: ' + esc(r.algos.join(", ")) + '">⚡</span>' : "") + '</td><td class="l"><span class="mk">' + esc(r.market) + "</span> " +
-                (r.side === "over" ? "o" : "u") + esc(r.line) + "</td><td>" + n2(r.odds) + "</td><td>" + pctx(r.ev) + "</td><td>" + (r.sam == null ? '<span class="dim">–</span>' : Math.round(r.sam) + " (" + esc(r.sam_tier || "") + ")") +
+                (r.side === "over" ? "o" : "u") + esc(r.line) + "</td><td>" + n2(r.odds) + "</td><td>" + pctx(r.ev) + "</td><td>" + (r.sam == null ? '<span class="dim">–</span>' : Math.round(r.sam) + " (" + esc(tierName(r.sam_tier || "")) + ")") +
                 "</td><td>" + (r.bet_to == null ? '<span class="dim">–</span>' : odds(r.bet_to)) + "</td><td>" +
                 (r.profit_u === "" || r.profit_u == null ? '<span class="dim">–</span>' : units(Number(r.profit_u))) + '</td><td class="hide-sm">' + n2(r.books) + '</td><td class="hide-sm">' + (r.bp_dot ? esc(r.bp_dot) + " " : "") + n2(r.bp_proj) + ptsGap(r.bp_proj, r.line) +
                 '</td><td class="hide-sm">' + n2(r.dvp_dot) +
@@ -1334,7 +1335,7 @@ footer .brandline { font-family: var(--display); font-size: 16px; letter-spacing
       var parts = Object.keys(M.weights || {}).map(function (k) { return esc(M.labels[k] || k) + " " + r.parts[k] + "/" + M.weights[k] + ((r.missing || []).indexOf(k) >= 0 ? "*" : ""); }).join(" · ");
       return '<tr><td class="l">' + (i + 1) + '</td><td class="l"><span class="player">' + esc(r.game) + '</span><div class="dim" style="font-size:12px">' + esc(r.status || "") + (recs ? " · " + recs : "") + "</div>" +
         ((f.flags || []).length ? '<div style="margin:3px 0">' + f.flags.map(function (x) { return '<span class="chip"' + (/^Mismatch|Tank/.test(x) ? ' style="color:var(--bad)"' : "") + ">" + esc(x) + "</span>"; }).join(" ") + "</div>" : "") +
-        '<div class="dim" style="font-size:12px;white-space:normal">' + parts + "</div></td><td><span class=\"pill " + (r.score >= 75 ? "t-good" : r.score >= 60 ? "t-mid" : "t-low") + '">' + r.score + "</span> " + esc(r.tier) +
+        '<div class="dim" style="font-size:12px;white-space:normal">' + parts + "</div></td><td><span class=\"pill " + (r.score >= 75 ? "t-good" : r.score >= 60 ? "t-mid" : "t-low") + '">' + r.score + "</span> " + esc(tierName(r.tier)) +
         "</td><td>" + (leanTxt[r.lean] || esc(r.lean)) + "</td><td>" + esc(f.spread || "–") + "</td><td>" +
         (f.win_prob ? Object.keys(f.win_prob).map(function (t) { return esc(t) + " " + f.win_prob[t] + "%"; }).join("<br>") : "–") +
         "</td><td>" + (f.total == null ? "–" : f.total) + "</td><td>" + (f.quality == null ? "–" : f.quality) + "</td><td>" + (f.importance == null ? "–" : f.importance) + "</td><td>" + (f.dvp == null ? "–" : f.dvp) +
