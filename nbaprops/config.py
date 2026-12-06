@@ -104,6 +104,7 @@ LIVE_IN_TONIGHT = "2026-11-29"  # from this slate, live rows meeting Your rule o
 LIVE_BET_MIN_SAM = 65          # ...when their live Sam score is B or better (65+)
 LIVE_BET_MIN_EV = 0.02         # ...and CrazyNinja EV at the latest paste is +2% or more
 LIVE_FORWARD_FROM = "2026-12-05"   # live rows logged from this slate on are the forward record (earlier = backfilled research)
+LIVE_GATE_COUNTS_BACKFILL = True   # owner, 12/05 evening: "yes" -- backfilled 11/24-12/04 qualifiers count toward the 30
 LIVE_BET_MIN_N = 30            # ...and only while live rows that qualified (EV +2%, live Sam B+ at paste) have 30+ graded props
 LIVE_SAM_MIN_N = 40            # graded live rows with parts before the weights start adapting
 LIVE_SAM_SHRINK = 200          # adapt by n / (n + 200) toward the observed lift

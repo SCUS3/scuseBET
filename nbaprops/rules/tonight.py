@@ -174,8 +174,9 @@ def live_candidates(date: str) -> list[dict]:
     latest qualifying paste. Each prop once at that paste's price, fair and EV, ¼K stake; graded at that price.
     Game key from the pregame board, so pregame and live bets share the per-game cap."""
     from nbaprops.rules import livepastes as LP
-    try:                                               # owner, 12/04-05: from the 12/05 slate, live rows stay on paper until
-        if date >= C.LIVE_FORWARD_FROM and LP.qualified_record()["n"] < C.LIVE_BET_MIN_N:   # 30 graded forward qualifiers
+    try:                                               # owner, 12/05: from the 12/05 slate, live rows stay on paper until 30
+        if (date >= C.LIVE_FORWARD_FROM and LP.qualified_record(forward_only=not C.LIVE_GATE_COUNTS_BACKFILL)["n"]
+                < C.LIVE_BET_MIN_N):                   # graded qualifiers (backfilled rows count: owner, 12/05 evening)
             return []                                  # (earlier slates keep the rule they were staked under)
     except Exception:  # noqa: BLE001
         return []
