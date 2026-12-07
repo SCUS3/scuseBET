@@ -20,3 +20,10 @@ def test_state_at_counts_fouls_margin(monkeypatch):
     monkeypatch.setattr(LP, "_summary", lambda gid: j)
     s = LP.state_at("g", "2026-12-06T01:30:00Z")
     assert s["period"] == 2 and s["margin"] == 6 and s["pf"] == {"a b": 1}
+
+
+def test_screener_drops_tomorrow_rows():
+    from nbaprops.rules import screener as S
+    assert S._other_day(S._when("Tomorrow at 7:00 PM", "2026-12-07"), "2026-12-07")
+    assert not S._other_day(S._when("Today at 10:30 PM", "2026-12-07"), "2026-12-07")
+    assert not S._other_day(None, "2026-12-07")

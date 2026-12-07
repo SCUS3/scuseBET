@@ -173,6 +173,15 @@ def settings_text(st):
             f"max odds {format(float(st['max_odds']), '+g') if st.get('max_odds') not in (None, '') else '?'}")
 
 
+def _other_day(tip, date):
+    """True when a pasted row's tip falls on another ET slate (a 'Tomorrow at ...' row): it is not logged under `date`."""
+    if not tip:
+        return False
+    from nbaprops.rules.ledger import slate_of
+    s = slate_of(tip)
+    return bool(s) and s != date
+
+
 def _when(txt, date):
     """'Today at 8:00 PM' / 'Tomorrow at 7:30 PM' / 'Nov 23 at 7:00 PM' (ET) -> UTC ISO tip, or None."""
     import datetime as dt
@@ -283,6 +292,9 @@ def _parse_table(tbl, date, min_ev=MIN_EV):
         if tip and not bp_tipoff.is_open(tip, g.get("event"), now):
             drop("game already started")
             continue
+        if _other_day(tip, date):
+            drop("another day's game (log it on its own slate)")
+            continue
         main = mains.get((norm(player), mk))
         line_note = ""
         if main is not None and abs(float(sm.group(2)) - main) >= alt_gap(mk):
@@ -376,6 +388,9 @@ def _parse_loose(text, date, min_ev=MIN_EV):
         event = next((c.strip() for c in re.split(r"\t|\s{2,}", rec) if " @ " in c), None)
         if tip and not bp_tipoff.is_open(tip, event, now):
             drop("game already started")
+            continue
+        if _other_day(tip, date):
+            drop("another day's game (log it on its own slate)")
             continue
         main = mains.get((norm(player), mk))
         line_note = ""
