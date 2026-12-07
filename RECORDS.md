@@ -58,8 +58,8 @@ paper record. Each underlying record keeps its own stakes and results.
   not bet) to show whether the checks hold up.
 - **Contradictory rungs** (an over above an under for the same player/market, e.g. Champagnie REB u5.5 and o7.5):
   flagged in the Check column, not dropped.
-- **Nightly cap:** after the player and game caps, the list totals at most 8u; above that every stake is scaled down
-  proportionally and the header shows "scaled from".
+- **Nightly cap:** removed from the 12/06 slate (owner: "value is value"); only the 1.5u player and 3.5u game caps
+  (and 2.5u per bet) apply. Before 12/06 the list totalled at most 8u (scaled proportionally, from 11/24 lowest Sam trimmed first).
 - Cause of the 11/23 Jaylon Tyson PTS o9.5/u9.5 pair: the alt ladder logged o9.5 (FanDuel alt market, +142, 6 sources)
   at 00:35 UTC and a BET logged u9.5 (main line after it moved to 9.5, −118, 3 sources) at 00:55 UTC: two FanDuel
   markets, two scans, two source sets, and no check across records.

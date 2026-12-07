@@ -257,8 +257,8 @@ def write_top_by_market(rows: list[dict], date: str, n: int = 10, kelly_note: st
                 "shows whether the matchup also helps; Triple green is retired into it). CNO screener = your screener rows at +2% EV "
                 "or more. BET = Unabated EV +2% at FanDuel's line (3+ sources) AND CrazyNinja worst case > 0. Alt BET = FanDuel alt "
                 "rung, market EV +4%, 3+ two-sided sources, CrazyNinja > 0. **Tonight's bets = BETs + alt BETs + Your rule + CNO "
-                "screener**, each prop once at its largest ¼K stake; caps 1.5u per player, 3.5u per game, 8u per night (lowest Sam "
-                "score trimmed first). The Sam score ranks only: under 50 is held out once 200 graded props have a score. Research "
+                "screener**, each prop once at its largest ¼K stake; caps 1.5u per player and 3.5u per game "
+                "(no nightly cap from 12/06; 8u before). The Sam score ranks only: under 50 is held out once 200 graded props have a score. Research "
                 "(never bet): 2 of 3 (+EV pairs only), Steam, All +EV, 10%+ EV, Live +EV.", ""] if date >= "2026-11-28" else []),
              *([] if date >= "2026-11-28" else ["**Rules v2 (from 2026-11-24):** Triple green = +EV (CrazyNinja screener or Unabated, 3+ sources) AND the Projection Model "
              "agrees AND DvP helps the side (section 1). Your rule = CrazyNinja screener +EV AND the Projection Model agrees (section 2). "
@@ -280,7 +280,7 @@ def write_top_by_market(rows: list[dict], date: str, n: int = 10, kelly_note: st
     lines += ["## Tonight's bets", "",
               "The only list to bet. The union of BETs (Unabated EV +2% and CrazyNinja worst case > 0), alt BETs, Your-rule "
               + ("and CNO screener props (from 11/28)" if date >= "2026-11-28" else "and Triple green props") + "; each prop once at its largest qualifying ¼K stake (not summed), then capped at 1.5u per "
-              "player and 3.5u per game across this whole list and 8u per night (from 11/24 the lowest Sam scores are trimmed first). "
+              "player and 3.5u per game across this whole list (no nightly cap from 12/06; 8u before, lowest Sam scores trimmed first). "
               "Sam score (0-100, latest; entry = frozen at logging): A 80+, B 65-79, C 50-64, under 50 = Bench, no stake (held out"
               + ("; from 11/28 only once 200 graded props have a score" if date >= "2026-11-28" else "") + "); "
               "display and ranking only, it never changes a stake or qualifies a -EV play. Check = re-checked / unverified "
@@ -322,7 +322,7 @@ def write_top_by_market(rows: list[dict], date: str, n: int = 10, kelly_note: st
                 for i, x in enumerate(tb, 1)]
         tot, pre, scaled = _tn.totals(tball)
         how = "trimmed lowest Sam score first" if date >= bp_learn.SAM_START else "scaled"
-        lines += [f"**Total {tot:.2f}u on {len(tb)} props" + (f" ({how}: {pre:.2f}u -> nightly cap {_tn.C.NIGHT_CAP:g}u)" if scaled else "") + "**", ""]
+        lines += [f"**Total {tot:.2f}u on {len(tb)} props" + (f" ({how}: {pre:.2f}u -> nightly cap {_tn.C.night_cap(date):g}u)" if scaled else "") + "**", ""]
         try:                                           # 6:30 PM lineup re-check (RotoWire): changes since the board's snapshot
             from nbaprops.rules import lineupcheck as _LC
             _lc = _LC.load(date)

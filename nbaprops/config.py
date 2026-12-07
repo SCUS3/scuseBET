@@ -42,7 +42,13 @@ BET_KELLY_MAX = 2.5            # u, after
 BET_CAP_MIN_BETS = 50
 PLAYER_CAP = 1.5               # u per player per day (all BETs combined)
 GAME_CAP = 3.5                 # u per game per day
-NIGHT_CAP = 8.0                # u: Tonight's bets total; over it, every stake is scaled down proportionally
+NIGHT_CAP = 8.0                # u: Tonight's bets total before NIGHT_CAP_OFF_FROM (lowest Sam trimmed first / scaled)
+NIGHT_CAP_OFF_FROM = "2026-12-06"   # owner, 12/06: "make nightly cap unlimited ... value is value" -> no nightly cap
+
+
+def night_cap(date: str) -> float:
+    """Nightly unit cap for a slate: 8u before 12/06, none from then (earlier slates keep the cap they were staked under)."""
+    return float("inf") if (date or "") >= NIGHT_CAP_OFF_FROM else NIGHT_CAP
 OUTLIER_EV = 0.10              # entry EV above this needs OUTLIER_MIN_SOURCES and a price no older than OUTLIER_MAX_AGE_MIN
 OUTLIER_MIN_SOURCES = 5
 OUTLIER_MAX_AGE_MIN = 10

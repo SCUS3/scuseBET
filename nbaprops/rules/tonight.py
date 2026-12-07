@@ -384,7 +384,7 @@ def build(date: str, led: list[dict] | None = None, now=None) -> list[dict]:
     for x in pre_locked + pre_open + live_locked:
         used_p[norm(x["player"])] = used_p.get(norm(x["player"]), 0) + x["stake"]
         used_g[x["game"]] = used_g.get(x["game"], 0) + x["stake"]
-    room = C.NIGHT_CAP - sum(x["stake"] for x in pre_locked + live_locked)
+    room = C.night_cap(date) - sum(x["stake"] for x in pre_locked + live_locked)
     for x in sorted([x for x in act if x.get("live") and not _locked(x)], key=lambda x: -(x.get("score") or 0)):
         p_, g_ = norm(x["player"]), x["game"]       # new live bets: only the room left under each cap
         fit = min(x["stake"], C.PLAYER_CAP - used_p.get(p_, 0), C.GAME_CAP - used_g.get(g_, 0), max(room, 0))
@@ -398,8 +398,8 @@ def build(date: str, led: list[dict] | None = None, now=None) -> list[dict]:
         used_g[g_] = used_g.get(g_, 0) + fit
         room -= fit
     total = sum(x["stake"] for x in act if not x["held"])
-    if total > C.NIGHT_CAP and sam:                    # v2.1: trim the lowest scores first (C before B before A), only
-        excess = round(total - C.NIGHT_CAP, 2)         # among bets not yet locked in (game not started / not yet listed)
+    if total > C.night_cap(date) and sam:                    # v2.1: trim the lowest scores first (C before B before A), only
+        excess = round(total - C.night_cap(date), 2)         # among bets not yet locked in (game not started / not yet listed)
         for x in sorted([x for x in act if not _locked(x)], key=lambda x: (x.get("score") or 0, -(x.get("ev") or 0))):
             if excess <= 0:
                 break
@@ -410,8 +410,8 @@ def build(date: str, led: list[dict] | None = None, now=None) -> list[dict]:
             x["cap"] = ", ".join(c for c in (x.get("cap"), "trimmed: nightly cap") if c)
             if x["stake"] <= 0:
                 x["held"] = "trimmed: nightly cap (lowest Sam score first)"
-    elif total > C.NIGHT_CAP:
-        f = C.NIGHT_CAP / total
+    elif total > C.night_cap(date):
+        f = C.night_cap(date) / total
         for x in act:
             x["stake_capped"] = x["stake"]
             x["stake"] = int(x["stake"] * f * 100) / 100
