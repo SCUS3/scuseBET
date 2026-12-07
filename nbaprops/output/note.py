@@ -342,11 +342,16 @@ def write_top_by_market(rows: list[dict], date: str, n: int = 10, kelly_note: st
             return ("Sam score under 50 (Bench)" if h.startswith(("paper only", "Bench")) else
                     "Edge looks too good: " + h.split("(", 1)[1].rstrip(")") if h.startswith("check: outlier") else
                     "Trimmed by the 8u nightly cap" if h.startswith("trimmed") else h)
-        hb = [[x["player"], x["market"], side_s(x["side"]), fmt(x["line"]), odds_s(x["price"]),
+        from nbaprops.pricing import projctx as _pc
+
+        def _hdvp(x):
+            v = x.get("dvp") if x.get("dvp") not in (None, "") else _pc.dvp_of(date, x["player"], x["market"])
+            return _pc.dvp_dot(x["side"], v) or "–"
+        hb = [[x["player"], x["market"], side_s(x["side"]), fmt(x["line"]), odds_s(x["price"]), _hdvp(x),
                "" if x.get("score") is None else f"{x['score']:.1f}", _why(x.get("held") or "")]
               for x in sorted(held, key=lambda x: -(x.get("score") or 0))]
         lines += [f"**Held out (not bet): {len(held)} props** that qualified for a record but stayed off tonight's bets.", ""]
-        lines += md_table([("Player", "l"), ("Mkt", "l"), ("Side", "l"), ("Line", "r"), ("FD", "r"), ("Sam score ▼", "r"),
+        lines += md_table([("Player", "l"), ("Mkt", "l"), ("Side", "l"), ("Line", "r"), ("FD", "r"), ("DvP", "r"), ("Sam score ▼", "r"),
                            ("Why not bet", "l")], hb) + [""]
     lines += ["## Record", ""]
     played = [x for x in rec["strategies"] + [rec["combined"]] if x["w"] + x["l"] + x["p"]]
