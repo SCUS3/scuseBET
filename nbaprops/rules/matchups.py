@@ -315,27 +315,40 @@ def rank(date):
 
 
 def note_lines(date):
+    """Matchups section of the note (owner, 12/06: "clean this up and make it more clear"): a short ranking table, who's
+    out per game, then how the score works."""
     rows = rank(date)
-    lines = ["## Matchups", "", "_Sam Matchup Score (0-100): each game ranked for prop betting from competitiveness (20: win "
-             "probability from the spread), total (20), DvP (15), +EV props found (15), injuries (10: minutes freed for "
-             "teammates with props), game quality (10: both teams' point differential), importance (5, at most 1 through "
-             "December: play-in race, playoff preview, even records) and rest (5). Display only: it never feeds the Sam "
-             "score, the 8u trim or any qualification. Lean: competitiveness, total, DvP and rest each vote; "
-             "OVERS when 3+ point to overs and at most one doesn't, UNDERS when at most one does, else MIXED._", ""]
+    lines = ["## Matchups: best games for props tonight", "",
+             "_Each game scored 0-100 for prop betting. Display only: it never changes a pick, a stake or a Sam score._", ""]
     if not rows:
         return lines + ["_No games found._", ""]
-    lines += ["| # | Game | Score | Lean | Spread (win %) | Total | Quality | Importance | Avg DvP | +EV props | Freed min | Out | Rest |",
-              "| --: | :-- | --: | :-- | :-- | --: | --: | --: | --: | --: | --: | :-- | :-- |"]
+    lines += ["| # | Game | Score | Lean | Favorite (win %) | Total | Avg DvP | +EV props | Notes |",
+              "| --: | :-- | :-- | :-- | :-- | --: | --: | --: | :-- |"]
     for i, r in enumerate(rows, 1):
         fx = r["facts"]
-        out = "; ".join(f"{t}: {', '.join(v)}" for t, v in (fx.get("out") or {}).items() if v) or "–"
-        rest = ", ".join(f"{t} {v}" for t, v in (fx.get("rest") or {}).items() if v != "rested") or "all rested"
-        wp = " / ".join(f"{t} {v}%" for t, v in (fx.get("win_prob") or {}).items())
-        fl = f" ({'; '.join(fx['flags'])})" if fx.get("flags") else ""
-        lines.append(f"| {i} | {r['game']}{fl} | {r['score']:g} ({r['tier']}) | {r['lean']} | {fx.get('spread', '–')} ({wp or '–'}) | "
-                     f"{fx.get('total', '–')} | {fx.get('quality', '–')} | {fx.get('importance', '–')} | {fx.get('dvp', '–')} | "
-                     f"{fx.get('ev_props', 0)} | {fx.get('freed_min', 0)} | {out} | {rest} |")
-    return lines + [""]
+        wp = fx.get("win_prob") or {}
+        fav = fx.get("spread", "–")
+        team = fav.split()[0] if fav not in ("–", "pick'em") else None
+        if team and team in wp:
+            fav = f"{fav} ({wp[team]}%)"
+        notes = "; ".join(f.replace(" (info)", "") for f in fx.get("flags") or []) or "–"
+        lines.append(f"| {i} | **{r['game']}** | {r['score']:.0f} ({r['tier']}) | {r['lean'].title()} | {fav} | "
+                     f"{fx.get('total', '–')} | {fx.get('dvp', '–')} | {fx.get('ev_props', 0)} | {notes} |")
+    lines += ["", "**Who's out** (minutes freed for teammates with props):", ""]
+    for r in rows:
+        fx = r["facts"]
+        out = " · ".join(f"{t}: {', '.join(v)}" for t, v in (fx.get("out") or {}).items() if v)
+        if out:
+            lines.append(f"- **{r['game']}** ({fx.get('freed_min', 0):g} min freed): {out}")
+    tired = [f"{r['game']}: " + ", ".join(f"{t} {v}" for t, v in (r["facts"].get("rest") or {}).items() if v != "rested")
+             for r in rows if any(v != "rested" for v in (r["facts"].get("rest") or {}).values())]
+    lines += ["", "**Rest:** " + ("; ".join(tired) if tired else "every team is rested (no back-to-backs)."), "",
+              "_How it's scored: closeness of the game (20, from the spread), total (20), DvP (15; avg rank of the defenses, "
+              "1 = softest), +EV props found (15), injuries (10), game quality (10, both teams' point differential), "
+              "importance (5, capped at 1 through December) and rest (5). Lean: closeness, total, DvP and rest each vote; Overs "
+              "when 3+ point to overs and at most 1 against, Unders when at most 1 points to overs, otherwise Mixed. Notes such as Tank bowl or Mismatch are "
+              "info only and don't change the score._", ""]
+    return lines
 
 
 def main():
