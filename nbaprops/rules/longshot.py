@@ -375,43 +375,89 @@ def record(rows=None, status=None):
             "flat_u": round(flat, 2), "roi": round(100 * units / staked, 1) if staked else None}
 
 
+def _short_why(why):
+    """'projection 7 is -51.7% from the line (needs within 20%); DvP hurts (27)' -> 'proj 52% under line; DvP hurts (27)'."""
+    out = []
+    for part in str(why or "").split("; "):
+        m = re.match(r"projection [\d.]+ is ([+-]?[\d.]+)% from the line", part)
+        if m:
+            v = float(m.group(1))
+            part = f"proj {abs(v):.0f}% {'under' if v < 0 else 'over'} line"
+        out.append(part)
+    return "; ".join(out) or "–"
+
+
 def note_lines(date):
+    """Longshots section (owner, 12/06: "clean up longshots too, top 10 by props is clean"): picks and near misses as
+    aligned, numbered tables like the Top 10 lists; the rules in one short paragraph at the bottom."""
+    from nbaprops.output.note import md_table
     picks = read(date)
     go, wa = record(status="GO"), record(status="WATCH")
     lines = ["## Longshots", "",
-             f"_FanDuel +{LONG_MIN_ODDS} to +{LONG_MAX_ODDS}, EV +{100 * LONG_MIN_EV:g}%+ ({LONG_MIN_BOOKS}+ CNO books or "
-             f"{LONG_MIN_SOURCES}+ Unabated sources, under +{100 * LONG_MAX_EV:g}%), projection within {100 * LONG_PROJ_GAP:g}% "
-             f"of the line, cleared at least once in the last {LONG_CEIL_N}, DvP not hurting. GO = plus a boost (DvP helps, "
-             f"teammate out, or cleared {LONG_CEIL_STRONG}+ of {LONG_CEIL_N}; ¼K, cap {LONG_CAP:g}u, one per player, "
-             f"{LONG_NIGHT_CAP:g}u a night; over +{LONG_GO_MAX_ODDS} also {100 * LONG_BIG_EV:g}%+ EV or DvP helping); WATCH = no boost (0u). "
-             f"Candidates (+2% EV or more, missing a rule) are listed below with the reason. Not in Tonight's bets. "
-             f"Record GO {go['w']}-{go['l']}, {go['units']:+.2f}u; WATCH {wa['w']}-{wa['l']}, {wa['flat_u']:+.2f}u flat._", ""]
-    cand = sorted(near_rows(date), key=lambda r: -float(r["ev"]))
-    cand_lines = []
-    if cand:
-        cand_lines = ["**Candidates (not GO / WATCH; display only)**", "",
-                      "| Bet | FD | EV | Books | Proj | DvP | L10 | Sam | Why not |", "| :-- | --: | --: | --: | :-- | :-- | :-- | --: | :-- |"]
-        for r in cand[:15]:
-            alt = f" (alt; main {float(r['main']):g})" if r.get("main") not in (None, "") and float(r["main"]) != float(r["line"]) else ""
-            pj = "–" if r.get("proj") is None else f"{float(r['proj']):g} ({float(r['proj']) - float(r['line']):+.1f})"
-            cand_lines.append(f"| {r['player']} {r['market']} {r['side'][0]}{float(r['line']):g}{alt} | {float(r['odds']):+g} | "
-                              f"{100 * float(r['ev']):+.1f}% | {r.get('books') or '–'} | {pj} | {r.get('dvp') if r.get('dvp') is not None else '–'} | "
-                              f"{r.get('ceiling') or '–'} | {r.get('sam') or '–'} | {r['why']} |")
-        cand_lines.append("")
-    if not picks:
-        return lines + ["_No GO or WATCH longshots today._", ""] + cand_lines
-    lines += ["| | Bet | FD | EV | Books | Proj | DvP | L10 | Boosts | Sam | Stake | Result |",
-              "| :-- | :-- | --: | --: | --: | :-- | :-- | :-- | :-- | --: | --: | :-- |"]
+             f"_Plus-money props (+{LONG_MIN_ODDS} to +{LONG_MAX_ODDS}) with real EV that the projection doesn't rule out. "
+             f"GO = staked (up to {LONG_CAP:g}u), WATCH = tracked (0u). Separate from Tonight's bets. "
+             f"Record: GO {go['w']}-{go['l']} ({go['units']:+.2f}u) · WATCH {wa['w']}-{wa['l']} ({wa['flat_u']:+.2f}u flat)._", ""]
+
+    def line_txt(r):
+        main = r.get("main")
+        try:
+            alt = main not in (None, "") and float(main) != float(r["line"])
+        except (TypeError, ValueError):
+            alt = False
+        return f"{float(r['line']):g}" + (f" (main {float(main):g})" if alt else "")
+
+    def proj_txt(r):
+        p = r.get("proj")
+        if p in (None, ""):
+            return "–"
+        g = float(p) - float(r["line"])
+        return f"{float(p):g} ({g:+.1f})"
     dot = {"helps": "🟢 ", "hurts": "🔴 "}
-    for r in sorted(picks, key=lambda r: (r["status"] != "GO", -float(r["ev"]))):
-        res = {"W": "✅", "L": "❌", "P": "void"}.get(r["result"], "")
-        alt = f" (alt; main {r['main']})" if r["main"] and r["main"] != r["line"] else ""
-        lines.append(f"| {r['status']} | {r['player']} {r['market']} {r['side'][0]}{r['line']}{alt} | {float(r['odds']):+g} | "
-                     f"{100 * float(r['ev']):+.1f}% | {r['books']} | {r['proj'] or '–'} ({r['proj_gap_pct']}%) | "
-                     f"{dot.get(r['dvp_tag'], '')}{r['dvp'] or '–'} | {r.get('ceiling') or '–'} | {r.get('boosts') or '–'} | "
-                     f"{r['sam'] or '–'} | {float(r['stake']):.2f}u | "
-                     f"{res} {r['actual']} |")
-    return lines + [""] + cand_lines
+    if picks:
+        rows = []
+        for i, r in enumerate(sorted(picks, key=lambda r: (r["status"] != "GO", -float(r["ev"]))), 1):
+            res = {"W": "✅", "L": "❌", "P": "void"}.get(r.get("result"), "")
+            rows.append([str(i), r["status"], r["player"], r["market"], r["side"].title(), line_txt(r),
+                         f"{float(r['odds']):+g}", f"{100 * float(r['ev']):+.1f}%", proj_txt(r),
+                         f"{dot.get(r.get('dvp_tag'), '')}{r.get('dvp') or '–'}", r.get("ceiling") or "–",
+                         r.get("boosts") or "–", f"{r['sam']}" if r.get("sam") not in (None, "") else "–",
+                         f"{float(r['stake']):.2f}u", f"{res} {r.get('actual') or ''}".strip() or "–"])
+        lines += md_table([("#", "r"), ("Status", "l"), ("Player", "l"), ("Mkt", "l"), ("Side", "l"), ("Line", "r"),
+                           ("FD", "r"), ("EV", "r"), ("Proj", "r"), ("DvP", "r"), ("L10", "c"), ("Boost", "l"),
+                           ("Sam", "r"), ("Stake", "r"), ("Result", "l")], rows) + [""]
+    else:
+        lines += ["_No GO or WATCH longshots today._", ""]
+    cand = [r for r in near_rows(date) if not r.get("tip") or _same_slate(r["tip"], date)]
+    try:                                               # projection saved as missing at scan time: look it up on today's board
+        from nbaprops.pricing import projctx as _P
+        from nbaprops.sources.rotowire import norm as _n
+        idx = _P.load(date)[0]
+        for r in cand:
+            b = idx.get((_n(r["player"]), r["market"])) if r.get("proj") in (None, "") else None
+            if b and b.get("bp_proj") not in (None, ""):
+                r["proj"] = float(b["bp_proj"])
+                pct = 100 * (r["proj"] - float(r["line"])) / float(r["line"])
+                rest = [w for w in str(r.get("why") or "").split("; ") if w and w != "no projection"]
+                if abs(pct) > 100 * LONG_PROJ_GAP:
+                    rest.insert(0, f"projection {r['proj']:g} is {pct:+.1f}% from the line")
+                r["why"] = "; ".join(rest) or "–"
+    except Exception:  # noqa: BLE001
+        pass
+    cand = sorted(cand, key=lambda r: -float(r["ev"]))[:10]
+    if cand:
+        lines += ["**Near misses: top 10 by EV** (missing one rule; not staked)", ""]
+        rows = [[str(i), r["player"], r["market"], r["side"].title(), line_txt(r), f"{float(r['odds']):+g}",
+                 f"{100 * float(r['ev']):+.1f}%", proj_txt(r), f"{r['sam']}" if r.get("sam") not in (None, "") else "–",
+                 _short_why(r.get("why"))] for i, r in enumerate(cand, 1)]
+        lines += md_table([("#", "r"), ("Player", "l"), ("Mkt", "l"), ("Side", "l"), ("Line", "r"), ("FD", "r"),
+                           ("EV", "r"), ("Proj", "r"), ("Sam", "r"), ("Missing", "l")], rows) + [""]
+    lines += [f"_Rules: EV +{100 * LONG_MIN_EV:g}% to +{100 * LONG_MAX_EV:g}% ({LONG_MIN_BOOKS}+ CNO books or "
+              f"{LONG_MIN_SOURCES}+ Unabated sources); projection within {100 * LONG_PROJ_GAP:g}% of the line; cleared it at "
+              f"least once in the last {LONG_CEIL_N}; DvP not hurting. GO also needs a boost (DvP helps, a teammate out, or "
+              f"cleared {LONG_CEIL_STRONG}+ of {LONG_CEIL_N}); over +{LONG_GO_MAX_ODDS} it needs {100 * LONG_BIG_EV:g}%+ EV "
+              f"or DvP helping. Stakes ¼K, one per player, {LONG_NIGHT_CAP:g}u a night. Proj (gap) = projection and "
+              f"projection minus line; L10 = times cleared in the last {LONG_CEIL_N}._", ""]
+    return lines
 
 
 def main():
