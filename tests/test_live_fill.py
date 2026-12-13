@@ -27,3 +27,10 @@ def test_screener_drops_tomorrow_rows():
     assert S._other_day(S._when("Tomorrow at 7:00 PM", "2026-12-07"), "2026-12-07")
     assert not S._other_day(S._when("Today at 10:30 PM", "2026-12-07"), "2026-12-07")
     assert not S._other_day(None, "2026-12-07")
+
+
+def test_canonical_names_uses_board_spelling(monkeypatch):
+    from nbaprops.rules import ledger as L
+    monkeypatch.setattr(L, "board_names", lambda d: {"wendell carter": "Wendell Carter Jr."})
+    rows = L.canonical_names([{"date": "2026-12-12", "player": "Wendell Carter"}, {"date": "2026-12-12", "player": "Naz Reid"}])
+    assert [r["player"] for r in rows] == ["Wendell Carter Jr.", "Naz Reid"]

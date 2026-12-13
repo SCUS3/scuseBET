@@ -159,6 +159,38 @@ def slate_of(tip):
     return t.astimezone(ZoneInfo("America/New_York")).date().isoformat()
 
 
+_BOARD_NAMES: dict = {}
+
+
+def board_names(date):
+    """{norm(name): the day's board spelling} (BettingPros), cached per board file version; {} without a board."""
+    from nbaprops.sources.rotowire import norm
+    path = os.path.join(HERE, f"bp_props_{date}.csv")
+    stamp = os.path.getmtime(path) if os.path.exists(path) else None
+    hit = _BOARD_NAMES.get(date)
+    if hit and hit[0] == stamp:
+        return hit[1]
+    names = {}
+    if stamp is not None:
+        for r in csv.DictReader(open(path)):
+            names.setdefault(norm(r.get("player") or ""), r.get("player"))
+    _BOARD_NAMES[date] = (stamp, names)
+    return names
+
+
+def canonical_names(rows):
+    """One spelling per player per slate (12/12: 'Wendell Carter' from a paste vs. 'Wendell Carter Jr.' on the board):
+    every row's player is rewritten to the day's board spelling when the normalized names match."""
+    from nbaprops.sources.rotowire import norm
+    for r in rows:
+        d, p = r.get("date"), r.get("player")
+        if d and p:
+            c = board_names(d).get(norm(p))
+            if c and c != p:
+                r["player"] = c
+    return rows
+
+
 def drop_other_slate(rows):
     """Rows logged under `date` for a game on another ET slate (a scan or paste that also lists tomorrow's games;
     12/03: Castle's 12/04 alt rung logged as a 12/03 Alt BET) are dropped: that game is logged on its own day."""
@@ -178,7 +210,7 @@ def _write(path, rows, fields):
             and "/tests/" not in os.path.abspath(path):
         raise RuntimeError(f"test tried to write real data: {path}")   # fixtures never reach the real ledger
     if os.path.abspath(path) == os.path.abspath(LEDGER):
-        rows = drop_other_slate(rows)
+        rows = canonical_names(drop_other_slate(rows))
     if "rule_version" in fields:                       # every ledger/record row carries its rule version
         for r in rows:
             if r.get("date") and not r.get("rule_version"):
