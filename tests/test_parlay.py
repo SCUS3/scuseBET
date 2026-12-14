@@ -97,3 +97,10 @@ def test_cushion_and_v1_rows_kept(monkeypatch, tmp_path):
     PL._write([{"date": "D", "rule": "parlay v1", "kind": "top", "key": "k", "legs": "A|AST|over|3.5|180", "result": "W",
                 "flat_u": "1.8", "profit_u": "0"}])
     assert PL.record(kind="top", rule="parlay v1")["w"] == 1 and PL.record(kind="top", rule=PL.RULE)["n"] == 0
+
+
+def test_reconstructed_rows_never_prove_before_tip():
+    r = {"logged_at": "2026-12-14T22:36:14Z", "tip": "2026-12-15T00:00:00Z", "note": PL.RECONSTRUCTED}
+    assert not PL.proven(r)
+    assert PL.proven(dict(r, note=""))
+    assert not PL.proven(dict(r, note="", logged_at="2026-12-15T00:05:00Z"))

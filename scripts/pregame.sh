@@ -42,6 +42,12 @@ api_pull() {
   fi
 }
 
+# The scrape writes the board unscored (placeholder / score / balanced blank); rescore it at once (free, 0 requests) so the
+# value run never reads a board with no Proj* flags (12/14: the 6 PM board read as 0 placeholders for 2 minutes).
+rescore() {
+  [ -f "bp_props_$D.csv" ] && "$PY" bp_props.py --from-csv --date "$D" > /dev/null 2>&1
+}
+
 board_call() {
   OA_USED=$("$PY" -c "import json,datetime as d,zoneinfo as z;t=d.datetime.now(z.ZoneInfo('America/New_York')).date();print(sum(c.get('cost',0) for c in json.load(open('odds_credits.json')).get('calls',[]) if d.datetime.fromisoformat(c['at'].replace('Z','+00:00')).astimezone(z.ZoneInfo('America/New_York')).date()==t))" 2>/dev/null || echo "$OA_CAP")
   OA_LEFT=$((OA_CAP - OA_USED)); [ "$OA_LEFT" -lt 0 ] && OA_LEFT=0
@@ -54,6 +60,7 @@ board_call() {
   if [ "$1" = "primary" ]; then
     "$PY" -m nbaprops.sources.bp_scrape --date "$D" --board 2>&1 | grep -vE "^\s+at |^Call log" | tail -4
     RC=${PIPESTATUS[0]}
+    rescore                                                                     # flags (Proj*) before any value run reads the board
     "$PY" -m nbaprops.sources.bp_doubledouble --date "$D" 2>&1 | tail -8      # double-double +EV (owner, 12/02)
     if [ "$RC" -ne 0 ]; then
       echo "Scrape not used (exit $RC): BettingPros API pull as the fallback."
@@ -62,6 +69,7 @@ board_call() {
     board_call
   elif [ "$1" = "early" ]; then
     "$PY" -m nbaprops.sources.bp_scrape --date "$D" --board --allow-partial 2>&1 | grep -vE "^\s+at |^Call log" | tail -4
+    rescore
     "$PY" -m nbaprops.sources.bp_doubledouble --date "$D" 2>&1 | tail -8      # double-double +EV (owner, 12/02)
     "$PY" bp_value.py --date "$D" --board --go --shortlist 20 --max-credits 0 | tail -6
   elif [ "$1" = "pull" ]; then

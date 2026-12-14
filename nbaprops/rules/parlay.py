@@ -64,7 +64,8 @@ PICK_CAP_N = 30
 ET = ZoneInfo("America/New_York")
 FIELDS = ["date", "rule", "kind", "key", "tip", "legs", "n_legs", "odds", "boosted_odds", "fair_odds", "ev", "ev_boost",
           "ev_boost_alone", "cushion", "hc", "boost", "cap_usd", "sam", "stake", "logged_at", "result", "actual", "profit_u",
-          "flat_u", "clv_ev"]
+          "flat_u", "clv_ev", "note"]
+RECONSTRUCTED = "reconstructed (time approximated)"   # 12/14: the 5 v1 rows restored from the session output
 COMBO = {"PTS": ("PTS",), "REB": ("REB",), "AST": ("AST",), "3PM": ("3PM",), "P+A": ("PTS", "AST"), "P+R": ("PTS", "REB"),
          "R+A": ("REB", "AST"), "PRA": ("PTS", "REB", "AST")}
 LABEL = {"agrees": "proj agrees", "main": "market only (proj beats main)", "close": "market only (close + DvP)"}
@@ -383,6 +384,13 @@ def scan(date, cno, ua, now=None):
     return new
 
 
+def proven(r):
+    """Logged before its first tip on a real timestamp. Reconstructed rows never count as before-tip proof."""
+    if RECONSTRUCTED in (r.get("note") or "") or not r.get("logged_at") or not r.get("tip"):
+        return False
+    return str(r["logged_at"])[:19] < str(r["tip"])[:19]
+
+
 def graded_count():
     return sum(r["result"] in ("W", "L") for r in read())
 
@@ -528,7 +536,8 @@ def note_lines(date):
     st = v.get("settings") or settings(date)
     boost = float(st.get("boost") or 0)
     top, pk = record(kind="top", rule=RULE), record(kind="pick")
-    recs = " · ".join(f"{rl} combos {x['w']}-{x['l']} ({x['flat_u']:+.2f}u flat)" for rl in ("parlay v1", "parlay v2")
+    recs = " · ".join(f"{rl} combos {x['w']}-{x['l']} ({x['flat_u']:+.2f}u flat{', reconstructed, not before-tip proof' if rl == 'parlay v1' else ''})"
+                      for rl in ("parlay v1", "parlay v2")
                       for x in [record(kind="top", rule=rl)] if x["n"])
     lines = ["## Parlay candidates", "",
              f"_Record: combos {top['w']}-{top['l']} ({top['flat_u']:+.2f}u flat, paper) · your picks {pk['w']}-{pk['l']} "
