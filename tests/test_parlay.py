@@ -50,6 +50,9 @@ def test_leg_cap_in_top5_and_paper(monkeypatch, tmp_path):
             uses[x["player"]] = uses.get(x["player"], 0) + 1
     assert top and max(uses.values()) <= PL.LEG_MAX_USES and all(r["stake"] == 0 for r in top)
     monkeypatch.setattr(PL, "candidates", lambda *a, **k: [dict(x, why_out="") for x in ls])
+    assert PL.scan("D", [], []) == []                                    # no boost set: parlays off
+    assert any("parlays off" in ln for ln in PL.note_lines("D"))
+    PL.set_day("D", 0.25)
     new = PL.scan("D", [], [])
     assert new and all(r["kind"] == "top" and r["stake"] == 0 for r in new)
     assert PL.scan("D", [], []) == []
@@ -84,3 +87,13 @@ def test_grade_void_leg_and_loss(monkeypatch, tmp_path):
     r1, r2 = PL.read("D")
     assert r1["result"] == "W" and abs(float(r1["flat_u"]) - 1.8 * 1.25) < 1e-6
     assert r2["result"] == "L"
+
+
+def test_cushion_and_v1_rows_kept(monkeypatch, tmp_path):
+    _iso(monkeypatch, tmp_path)
+    a, b = _leg("A", "g1", 180, 1 / 2.78), _leg("B", "g2", 142, 1 / 2.40)
+    r = PL.priced([a, b], {"boost": 0.25})
+    assert abs(r["cushion"] - (r["ev_boost"] - r["ev_boost_alone"])) < 1e-12 and r["cushion"] > 0
+    PL._write([{"date": "D", "rule": "parlay v1", "kind": "top", "key": "k", "legs": "A|AST|over|3.5|180", "result": "W",
+                "flat_u": "1.8", "profit_u": "0"}])
+    assert PL.record(kind="top", rule="parlay v1")["w"] == 1 and PL.record(kind="top", rule=PL.RULE)["n"] == 0
