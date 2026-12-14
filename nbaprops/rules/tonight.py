@@ -316,7 +316,7 @@ def reentry_row(x, s_now, now_iso):
                 cap_note=f"re-entry: Sam {s_now['score']:g} at {now_iso} (paper entry Sam {x['score_entry']:g})")
 
 
-def build(date: str, led: list[dict] | None = None, now=None, _again=True) -> list[dict]:
+def build(date: str, led: list[dict] | None = None, now=None, _again=True, write=True) -> list[dict]:
     """Every candidate prop, biggest stake first; held-out props keep stake 0 and a 'held' reason (outlier EV, both
     sides +EV, re-checked other side). Order: sanity gate -> both-sides resolution -> per-player/per-game caps ->
     nightly cap (NIGHT_CAP, proportional). Reads the ledger and the conflicts file only (no API calls)."""
@@ -421,7 +421,7 @@ def build(date: str, led: list[dict] | None = None, now=None, _again=True) -> li
                     if fz < smin and not x["held"] and gate:
                         x["held"] = f"Bench: Sam at entry {fz:g} (under {smin:g}; now {x['score']:g})"
                     if (open_now and not past and fz < smin and s["score"] >= L.stake_min(L.CURRENT_VERSION)
-                            and not x.get("reentry") and _again):
+                            and not x.get("reentry") and _again and write):
                         r_new = reentry_row(x, s, L.utc_now())
                         if r_new:
                             new_rows.append(r_new)
@@ -433,7 +433,7 @@ def build(date: str, led: list[dict] | None = None, now=None, _again=True) -> li
             if sam and dec != dec0:
                 save_decisions(date, dec)
             return build(date, None, now, _again=False)
-    if sam and dec != dec0:
+    if sam and dec != dec0 and write:
         save_decisions(date, dec)
     for o, u in contra:
         o["flags"] = ", ".join(f for f in (o["flags"], f"contradicts {u['side'][0]}{u['line']:g}") if f)
@@ -503,8 +503,9 @@ def build(date: str, led: list[dict] | None = None, now=None, _again=True) -> li
         if x["held"]:
             x["stake"] = 0.0
     try:
-        _save_listed(date, out)
-        _save_pre(date, out, now)
+        if write:                                      # write=False: a read-only view (the status file)
+            _save_listed(date, out)
+            _save_pre(date, out, now)
     except Exception:  # noqa: BLE001
         pass
     live = [x for x in out if x["stake"] > 0]

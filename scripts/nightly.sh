@@ -22,5 +22,6 @@ D=${1:-$(TZ=America/New_York date -v-1d +%Y-%m-%d)}
   T=$(TZ=America/New_York date -v+1d -j -f %Y-%m-%d "$D" +%Y-%m-%d)          # today's slip: last night's results on top
   if [ -f "bp_props_$T.csv" ]; then "$PY" bp_props.py --from-csv --date "$T" | tail -1; fi
   "$PY" bp_site.py --publish            # public site: build + secret check; pushes only if config.SITE_PUBLISH
+  "$PY" -m nbaprops.output.status --date "$(TZ=America/New_York date +%Y-%m-%d)" --when nightly   # status/ for the advisor chat (owner, 12/14); 0 API requests
   echo "=== done $(date) ==="
 } >> "logs/nightly.log" 2>&1

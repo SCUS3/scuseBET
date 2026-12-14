@@ -76,6 +76,19 @@ def records(version="v2"):
     return out
 
 
+def sam_band_records():
+    """First entry per prop by entry Sam band (under 40 / 40-49.9 / 50+), graded, flat 1u, with CLV and n."""
+    from nbaprops.output import status as ST
+    out = []
+    for b in ST.bands():
+        n = b["n"]
+        out.append({"key": "sam_band_" + b["band"], "label": f"Entry Sam {b['band']} (first entry per prop, flat 1u)",
+                    "group": "band", "w": b["w"], "l": b["l"], "p": 0, "n": n,
+                    "win": round(100 * b["w"] / max(n, 1), 1), "flat": b["flat"], "kelly": None, "roi": b["roi"],
+                    "clv": b["clv"], "clv_n": b["clv_n"], "main": True})
+    return out
+
+
 def staked_rows(version="v2"):
     """Graded staked-list picks (not held), each with its basis fields."""
     from nbaprops.rules import tonight as TN
@@ -360,6 +373,7 @@ def build(date, now=None):
     hist = [dict(r, units_label="¼K") for r in rows]
     i = next((k for k, r in enumerate(rec) if r["key"] == "tonight"), -1)
     rec[i + 1:i + 1] = split_staked(rows)              # pregame / in-game right under the staked list
+    rec += sam_band_records()                          # v2.5 (owner, 12/14): record by entry Sam band
     tl, ch = tiles(rec, rows), charts(rows)
     ch.update(clv_avg=tl["clv"], clv_n=tl["clv_n"])     # one CLV figure everywhere (the record's)
     return {"tonight": dict(tonight(date, now), date=date, tiles=tl, last_night=last_night(date, rows)),
