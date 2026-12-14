@@ -230,8 +230,9 @@ def scan(date, cno, ua, now=None):
     from nbaprops.rules import ledger as L
     now = now or L.utc_now()
     boost = boost_for(date)
-    top = build(date, legs(date, cno, ua), boost)
-    _save_view(date, top, boost, now)
+    lg = legs(date, cno, ua)
+    top = build(date, lg, boost)
+    _save_view(date, top, boost, now, lg)
     rows = read()
     have = {(r["date"], r["key"]) for r in rows}
     new = []
@@ -253,10 +254,47 @@ def _view_path(date):
     return os.path.join(L.HERE, "history", date, f"parlay_view_{date}.json")
 
 
-def _save_view(date, top, boost, now):
+def _save_view(date, top, boost, now, lg=None):
     p = _view_path(date)
     os.makedirs(os.path.dirname(p), exist_ok=True)
-    json.dump({"at": now, "boost": boost, "parlays": top}, open(p, "w"), indent=1, default=str)
+    json.dump({"at": now, "boost": boost, "parlays": top, "legs": lg or []}, open(p, "w"), indent=1, default=str)
+
+
+def _lid(x):
+    return (x["player"], x["market"], x["side"], float(x["line"]))
+
+
+def pick(date, nums, boost=None, log_it=True, now=None):
+    """Price the owner's own parlay from leg numbers in today's leg list (1-based) and log it as 'picked'."""
+    from nbaprops.rules import ledger as L
+    v = view(date)
+    lg = v.get("legs") or []
+    try:
+        chosen = [lg[int(n) - 1] for n in nums]
+    except (IndexError, ValueError):
+        raise SystemExit(f"leg numbers must be 1..{len(lg)}")
+    if len({x["game"] for x in chosen}) < len(chosen):
+        print("  note: two legs share a game (FanDuel prices that as a same-game parlay; this price is the independent one)")
+    boost = boost_for(date) if boost is None else boost
+    d, db, p, ev, evb = price(chosen, boost)
+    k = (p * db - 1) / (db - 1) / 4 * 100 if db > 1 else 0
+    r = {"legs": chosen, "odds": _amer(d), "boosted_odds": _amer(db), "fair_odds": _amer(1 / p), "ev": ev, "ev_boost": evb,
+         "sam": parlay_sam(chosen, evb), "stake": round(max(0.0, min(k, PARLAY_CAP)), 2),
+         "tip": min((x["tip"] for x in chosen if x["tip"]), default="")}
+    if log_it:
+        rows = read()
+        key = "PICK: " + _key(chosen)
+        if (date, key) not in {(x["date"], x["key"]) for x in rows}:
+            rows.append({"date": date, "key": key, "tip": r["tip"], "legs": ";".join(_leg_txt(x) for x in chosen),
+                         "n_legs": len(chosen), "odds": r["odds"], "boosted_odds": r["boosted_odds"], "fair_odds": r["fair_odds"],
+                         "ev": round(ev, 4), "ev_boost": round(evb, 4), "boost": boost, "sam": r["sam"], "stake": r["stake"],
+                         "logged_at": now or L.utc_now(), "result": "", "actual": "", "profit_u": "", "flat_u": ""})
+            _write(rows)
+        v.setdefault("picked", [])
+        if all(_key(q["legs"]) != _key(chosen) for q in v["picked"]):
+            v["picked"].append(r)
+            json.dump(v, open(_view_path(date), "w"), indent=1, default=str)
+    return r
 
 
 def view(date):
@@ -315,40 +353,59 @@ def record(rows=None):
             "flat_u": round(sum(float(r["flat_u"] or 0) for r in rows), 2)}
 
 
+def _short(x):
+    return f"{x['player'].split()[-1] if len(x['player'].split()) > 1 else x['player']} {x['market']} {x['side'][0]}{float(x['line']):g}"
+
+
 def note_lines(date):
+    """Leg list (one prop a row, numbered) + combos referencing leg numbers + the owner's picked parlays."""
     from nbaprops.output.note import md_table
+    from nbaprops.pricing import projctx as P
     v = view(date)
     rec = record()
     boost = v.get("boost", boost_for(date))
+    lg = v.get("legs") or []
     lines = ["## Parlay candidates", "",
-             f"_Small +EV legs the projection or matchup backs, combined across games and priced with FanDuel's "
-             f"{100 * boost:g}% profit boost. Parlay Sam is its own score. Paper only, separate from Tonight's bets. "
+             f"_Small +EV legs the projection or matchup backs. Pick any legs below; FanDuel's {100 * boost:g}% profit boost "
+             f"turns a few +1% legs into a real edge. Paper only, separate from Tonight's bets. "
              f"Record: {rec['w']}-{rec['l']} ({rec['flat_u']:+.2f}u flat)._", ""]
-    done = {r["key"]: r for r in read(date)}
-    pars = v.get("parlays") or []
-    if not pars:
-        return lines + ["_No parlay candidates yet (needs 2+ qualifying legs in different games)._", ""]
+    if not lg:
+        return lines + ["_No qualifying legs yet._", ""]
+    num = {_lid(x): i for i, x in enumerate(lg, 1)}
+    why = {"agrees": "proj agrees", "main": "proj beats main", "close": "close + DvP"}
     rows = []
-    for i, r in enumerate(pars, 1):
-        lt = []
-        for x in r["legs"]:
-            ln = f"{x['side'][0]}{float(x['line']):g}"
-            alt = x.get("main") is not None and float(x["main"]) != float(x["line"])
-            pj = "–" if x.get("proj") is None else f"{float(x['proj']):g}"
-            dv = ""
-            if x.get("dvp") is not None:
-                dv = " " + ({"helps": "🟢", "hurts": "🔴"}.get(x.get("dvp_tag"), "") + f"{float(x['dvp']):g}")
-            lt.append(f"{x['player']} {x['market']} {ln}{' (alt)' if alt else ''} {float(x['odds']):+g} · proj {pj}{dv}")
-        g = done.get(_key(r["legs"])) or {}
-        res = {"W": "✅", "L": "❌", "P": "void"}.get(g.get("result"), "–")
-        rows.append([str(i), "<br>".join(lt), f"{r['odds']:+d}", f"{r['boosted_odds']:+d}", f"{r['fair_odds']:+d}",
-                     f"{100 * r['ev']:+.1f}%", f"{100 * r['ev_boost']:+.1f}%", f"{r['sam']:g}", f"{r['stake']:.2f}u", res])
-    lines += md_table([("#", "r"), ("Legs", "l"), ("FD", "r"), ("Boosted", "r"), ("Fair", "r"), ("EV", "r"),
-                       ("EV boosted", "r"), ("Parlay Sam", "r"), ("¼K", "r"), ("Result", "c")], rows) + [""]
-    lines += [f"_Legs: EV above 0 (under {100 * LEG_MAX_EV:g}%), FD up to +{LEG_MAX_ODDS}, DvP not hurting, and the projection "
-              f"on the bet's side of the line, or of FanDuel's main line with the alt within {100 * LEG_STRETCH:g}% of it, or "
-              f"within {100 * LEG_STRETCH:g}% short with DvP helping. 2–{MAX_LEGS} legs, different games. Parlay Sam = 40 boosted "
-              f"EV + 30 leg Sam + 20 projection support + 10 DvP, −10 for a leg under Sam 30. ¼K capped {PARLAY_CAP:g}u._", ""]
+    for i, x in enumerate(lg, 1):
+        alt = x.get("main") is not None and float(x["main"]) != float(x["line"])
+        line = f"{float(x['line']):g}" + (f" (main {float(x['main']):g})" if alt else "")
+        pj = "–" if x.get("proj") is None else f"{float(x['proj']):g} ({float(x['proj']) - float(x['line']):+.1f})"
+        rows.append([str(i), x["player"], x["market"], x["side"].title(), line, f"{float(x['odds']):+g}",
+                     f"{100 * float(x['ev']):+.2f}%", pj, P.dvp_dot(x["side"], x.get("dvp")) or "–", why[x["support"]],
+                     "–" if x.get("sam") is None else f"{float(x['sam']):g}"])
+    lines += ["**Legs**", ""]
+    lines += md_table([("#", "r"), ("Player", "l"), ("Mkt", "l"), ("Side", "l"), ("Line", "r"), ("FD", "r"), ("EV", "r"),
+                       ("Proj (gap)", "r"), ("DvP", "r"), ("Why", "l"), ("Sam", "r")], rows) + [""]
+    done = {r["key"]: r for r in read(date)}
+
+    def combo_rows(pars, pref=""):
+        out = []
+        for i, r in enumerate(pars, 1):
+            ids = " + ".join(f"#{num[_lid(x)]}" if _lid(x) in num else _short(x) for x in r["legs"])
+            g = done.get(pref + _key(r["legs"])) or {}
+            out.append([str(i), ids, f"{r['odds']:+d}", f"{r['boosted_odds']:+d}", f"{r['fair_odds']:+d}",
+                        f"{100 * r['ev']:+.1f}%", f"{100 * r['ev_boost']:+.1f}%", f"{r['sam']:g}", f"{r['stake']:.2f}u",
+                        {"W": "✅", "L": "❌", "P": "void"}.get(g.get("result"), "–")])
+        return out
+    cols = [("#", "r"), ("Legs", "l"), ("FD", "r"), ("Boosted", "r"), ("Fair", "r"), ("EV", "r"), ("Boosted EV", "r"),
+            ("Parlay Sam", "r"), ("¼K", "r"), ("Result", "c")]
+    if v.get("picked"):
+        lines += ["**Your picks**", ""] + md_table(cols, combo_rows(v["picked"], "PICK: ")) + [""]
+    if v.get("parlays"):
+        lines += ["**Best combos** (different games)", ""] + md_table(cols, combo_rows(v["parlays"])) + [""]
+    lines += [f"_Legs: EV above 0 (under {100 * LEG_MAX_EV:g}%), FD up to +{LEG_MAX_ODDS}, DvP not hurting; proj agrees = on the "
+              f"bet's side of the line; proj beats main = on the bet's side of FanDuel's main line with the alt within "
+              f"{100 * LEG_STRETCH:g}%; close + DvP = within {100 * LEG_STRETCH:g}% short with DvP helping. Parlay Sam = 40 boosted "
+              f"EV + 30 leg Sam + 20 projection support + 10 DvP, −10 for a leg under Sam 30. ¼K capped {PARLAY_CAP:g}u. "
+              f"Price your own: `python3 -m nbaprops.rules.parlay --pick 1,3,5`._", ""]
     return lines
 
 
@@ -356,6 +413,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--date", default=dt.datetime.now(ET).date().isoformat())
     ap.add_argument("--boost", type=float, help="set today's FanDuel profit boost (0.25 = 25%%) and rescan")
+    ap.add_argument("--pick", help="price and log your own parlay from leg numbers, e.g. 1,3,5")
     ap.add_argument("--grade", metavar="DATE")
     ap.add_argument("--record", action="store_true")
     a = ap.parse_args()
@@ -367,6 +425,11 @@ def main():
         return
     if a.boost is not None:
         set_boost(a.date, a.boost)
+    if a.pick:
+        r = pick(a.date, a.pick.split(","))
+        print(f"  {' + '.join(_short(x) for x in r['legs'])}: {r['odds']:+d} -> {r['boosted_odds']:+d} (fair {r['fair_odds']:+d}), "
+              f"EV {100 * r['ev']:+.1f}% / boosted {100 * r['ev_boost']:+.1f}%, Parlay Sam {r['sam']}, ¼K {r['stake']}u (logged)")
+        return
     from nbaprops.rules import reeval as RE
     cno, ua = RE.stores(a.date)
     new = scan(a.date, cno, ua)

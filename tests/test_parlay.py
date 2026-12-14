@@ -43,3 +43,17 @@ def test_grade_void_leg_and_loss(monkeypatch, tmp_path):
     r1, r2 = PL.read("D")
     assert r1["result"] == "W" and abs(float(r1["flat_u"]) - 1.8 * 1.25) < 1e-6   # B void: A alone at +180, boosted
     assert r2["result"] == "L"
+
+
+def test_pick_by_leg_number(monkeypatch, tmp_path):
+    import json
+    a, b = _leg("A", "g1", 180, 1 / 2.78), _leg("B", "g2", 142, 1 / 2.40)
+    monkeypatch.setattr(PL, "_ledger", lambda: str(tmp_path / "p.csv"))
+    monkeypatch.setattr(PL, "_view_path", lambda d: str(tmp_path / "v.json"))
+    json.dump({"boost": 0.25, "legs": [a, b], "parlays": []}, open(tmp_path / "v.json", "w"))
+    r = PL.pick("D", ["1", "2"], now="t")
+    assert r["odds"] == 578 and abs(r["ev_boost"] - 0.232) < 0.002
+    assert PL.read("D")[0]["key"].startswith("PICK: ")
+    PL.pick("D", ["2", "1"], now="t")
+    assert len(PL.read("D")) == 1                                  # same legs: logged once
+    assert any("Your picks" in ln for ln in PL.note_lines("D"))
