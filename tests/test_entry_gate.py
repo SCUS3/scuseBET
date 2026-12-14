@@ -103,3 +103,24 @@ def test_pending_row_is_held_on_tonights_list(monkeypatch, tmp_path):
     monkeypatch.setattr(SS, "score", lambda row, **k: {"score": 60.0, "tier": "C", "parts": {}, "flags": []})
     out = T.build(D)
     assert out[0]["stake"] == 0 and out[0]["held"].startswith("pending score")
+
+
+def test_missing_parts_stored_as_null_from_v25(monkeypatch):
+    import json
+    monkeypatch.setattr(SS, "score", lambda row, **k: {"score": 45.0, "tier": "paper", "parts": {}, "flags": [],
+                                                      "fractions": {"dvp": 0.3, "form": 0.4, "edge": 0.5},
+                                                      "missing": ["form"]})
+    monkeypatch.setattr(SS, "board_has", lambda d, p: True)
+    r = {"date": D, "player": "A", "tip": "2099-01-03T01:00:00Z", "rule_version": "v2.5"}
+    assert SS.freeze_when_ready(r) == "frozen"
+    fr = json.loads(r["score_fracs"])
+    assert fr["form"] is None and fr["dvp"] == 0.3                       # missing form = null; a real neutral DvP stays 0.3
+    r = {"date": D, "player": "A", "tip": "2099-01-03T01:00:00Z", "rule_version": "v2.4"}
+    SS.freeze_when_ready(r)
+    assert json.loads(r["score_fracs"])["form"] == 0.4                    # earlier versions unchanged
+
+
+def test_v25_gate_and_tier_d():
+    assert L.stake_min("v2.5") == 40 and L.stake_min("v2.4") == 50 and L.stake_min("v2.3") == 50
+    assert SS.tier(45, "v2.5") == "D" and SS.tier(45, "v2.4") == "paper" and SS.tier(45) == "paper"
+    assert SS.tier(39.9, "v2.5") == "paper" and SS.tier(55, "v2.5") == "C"

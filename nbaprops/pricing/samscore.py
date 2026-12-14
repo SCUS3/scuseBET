@@ -433,8 +433,16 @@ def freeze_when_ready(row, now=None) -> str:
     was = row.get("score_tier") == PENDING
     row.update(score_entry=s["score"], score_tier=s["tier"], score_parts=json.dumps(s["parts"], separators=(",", ":")),
                score_flags=", ".join(s["flags"] + ([f"scored after pending at {_utc_now()}"] if was else [])),
-               score_fracs=json.dumps({k: round(v, 4) for k, v in s["fractions"].items()}, separators=(",", ":")))
+               score_fracs=json.dumps(fracs_for_store(row, s), separators=(",", ":")))
     return "frozen"
+
+
+def fracs_for_store(row, s):
+    """Entry fractions as stored. From v2.5 a part whose data was missing is stored as null, so a missing DvP / form is
+    told apart from a real neutral value (DvP 11-20 = 0.3); the score itself still uses the neutral value."""
+    from nbaprops.rules import ledger as L
+    miss = set(s.get("missing") or []) if L.version_at_least(row, "v2.5") else set()
+    return {k: (None if k in miss else round(v, 4)) for k, v in s["fractions"].items()}
 
 
 def _utc_now():
