@@ -222,7 +222,13 @@ def _write(path, rows, fields):
                     r[k] = r.get(src) if src != "oa_fair" else (r.get("oa_fair") or r.get("our_prob"))
                 if r.get("strategy") in SAM_KEYS and r["date"] >= SAM_START and r.get("score_entry") in (None, ""):
                     from nbaprops.pricing import samscore as _ss
-                    _ss.freeze(r)                         # Sam score frozen at logging (score_entry + parts)
+                    if in_version(r, "v2.4"):
+                        _ss.freeze_when_ready(r)          # v2.4: waits for the board + game context ('pending score')
+                    else:
+                        _ss.freeze(r)                     # Sam score frozen at logging (score_entry + parts)
+            elif r.get("score_tier") == "pending" and r.get("score_entry") in (None, "") and in_version(r, "v2.4"):
+                from nbaprops.pricing import samscore as _ss
+                _ss.freeze_when_ready(r)                  # retried on every write until the data is in (then frozen once)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore")

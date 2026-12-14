@@ -160,6 +160,15 @@ score" strategy, the 11/22 legacy halftime reversal flags, and every v1 BET. Sho
 - **Live +EV** (research, flat 1u): every in-game +EV paste row, each prop once at its first +EV paste.
 - **10%+ EV** stays research, never staked. **Reddit** picks paused (no app).
 
+## Rules v2.4 (rows logged from 12/14 after the change; earlier 12/14 rows keep v2.3)
+
+- **Gate on the entry score**: the under-50 gate and tiers use the Sam score frozen at entry, not the latest one.
+- **Re-entry**: a paper prop that later scores 50+ is logged as a NEW entry at that time and FanDuel's price, only if it
+  still has an edge there; the old entry stays paper.
+- **Alt rungs with DvP hurting the side** are paper (as Longshots).
+- **Pending score**: the entry score waits until the board lists the player and the game's spread and total are in, then is
+  computed once and frozen; a prop still pending at tip is never scored (paper).
+
 ## Rules v2.3 (from the 12/05 slate)
 
 Same staked rules as v2.2; its own record so the new Sam score is judged only on slates it ranked.

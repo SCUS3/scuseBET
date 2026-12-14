@@ -382,7 +382,9 @@ def build(date: str, led: list[dict] | None = None, now=None, _again=True) -> li
                 elif past and x["score_entry"] is not None:     # no saved decision: the score frozen at logging
                     x["score"], x["tier"] = x["score_entry"], SS.tier(x["score_entry"])
                 fz = x["score_entry"]                           # owner, 12/14: the gate uses the score frozen at entry
-                if fz is not None and date >= GATE_ON_ENTRY_FROM:
+                if fz is None and best.get("score_tier") == "pending" and not x["held"]:
+                    x["held"] = "pending score: " + (best.get("score_flags") or "").replace("pending score: ", "") + " not in yet"
+                elif fz is not None and date >= GATE_ON_ENTRY_FROM:
                     if SS.tier(fz) == "paper" and not x["held"] and gate:
                         x["held"] = f"Bench: Sam at entry {fz:g} (under 50; now {x['score']:g})"
                     if (open_now and not past and SS.tier(fz) == "paper" and s["score"] >= 50 and not x.get("reentry")

@@ -79,3 +79,25 @@ def test_alt_rung_with_red_dvp_is_paper(monkeypatch, tmp_path):
     _setup(monkeypatch, tmp_path, lambda: [_x(**{"from": "Alt BET", "dvp_tag": "hurts"}, best={"score_entry": "52"})])
     out = T.build(D)
     assert out[0]["stake"] == 0 and out[0]["held"] == "paper: alt rung, DvP hurts the side"
+
+
+def test_entry_score_pending_until_board_and_context(monkeypatch):
+    calls = {"missing": ["script", "total"], "board": False}
+    monkeypatch.setattr(SS, "score", lambda row, **k: {"score": 55.0, "tier": "C", "parts": {}, "fractions": {}, "flags": [],
+                                                      "missing": list(calls["missing"])})
+    monkeypatch.setattr(SS, "board_has", lambda d, p: calls["board"])
+    r = {"date": D, "player": "A", "tip": "2099-01-03T01:00:00Z"}
+    assert SS.freeze_when_ready(r) == "pending" and r["score_tier"] == "pending" and "score_entry" not in r
+    assert "board" in r["score_flags"] and "script" in r["score_flags"]
+    calls.update(board=True, missing=[])
+    assert SS.freeze_when_ready(r) == "frozen" and r["score_entry"] == 55.0 and "scored after pending" in r["score_flags"]
+    r2 = {"date": "2000-01-01", "player": "A", "tip": "2000-01-02T01:00:00Z", "score_tier": "pending"}
+    assert SS.freeze_when_ready(r2) == "pending" and "score_entry" not in r2   # tipped while pending: never scored
+
+
+def test_pending_row_is_held_on_tonights_list(monkeypatch, tmp_path):
+    _setup(monkeypatch, tmp_path, lambda: [_x(best={"score_entry": "", "score_tier": "pending",
+                                                   "score_flags": "pending score: board, script"}, score_entry=None)])
+    monkeypatch.setattr(SS, "score", lambda row, **k: {"score": 60.0, "tier": "C", "parts": {}, "flags": []})
+    out = T.build(D)
+    assert out[0]["stake"] == 0 and out[0]["held"].startswith("pending score")

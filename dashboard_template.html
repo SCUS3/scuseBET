@@ -324,9 +324,15 @@ footer .brandline { font-family: var(--display); font-size: 16px; letter-spacing
 @media (prefers-reduced-motion: no-preference) {
   .bar i { transition: width 0.3s ease; }
 }
+.livebar { display: block; margin: 8px 0 4px; padding: 10px 12px; border-radius: var(--radius); background: var(--surface-2);
+  color: var(--text); font-size: 13px; line-height: 1.5; text-decoration: none; }
+.livebar strong { color: inherit; }
+.livebar span { text-decoration: underline; }
 </style>
 
 <div class="wrap">
+  <a class="livebar" href="https://scusebet.github.io/" target="_blank" rel="noopener"><strong>Live board:</strong>
+    <span>scusebet.github.io</span>. Scheduled runs update that site. This page updates only when I ask.</a>
   <nav class="nav" aria-label="ScuseBET">
     <div class="nav-left">
       <button type="button" class="nav-btn" id="menu-btn" aria-expanded="false" aria-controls="menu">

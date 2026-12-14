@@ -363,6 +363,7 @@ def score(row, **kw) -> dict:
     s = total(feat, active_weights())
     flags = (["partial data"] if len([m for m in feat["missing"] if m in ("bp", "dvp", "form", "role")]) >= 2 else []) + feat["penalties"]
     return {"score": s, "tier": tier(s), "parts": points(feat, active_weights()), "fractions": feat["parts"],
+            "missing": list(feat["missing"]),
             "penalties": feat["penalties"], "flags": flags, "move": feat["move"]}
 
 
@@ -387,6 +388,52 @@ def freeze(row) -> None:
     row.update(score_entry=s["score"], score_tier=s["tier"], score_parts=json.dumps(s["parts"], separators=(",", ":")),
                score_flags=", ".join(s["flags"]),
                score_fracs=json.dumps({k: round(v, 4) for k, v in s["fractions"].items()}, separators=(",", ":")))
+
+
+PENDING = "pending"
+_BOARD: dict = {}
+
+
+def board_has(date, player) -> bool:
+    """Today's board CSV exists and lists the player (projections in)."""
+    p = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), f"bp_props_{date}.csv")
+    try:
+        mt = os.path.getmtime(p)
+    except OSError:
+        return False
+    if _BOARD.get(date, (None,))[0] != mt:
+        try:
+            _BOARD[date] = (mt, {norm(r["player"]) for r in csv.DictReader(open(p)) if r.get("bp_proj") not in (None, "")})
+        except OSError:
+            return False
+    return norm(player) in _BOARD[date][1]
+
+
+def freeze_when_ready(row, now=None) -> str:
+    """v2.4 (owner, 12/14): compute the entry score only once the board lists the player and the game's spread and total
+    are in; until then mark the row 'pending score'. -> 'frozen' / 'pending' / 'error'. Never scores after tip."""
+    from nbaprops.rules import tipoff as T
+    try:
+        s = score(row)
+    except Exception:  # noqa: BLE001
+        return "error"
+    ready = board_has(row.get("date"), row.get("player")) and not ({"script", "total"} & set(s.get("missing") or []))
+    if not ready:
+        row.update(score_tier=PENDING, score_flags="pending score: " + ", ".join(
+            (["board"] if not board_has(row.get("date"), row.get("player")) else []) + [m for m in s.get("missing") or [] if m in ("script", "total")]))
+        return "pending"
+    if row.get("tip") and not T.is_open(row["tip"], now=now):
+        return "pending"                                   # tipped while pending: never scored (stays paper)
+    was = row.get("score_tier") == PENDING
+    row.update(score_entry=s["score"], score_tier=s["tier"], score_parts=json.dumps(s["parts"], separators=(",", ":")),
+               score_flags=", ".join(s["flags"] + ([f"scored after pending at {_utc_now()}"] if was else [])),
+               score_fracs=json.dumps({k: round(v, 4) for k, v in s["fractions"].items()}, separators=(",", ":")))
+    return "frozen"
+
+
+def _utc_now():
+    import datetime as dt
+    return dt.datetime.now(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def weights_on(date):

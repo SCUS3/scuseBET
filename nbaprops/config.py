@@ -5,8 +5,12 @@ import os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # ---------------------------------------------------------------- rule versions (see RECORDS.md)
-RULE_VERSIONS = [("v1", "0000-00-00"), ("v2", "2026-11-24"), ("v2.1", "2026-11-24"), ("v2.2", "2026-11-28"), ("v2.3", "2026-12-05")]   # v2.x rows count in the v2 views   # a rule change adds a line here and in RECORDS.md
-RULE_NOTES = {                  # what each version's staked rules are (RECORDS.md has the full text)
+RULE_VERSIONS = [("v1", "0000-00-00"), ("v2", "2026-11-24"), ("v2.1", "2026-11-24"), ("v2.2", "2026-11-28"), ("v2.3", "2026-12-05"), ("v2.4", "2026-12-14")]   # v2.x rows count in the v2 views   # a rule change adds a line here and in RECORDS.md
+RULE_NOTES = {
+    "v2.4": "From 12/14 (rows logged after the change; earlier 12/14 rows keep v2.3): the under-50 gate uses the Sam score "
+            "frozen at entry; a paper prop that later scores 50+ is logged again as a NEW entry at that time and FanDuel's "
+            "price; an alt rung with DvP hurting its side is paper; the entry score waits ('pending score') until the board "
+            "has the player and the game's spread and total are in, then is computed once and frozen.",                  # what each version's staked rules are (RECORDS.md has the full text)
     "v2.3": "From 12/05: under-50 Sam score = paper (no stake) on every slate (through 12/04 v2.2 staked them until 200 graded scored props; Dec 4 stakes, incl. Embiid's 0.50u, stay as staked); live rows need 30 graded forward live qualifiers; 13-part Sam score (price band neutral until 100 graded per bucket; parts move off hand-set only when "
             "their 90% CI excludes 0); live rows staked only while their qualifying record has 30+ graded props; same staked rules "
             "as v2.2. Its own record, so the new score is judged on its own slates.",
