@@ -57,6 +57,11 @@ def run(date: str) -> dict:
     out["2 of 3"] = T23.log(date, cno, ua)
     from nbaprops.rules import steam as ST
     out["Steam"] = ST.log(date, cno, ua)
+    try:                                                       # Parlay candidates (owner, 12/14): boosted FanDuel parlays
+        from nbaprops.rules import parlay as PL
+        out["Parlays"] = PL.scan(date, cno, ua)
+    except Exception:  # noqa: BLE001
+        pass
     return {k: v for k, v in out.items() if v}
 
 

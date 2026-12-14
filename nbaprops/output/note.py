@@ -66,7 +66,7 @@ def md_table(cols: list[tuple[str, str]], rows: list[list[str]]) -> list[str]:
 # Numbered note sections, most tailored (fewest, strictest) first down to the broadest research list.
 # Matched by the heading text after "## N. "; each is renumbered 1..n in this order.
 SECTION_ORDER = ["Triple green", "Top 10 by your score", "CNO screener", "Unabated +EV & the Projection Model agrees", "2 of 3",
-                 "Steam", "All +EV tonight", "Near misses to your rule", "Ladder candidates", "Longshots", "Proven posters today", "Top 10 by projection gap"]
+                 "Steam", "All +EV tonight", "Near misses to your rule", "Ladder candidates", "Longshots", "Parlay candidates", "Proven posters today", "Top 10 by projection gap"]
 SECTION_TITLES = {"Top 10 by your score": "Your rule: CNO +EV + Projection Model agrees"}
 
 
@@ -714,6 +714,14 @@ def write_top_by_market(rows: list[dict], date: str, n: int = 10, kelly_note: st
         _ls[0] = "## 0. Longshots"
         k = next(i for i, ln in enumerate(lines) if ln.startswith("## ") and "Top 10 by projection gap" in ln)
         lines = lines[:k] + _ls + lines[k:]
+    except Exception:  # noqa: BLE001
+        pass
+    try:                                               # Parlay candidates right after Longshots (owner, 12/14)
+        from nbaprops.rules import parlay as _PL
+        _pl = _PL.note_lines(date)
+        _pl[0] = "## 0. Parlay candidates"
+        k = next(i for i, ln in enumerate(lines) if ln.startswith("## ") and "Top 10 by projection gap" in ln)
+        lines = lines[:k] + _pl + lines[k:]
     except Exception:  # noqa: BLE001
         pass
     lines = order_sections(lines)
