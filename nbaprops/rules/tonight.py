@@ -13,6 +13,7 @@ from nbaprops.sources.rotowire import norm
 
 SOURCES = {"bet_agree": "BET", "bet_only": "BET", "alt_mkt": "Alt BET", "alt_proj": "Alt BET", "my_rule": "Your rule",
            "triple": "Triple green", "cno_scr": "CNO screener"}
+GATE_ON_ENTRY_FROM = "2026-12-14"                       # owner, 12/14: under-50 gate on the Sam score frozen at entry
 V22 = "2026-11-28"                                      # v2.2: CNO screener in, Triple green out (merged into Your rule)
 
 
@@ -62,7 +63,9 @@ def candidates(date: str, led: list[dict] | None = None) -> list[dict]:
     key = V.game_resolver(rows)
     out = []
     for g in groups.values():
-        best = max(g, key=lambda r: L._num(r["kelly_u"]))
+        pool = [r for r in g if r.get("reentry")] or g          # a re-entry (Sam 50+ later) replaces the paper entry
+        best = max(pool, key=lambda r: (r.get("pulled_at") or "", L._num(r["kelly_u"]))) if pool is not g else \
+            max(g, key=lambda r: L._num(r["kelly_u"]))
         recs = sorted({SOURCES[r["strategy"]] for r in g}, key=["BET", "Alt BET", "Your rule", "CNO screener", "Triple green"].index)
         ev = L._num(best.get("entry_ev") or best.get("oa_ev"))
         last = max([t for t in (best.get("entry_at") or best.get("pulled_at"), best.get("latest_at")) if t] or [""])
@@ -76,7 +79,7 @@ def candidates(date: str, led: list[dict] | None = None) -> list[dict]:
                     "stake_raw": L._num(best["kelly_u"]), "stake": L._num(best["kelly_u"]), "records": recs,
                     "from": SOURCES[best["strategy"]], "tip": best.get("tip"), "event_id": best.get("event_id"),
                     "game": key(best), "flags": "no CNO check" if any(r.get("cno_flag") for r in g if r["strategy"] in ("bet_agree", "bet_only")) else "",
-                    "held": "", "case": "", "rows": g})
+                    "held": "", "case": "", "rows": g, "reentry": bool(best.get("reentry")), "best": best})
     return out
 
 
@@ -256,7 +259,33 @@ def _strength(x, other):
     return ((x.get("ev") or 0) > (other.get("ev") or 0)) + bool(x.get("bp_agrees")) + (x.get("dvp_tag") == "helps")
 
 
-def build(date: str, led: list[dict] | None = None, now=None) -> list[dict]:
+def reentry_row(x, s_now, now_iso):
+    """A new ledger entry for a paper prop whose Sam score is now 50+: logged at this time and FanDuel's latest price
+    (owner, 12/14). None if there's no current price / fair or no edge at the current price."""
+    from nbaprops.app import value as V
+    b = x["best"]
+    price, fair = L._num(b.get("latest_price")), L._num(b.get("latest_fair"))
+    if price is None or fair is None:
+        return None
+    d = 1 + (price / 100 if price > 0 else 100 / -price)
+    k = (fair * d - 1) / (d - 1) / 4 * 100
+    if k <= 0:
+        return None
+    cap = C.ALT_CAP if b["strategy"].startswith("alt_") else V.bet_cap()[0]
+    keep = {k_: b.get(k_) for k_ in ("date", "tip", "strategy", "player", "team", "market", "side", "line", "event_id",
+                                     "fair_src", "proj_tag", "proj_note", "bp_proj_raw", "bp_proj_cal", "dvp_tag", "dvp",
+                                     "rule_version", "src_names", "exch_led")}
+    ev = fair * d - 1
+    return dict(keep, pulled_at=now_iso, odds=price, oa_fair=fair, oa_ev=round(ev, 4), our_prob=fair, nv_prob=fair,
+                sources=b.get("latest_sources") or b.get("entry_sources") or b.get("sources"),
+                kelly_u=round(min(k, cap), 2), entry_at=now_iso, entry_fd_line=b.get("latest_fd_line") or b.get("line"),
+                entry_price=price, entry_fair=fair, entry_ev=round(ev, 4),
+                entry_sources=b.get("latest_sources") or b.get("entry_sources") or b.get("sources"),
+                score_entry=s_now["score"], score_tier=s_now["tier"], reentry="1",
+                cap_note=f"re-entry: Sam {s_now['score']:g} at {now_iso} (paper entry Sam {x['score_entry']:g})")
+
+
+def build(date: str, led: list[dict] | None = None, now=None, _again=True) -> list[dict]:
     """Every candidate prop, biggest stake first; held-out props keep stake 0 and a 'held' reason (outlier EV, both
     sides +EV, re-checked other side). Order: sanity gate -> both-sides resolution -> per-player/per-game caps ->
     nightly cap (NIGHT_CAP, proportional). Reads the ledger and the conflicts file only (no API calls)."""
@@ -286,6 +315,9 @@ def build(date: str, led: list[dict] | None = None, now=None) -> list[dict]:
             continue
         if outlier(x, now):
             x["held"] = f"check: outlier EV ({100 * x['ev']:.1f}%, {x['sources']} sources)"
+            continue
+        if x.get("from") == "Alt BET" and x.get("dvp_tag") == "hurts":     # owner, 12/14: like Longshots
+            x["held"] = "paper: alt rung, DvP hurts the side"
     both, contra = CF.find(out)
     st = CF.load(date)
     for o, u in both:
@@ -324,6 +356,7 @@ def build(date: str, led: list[dict] | None = None, now=None) -> list[dict]:
         if not past:
             dec["_gate"] = sam_gate_on(date)                # frozen with the night's decisions (past nights keep theirs)
         gate = bool(dec.get("_gate", date < V22 or sam_gate_on(date)))
+        new_rows = []
         for x in out:
             if x.get("live"):                          # live rows: the live Sam score (frozen once the paste is in)
                 from nbaprops.rules import livepastes as LP
@@ -332,7 +365,7 @@ def build(date: str, led: list[dict] | None = None, now=None) -> list[dict]:
                 if tr == "paper" and not x["held"] and gate:
                     x["held"] = f"Bench: live Sam score {sc:g} (under 50)"
                 continue
-            best = max(x["rows"], key=lambda r: L._num(r["kelly_u"]))
+            best = x.get("best") or max(x["rows"], key=lambda r: L._num(r["kelly_u"]))
             try:
                 s = SS.score(best, latest=True, unverified=x["case"] == "unverified", ctx=ctx)
             except Exception:  # noqa: BLE001
@@ -348,8 +381,23 @@ def build(date: str, led: list[dict] | None = None, now=None) -> list[dict]:
                     x["score"], x["tier"] = dec[kd], SS.tier(dec[kd])
                 elif past and x["score_entry"] is not None:     # no saved decision: the score frozen at logging
                     x["score"], x["tier"] = x["score_entry"], SS.tier(x["score_entry"])
-                if x["tier"] == "paper" and not x["held"] and gate:
+                fz = x["score_entry"]                           # owner, 12/14: the gate uses the score frozen at entry
+                if fz is not None and date >= GATE_ON_ENTRY_FROM:
+                    if SS.tier(fz) == "paper" and not x["held"] and gate:
+                        x["held"] = f"Bench: Sam at entry {fz:g} (under 50; now {x['score']:g})"
+                    if (open_now and not past and SS.tier(fz) == "paper" and s["score"] >= 50 and not x.get("reentry")
+                            and _again):
+                        r_new = reentry_row(x, s, L.utc_now())
+                        if r_new:
+                            new_rows.append(r_new)
+                elif x["tier"] == "paper" and not x["held"] and gate:
                     x["held"] = f"Bench: Sam score {x['score']:g} (under 50)"
+        if new_rows:                                    # log the re-entries, then rebuild once so they replace the paper rows
+            led_all = L._read(L.LEDGER)
+            L._write(L.LEDGER, led_all + new_rows, L.LEDGER_FIELDS)
+            if sam and dec != dec0:
+                save_decisions(date, dec)
+            return build(date, None, now, _again=False)
     if sam and dec != dec0:
         save_decisions(date, dec)
     for o, u in contra:

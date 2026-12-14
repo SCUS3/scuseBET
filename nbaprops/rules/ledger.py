@@ -99,7 +99,9 @@ LEDGER_FIELDS = ["date", "pulled_at", "tip", "strategy", "rank", "player", "team
                  # latest pregame observation (watch scans, open games only); copied to close_* when the game is final
                  "latest_at", "latest_fd_line", "latest_price", "latest_fair", "latest_ev", "latest_mkt_ev", "score_entry", "score_tier", "score_parts", "score_flags", "score_fracs", "src_names", "exch_led",
                  # 12/05 early scans: FanDuel's price time on Unabated, and a hold until re-priced on the next tick
-                 "price_ts", "hold_reprice"]
+                 "price_ts", "hold_reprice",
+                 # 12/14: a prop whose Sam score reached 50+ after a paper entry is logged again at that time and price
+                 "reentry"]
 ENTRY_FROM = {"entry_at": "pulled_at", "entry_fd_line": "line", "entry_price": "odds", "entry_fair": "oa_fair",
               "entry_ev": "oa_ev", "entry_sources": "sources"}
 OA_COMPARE_MIN = 50       # graded picks with both our probability and The Odds API fair probability
