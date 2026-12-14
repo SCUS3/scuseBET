@@ -160,6 +160,15 @@ score" strategy, the 11/22 legacy halftime reversal flags, and every v1 BET. Sho
 - **Live +EV** (research, flat 1u): every in-game +EV paste row, each prop once at its first +EV paste.
 - **10%+ EV** stays research, never staked. **Reddit** picks paused (no app).
 
+## Rules v2.5 (provisional; rows logged from 12/14, 6:42 PM ET)
+
+- **Stake gate at entry Sam 40** (was 50). Display tiers: A 80+, B 65-79, C 50-64, **D 40-49 (staked)**; under 40 = paper.
+  Rows logged under earlier versions keep their own gate (50).
+- **Re-entry**: a paper prop whose current Sam is 40+ and still has an edge at FanDuel's current price (seen in the last
+  60 minutes, ledger or Unabated / CNO store) is logged as a NEW v2.5 entry at that time and price; the old entry stays.
+- **Missing data stored as null** in the entry fractions (DvP, form and the other parts), apart from a real neutral value.
+- **Review trigger**: recheck the cutoff when each band (under 40, 40-49.9, 50+) has 150 graded first entries.
+
 ## Rules v2.4 (rows logged from 12/14 after the change; earlier 12/14 rows keep v2.3)
 
 - **Gate on the entry score**: the under-50 gate and tiers use the Sam score frozen at entry, not the latest one.

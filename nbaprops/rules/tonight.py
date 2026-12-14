@@ -259,12 +259,43 @@ def _strength(x, other):
     return ((x.get("ev") or 0) > (other.get("ev") or 0)) + bool(x.get("bp_agrees")) + (x.get("dvp_tag") == "helps")
 
 
+PRICE_MAX_AGE_MIN = 60
+
+
+def current_price(b, now_iso):
+    """(FanDuel price, fair, at) for a ledger row's prop: the freshest of the ledger's latest_* and today's Unabated / CNO
+    stores, only if seen in the last PRICE_MAX_AGE_MIN minutes; (None, None, None) otherwise."""
+    import datetime as dt
+    import json
+    from nbaprops.app import value as V
+    from nbaprops.rules import screener as S
+    k = f"{b['player']}|{b['market']}|{b['side']}|{float(b['line']):g}"
+    cands = [(b.get("latest_at"), b.get("latest_price"), b.get("latest_fair"))]
+    try:
+        e = json.load(open(V.ua_store_path(b["date"]))).get(k) or {}
+        cands.append((e.get("at"), e.get("price"), e.get("fair")))
+    except (OSError, ValueError):
+        pass
+    e = S.store(b["date"]).get(k) or {}
+    cands.append((e.get("last_seen"), e.get("odds"), e.get("fair")))
+
+    def t(x):
+        return dt.datetime.strptime(str(x)[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=dt.UTC)
+    now = t(now_iso)
+    ok = [(t(a), L._num(p), L._num(f)) for a, p, f in cands if a and L._num(p) is not None and L._num(f) is not None]
+    ok = [c for c in ok if (now - c[0]).total_seconds() <= PRICE_MAX_AGE_MIN * 60]
+    if not ok:
+        return None, None, None
+    a, p, f = max(ok)
+    return p, f, a
+
+
 def reentry_row(x, s_now, now_iso):
     """A new ledger entry for a paper prop whose Sam score is now 50+: logged at this time and FanDuel's latest price
     (owner, 12/14). None if there's no current price / fair or no edge at the current price."""
     from nbaprops.app import value as V
     b = x["best"]
-    price, fair = L._num(b.get("latest_price")), L._num(b.get("latest_fair"))
+    price, fair, at = current_price(b, now_iso)
     if price is None or fair is None:
         return None
     d = 1 + (price / 100 if price > 0 else 100 / -price)
@@ -276,7 +307,7 @@ def reentry_row(x, s_now, now_iso):
                                      "fair_src", "proj_tag", "proj_note", "bp_proj_raw", "bp_proj_cal", "dvp_tag", "dvp",
                                      "rule_version", "src_names", "exch_led")}
     ev = fair * d - 1
-    return dict(keep, pulled_at=now_iso, odds=price, oa_fair=fair, oa_ev=round(ev, 4), our_prob=fair, nv_prob=fair,
+    return dict(keep, rule_version=L.CURRENT_VERSION, pulled_at=now_iso, odds=price, oa_fair=fair, oa_ev=round(ev, 4), our_prob=fair, nv_prob=fair,
                 sources=b.get("latest_sources") or b.get("entry_sources") or b.get("sources"),
                 kelly_u=round(min(k, cap), 2), entry_at=now_iso, entry_fd_line=b.get("latest_fd_line") or b.get("line"),
                 entry_price=price, entry_fair=fair, entry_ev=round(ev, 4),
@@ -385,10 +416,12 @@ def build(date: str, led: list[dict] | None = None, now=None, _again=True) -> li
                 if fz is None and best.get("score_tier") == "pending" and not x["held"]:
                     x["held"] = "pending score: " + (best.get("score_flags") or "").replace("pending score: ", "") + " not in yet"
                 elif fz is not None and date >= GATE_ON_ENTRY_FROM:
-                    if SS.tier(fz) == "paper" and not x["held"] and gate:
-                        x["held"] = f"Bench: Sam at entry {fz:g} (under 50; now {x['score']:g})"
-                    if (open_now and not past and SS.tier(fz) == "paper" and s["score"] >= 50 and not x.get("reentry")
-                            and _again):
+                    smin = L.stake_min(best)                    # v2.5: 40; rows logged under earlier rules: 50
+                    x["tier"] = SS.tier(fz, L.rule_version(best))
+                    if fz < smin and not x["held"] and gate:
+                        x["held"] = f"Bench: Sam at entry {fz:g} (under {smin:g}; now {x['score']:g})"
+                    if (open_now and not past and fz < smin and s["score"] >= L.stake_min(L.CURRENT_VERSION)
+                            and not x.get("reentry") and _again):
                         r_new = reentry_row(x, s, L.utc_now())
                         if r_new:
                             new_rows.append(r_new)

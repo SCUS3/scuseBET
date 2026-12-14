@@ -5,8 +5,14 @@ import os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # ---------------------------------------------------------------- rule versions (see RECORDS.md)
-RULE_VERSIONS = [("v1", "0000-00-00"), ("v2", "2026-11-24"), ("v2.1", "2026-11-24"), ("v2.2", "2026-11-28"), ("v2.3", "2026-12-05"), ("v2.4", "2026-12-14")]   # v2.x rows count in the v2 views   # a rule change adds a line here and in RECORDS.md
+RULE_VERSIONS = [("v1", "0000-00-00"), ("v2", "2026-11-24"), ("v2.1", "2026-11-24"), ("v2.2", "2026-11-28"), ("v2.3", "2026-12-05"), ("v2.4", "2026-12-14"), ("v2.5", "2026-12-14")]   # v2.x rows count in the v2 views   # a rule change adds a line here and in RECORDS.md
+SAM_STAKE_MIN = {"v2.5": 40}   # entry Sam needed for a stake by rule version (earlier versions: 50)
 RULE_NOTES = {
+    "v2.5": "Provisional (12/14, rows logged after the change): the stake gate is entry Sam 40 (was 50). Tiers for display: "
+            "A 80+, B 65-79, C 50-64, D 40-49 (staked); under 40 = paper. Paper props with a current Sam of 40+ that still "
+            "have an edge at FanDuel's current price are logged again as NEW v2.5 entries at that time and price. Missing "
+            "DvP / form (and other parts) are stored as null in the entry fractions, apart from a real neutral value. "
+            "Review the cutoff when each band (under 40, 40-49.9, 50+) has 150 graded first entries.",
     "v2.4": "From 12/14 (rows logged after the change; earlier 12/14 rows keep v2.3): the under-50 gate uses the Sam score "
             "frozen at entry; a paper prop that later scores 50+ is logged again as a NEW entry at that time and FanDuel's "
             "price; an alt rung with DvP hurting its side is paper; the entry score waits ('pending score') until the board "

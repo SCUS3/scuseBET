@@ -144,6 +144,22 @@ def in_version(row_or_version, version: str) -> bool:
 CURRENT_VERSION = RULE_VERSIONS[-1][0]
 
 
+def version_at_least(row_or_version, version: str) -> bool:
+    """v2.5 >= v2.4 etc. (numeric compare of the version parts)."""
+    v = row_or_version if isinstance(row_or_version, str) else rule_version(row_or_version)
+    num = lambda s: tuple(int(x) for x in s.lstrip("v").split("."))  # noqa: E731
+    try:
+        return num(v) >= num(version)
+    except ValueError:
+        return False
+
+
+def stake_min(row_or_version) -> float:
+    """Entry Sam score needed for a stake under a row's rule version (v2.5: 40; earlier: 50)."""
+    v = row_or_version if isinstance(row_or_version, str) else rule_version(row_or_version)
+    return float(next((m for ver, m in sorted(C.SAM_STAKE_MIN.items(), reverse=True) if version_at_least(v, ver)), 50))
+
+
 def rule_version(row: dict) -> str:
     """Rule version of a ledger-style row: its stamped rule_version, else the latest version started by its slate date."""
     if row.get("rule_version"):
@@ -222,11 +238,11 @@ def _write(path, rows, fields):
                     r[k] = r.get(src) if src != "oa_fair" else (r.get("oa_fair") or r.get("our_prob"))
                 if r.get("strategy") in SAM_KEYS and r["date"] >= SAM_START and r.get("score_entry") in (None, ""):
                     from nbaprops.pricing import samscore as _ss
-                    if in_version(r, "v2.4"):
+                    if version_at_least(r, "v2.4"):
                         _ss.freeze_when_ready(r)          # v2.4: waits for the board + game context ('pending score')
                     else:
                         _ss.freeze(r)                     # Sam score frozen at logging (score_entry + parts)
-            elif r.get("score_tier") == "pending" and r.get("score_entry") in (None, "") and in_version(r, "v2.4"):
+            elif r.get("score_tier") == "pending" and r.get("score_entry") in (None, "") and version_at_least(r, "v2.4"):
                 from nbaprops.pricing import samscore as _ss
                 _ss.freeze_when_ready(r)                  # retried on every write until the data is in (then frozen once)
     os.makedirs(os.path.dirname(path), exist_ok=True)

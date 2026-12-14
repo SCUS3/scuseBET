@@ -50,10 +50,16 @@ def label_row(row) -> str:
     return f" | Sam {lab}" if lab else ""
 
 
-def tier(score):
+def tier(score, version=None):
+    """A 80+ / B 65-79 / C 50-64 / paper; from rules v2.5 (pass the row's version) 40-49 = D (staked)."""
     if score is None:
         return ""
-    return next((t for lo, t in C.SAM_TIERS if score >= lo), "paper")
+    t = next((t for lo, t in C.SAM_TIERS if score >= lo), "paper")
+    if t == "paper" and version:
+        from nbaprops.rules import ledger as L
+        if score >= L.stake_min(version) and L.version_at_least(version, "v2.5"):
+            return "D"
+    return t
 
 
 def _num(v):

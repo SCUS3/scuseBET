@@ -10,7 +10,7 @@ D = "2099-01-02"
 
 def _x(**k):
     best = {"date": D, "strategy": "bet_only", "player": "Cam Spencer", "market": "REB", "side": "under", "line": "3.5",
-            "tip": "2099-01-03T01:00:00Z", "latest_price": "120", "latest_fair": "0.5", "latest_fd_line": "3.5",
+            "tip": "2099-01-03T01:00:00Z", "latest_price": "120", "latest_fair": "0.5", "latest_fd_line": "3.5", "latest_at": "2099-01-02T22:50:00Z",
             "sources": "6", "score_entry": "37.2", "kelly_u": "0.88"}
     best.update(k.pop("best", {}))
     x = {"player": "Cam Spencer", "market": "REB", "side": "under", "line": 3.5, "price": 112.0, "ev": 0.079, "sources": 6,
@@ -26,7 +26,9 @@ def test_reentry_row_uses_current_price_and_needs_edge():
     assert r["reentry"] == "1" and r["entry_price"] == 120.0 and r["score_entry"] == 57.6 and r["kelly_u"] > 0
     assert r["entry_at"] == r["pulled_at"] == "2099-01-02T23:00:00Z"
     x = dict(_x(best={"latest_price": "-128", "latest_fair": "0.5121"}), score_entry=37.2)
-    assert T.reentry_row(x, {"score": 57.6, "tier": "B"}, "t") is None          # no edge at FanDuel's current price
+    assert T.reentry_row(x, {"score": 57.6, "tier": "B"}, "2099-01-02T23:00:00Z") is None   # no edge at the current price
+    x = dict(_x(), score_entry=37.2)
+    assert T.reentry_row(x, {"score": 57.6, "tier": "B"}, "2099-01-03T01:00:00Z") is None   # price over 60 min old
 
 
 def _setup(monkeypatch, tmp_path, items, latest=57.6):
