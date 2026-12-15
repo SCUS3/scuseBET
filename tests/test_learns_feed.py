@@ -30,4 +30,8 @@ def test_feed_entries_are_public_safe():
     for e in LF.load():
         for k in ("weights", "versions", "milestones", "results", "fixes", "notes"):
             for t in e.get(k) or []:
-                assert not re.search(r"\$\s?\d|unit_usd|placed|owner", t, re.I), t
+                assert not re.search(r"\$\s?\d|unit_usd|placed|owner|paste|Tonight's bets|Your rule", t, re.I), t
+
+
+def test_public_names_replace_internal_ones():
+    assert LF.public(["Tonight's bets: 4-3", "Your rule: CNO +EV + BP agrees: 0-1"]) == ["The staked list: 4-3", "Sam's rule: 0-1"]

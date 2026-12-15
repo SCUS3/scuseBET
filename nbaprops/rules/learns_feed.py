@@ -22,6 +22,8 @@ from nbaprops.rules import ledger as L
 
 MILESTONES = (50, 100, 150, 200, 300, 500, 1000)
 PRIVATE = re.compile(r"paste|owner|placed|\byou\b|\$|unit_usd|bankroll|dollar", re.I)
+PUBLIC_NAMES = (("Your rule: CNO +EV + BP agrees", "Sam's rule"), ("Tonight's bets", "The staked list"),
+                ("Your rule", "Sam's rule"), ("your rule", "Sam's rule"))
 FIX = re.compile(r"\b(fix|fixed|fixes|bug)\b", re.I)
 
 
@@ -49,6 +51,8 @@ def public(lines):
     out = []
     for t in lines or []:
         t = str(t).strip()
+        for a_, b_ in PUBLIC_NAMES:                     # the site's public names (internal names never published)
+            t = t.replace(a_, b_)
         if not t or PRIVATE.search(t) or "private value" in ST.scrub(t):
             continue
         out.append(t)
