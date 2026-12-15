@@ -6,3 +6,4 @@
 - Dashboard artifact: unattended republish isn't wired (needs a signed-in session); the dashboard links the live site instead.
 - v2.5 stake gate at entry Sam 40 is provisional: review when every band has 150 graded first entries.
 - Projection agreement: Unabated +EV & BP agrees is -17.2u, CLV -0.26% (n 34); BET +EV only is +15.6u, CLV +2.97% (n 32). Review whether projection agreement should stay in your rule and how much weight it gets in the Sam score.
+- Your rule and CNO screener logged 1 prop each in the last 7 nights. Review the screener settings (+2% minimum, 4 books, main lines only) against what pastes are turning up, vs. leaning on the market-only and alt records.

@@ -94,5 +94,472 @@
    "down": 2,
    "avg": -1.4
   }
+ },
+ {
+  "date": "2026-11-28",
+  "n": 243.0,
+  "props": 403,
+  "s": 0.327,
+  "weights": {
+   "edge": 20.2,
+   "quality": 17.0,
+   "bp": 16.7,
+   "dvp": 6.7,
+   "move": 14.5,
+   "role": 11.5,
+   "form": 8.0,
+   "consensus": 5.3,
+   "threes": 0.0
+  },
+  "at": "2026-11-29T09:45:45Z",
+  "rescore": {
+   "n": 51,
+   "changed": 2,
+   "crossed": 2,
+   "up": 0,
+   "down": 2,
+   "avg": -0.7
+  }
+ },
+ {
+  "date": "2026-11-29",
+  "n": 270.0,
+  "props": 431,
+  "s": 0.351,
+  "weights": {
+   "edge": 19.5,
+   "quality": 14.3,
+   "bp": 15.4,
+   "dvp": 6.5,
+   "move": 15.4,
+   "role": 11.8,
+   "form": 10.2,
+   "consensus": 6.9,
+   "threes": 0.0
+  },
+  "at": "2026-11-30T11:01:07Z",
+  "rescore": {
+   "n": 55,
+   "changed": 3,
+   "crossed": 3,
+   "up": 0,
+   "down": 3,
+   "avg": -0.8
+  }
+ },
+ {
+  "date": "2026-11-30",
+  "n": 295.0,
+  "props": 461,
+  "s": 0.371,
+  "weights": {
+   "edge": 18.9,
+   "quality": 13.3,
+   "bp": 16.9,
+   "dvp": 6.3,
+   "move": 15.7,
+   "role": 11.5,
+   "form": 10.1,
+   "consensus": 7.3,
+   "threes": 0.0
+  },
+  "at": "2026-12-01T11:01:05Z",
+  "rescore": {
+   "n": 62,
+   "changed": 3,
+   "crossed": 3,
+   "up": 0,
+   "down": 3,
+   "avg": -1.1
+  }
+ },
+ {
+  "date": "2026-12-01",
+  "n": 340.0,
+  "props": 514,
+  "s": 0.405,
+  "weights": {
+   "edge": 17.9,
+   "quality": 15.2,
+   "bp": 14.8,
+   "dvp": 6.0,
+   "move": 17.7,
+   "role": 14.3,
+   "form": 8.6,
+   "consensus": 5.5,
+   "threes": 0.0
+  },
+  "at": "2026-12-02T10:11:55Z",
+  "rescore": {
+   "n": 75,
+   "changed": 4,
+   "crossed": 4,
+   "up": 1,
+   "down": 3,
+   "avg": -0.1
+  }
+ },
+ {
+  "date": "2026-12-02",
+  "n": 381.0,
+  "props": 562,
+  "s": 0.432,
+  "weights": {
+   "edge": 17.0,
+   "quality": 18.7,
+   "bp": 11.4,
+   "dvp": 5.7,
+   "move": 20.4,
+   "role": 15.4,
+   "form": 8.7,
+   "consensus": 2.8,
+   "threes": 0.0
+  },
+  "at": "2026-12-03T09:48:10Z",
+  "rescore": {
+   "n": 98,
+   "changed": 8,
+   "crossed": 8,
+   "up": 6,
+   "down": 2,
+   "avg": 1.4
+  }
+ },
+ {
+  "date": "2026-12-03",
+  "n": 412.0,
+  "props": 602,
+  "s": 0.452,
+  "weights": {
+   "edge": 16.4,
+   "quality": 17.0,
+   "bp": 11.0,
+   "dvp": 5.5,
+   "move": 17.6,
+   "role": 14.3,
+   "form": 10.7,
+   "consensus": 7.5,
+   "threes": 0.0
+  },
+  "at": "2026-12-04T09:00:18Z",
+  "rescore": {
+   "n": 110,
+   "changed": 4,
+   "crossed": 4,
+   "up": 1,
+   "down": 3,
+   "avg": -0.7
+  }
+ },
+ {
+  "date": "2026-12-04",
+  "n": 438.0,
+  "props": 644,
+  "s": 0.467,
+  "weights": {
+   "edge": 24.0,
+   "quality": 8.0,
+   "bp": 16.0,
+   "dvp": 8.0,
+   "move": 8.0,
+   "role": 8.0,
+   "form": 4.0,
+   "consensus": 4.0,
+   "threes": 0.0,
+   "price": 6.0,
+   "script": 5.0,
+   "minutes": 4.0,
+   "total": 3.0,
+   "rest": 2.0
+  },
+  "at": "2026-12-05T10:02:25Z",
+  "rescore": {
+   "n": 115,
+   "changed": 11,
+   "crossed": 11,
+   "up": 0,
+   "down": 11,
+   "avg": -7.0
+  }
+ },
+ {
+  "date": "2026-12-05",
+  "n": 458.0,
+  "props": 672,
+  "s": 0.478,
+  "weights": {
+   "edge": 24.0,
+   "quality": 8.0,
+   "bp": 16.0,
+   "dvp": 8.0,
+   "move": 8.0,
+   "role": 8.0,
+   "form": 4.0,
+   "consensus": 4.0,
+   "threes": 0.0,
+   "price": 6.0,
+   "script": 5.0,
+   "minutes": 4.0,
+   "total": 3.0,
+   "rest": 2.0
+  },
+  "at": "2026-12-06T09:00:18Z",
+  "rescore": {
+   "n": 137,
+   "changed": 11,
+   "crossed": 11,
+   "up": 0,
+   "down": 11,
+   "avg": -5.9
+  }
+ },
+ {
+  "date": "2026-12-06",
+  "n": 552.0,
+  "props": 811,
+  "s": 0.525,
+  "weights": {
+   "edge": 24.0,
+   "quality": 8.0,
+   "bp": 16.0,
+   "dvp": 8.0,
+   "move": 8.0,
+   "role": 8.0,
+   "form": 4.0,
+   "consensus": 4.0,
+   "threes": 0.0,
+   "price": 6.0,
+   "script": 5.0,
+   "minutes": 4.0,
+   "total": 3.0,
+   "rest": 2.0
+  },
+  "at": "2026-12-07T22:59:55Z",
+  "rescore": {
+   "n": 189,
+   "changed": 11,
+   "crossed": 11,
+   "up": 0,
+   "down": 11,
+   "avg": -4.3
+  }
+ },
+ {
+  "date": "2026-12-07",
+  "n": 584.0,
+  "props": 853,
+  "s": 0.539,
+  "weights": {
+   "edge": 24.0,
+   "quality": 8.0,
+   "bp": 16.0,
+   "dvp": 8.0,
+   "move": 8.0,
+   "role": 8.0,
+   "form": 4.0,
+   "consensus": 4.0,
+   "threes": 0.0,
+   "price": 6.0,
+   "script": 5.0,
+   "minutes": 4.0,
+   "total": 3.0,
+   "rest": 2.0
+  },
+  "at": "2026-12-08T14:02:52Z",
+  "rescore": {
+   "n": 212,
+   "changed": 11,
+   "crossed": 11,
+   "up": 0,
+   "down": 11,
+   "avg": -3.8
+  }
+ },
+ {
+  "date": "2026-12-08",
+  "n": 609.0,
+  "props": 887,
+  "s": 0.549,
+  "weights": {
+   "edge": 24.0,
+   "quality": 8.0,
+   "bp": 16.0,
+   "dvp": 8.0,
+   "move": 8.0,
+   "role": 8.0,
+   "form": 4.0,
+   "consensus": 4.0,
+   "threes": 0.0,
+   "price": 6.0,
+   "script": 5.0,
+   "minutes": 4.0,
+   "total": 3.0,
+   "rest": 2.0
+  },
+  "at": "2026-12-09T11:01:19Z",
+  "rescore": {
+   "n": 217,
+   "changed": 11,
+   "crossed": 11,
+   "up": 0,
+   "down": 11,
+   "avg": -3.7
+  }
+ },
+ {
+  "date": "2026-12-09",
+  "n": 609.0,
+  "props": 887,
+  "s": 0.549,
+  "weights": {
+   "edge": 24.0,
+   "quality": 8.0,
+   "bp": 16.0,
+   "dvp": 8.0,
+   "move": 8.0,
+   "role": 8.0,
+   "form": 4.0,
+   "consensus": 4.0,
+   "threes": 0.0,
+   "price": 6.0,
+   "script": 5.0,
+   "minutes": 4.0,
+   "total": 3.0,
+   "rest": 2.0
+  },
+  "at": "2026-12-10T11:01:04Z",
+  "rescore": {
+   "n": 217,
+   "changed": 11,
+   "crossed": 11,
+   "up": 0,
+   "down": 11,
+   "avg": -3.7
+  }
+ },
+ {
+  "date": "2026-12-10",
+  "n": 609.0,
+  "props": 887,
+  "s": 0.549,
+  "weights": {
+   "edge": 24.0,
+   "quality": 8.0,
+   "bp": 16.0,
+   "dvp": 8.0,
+   "move": 8.0,
+   "role": 8.0,
+   "form": 4.0,
+   "consensus": 4.0,
+   "threes": 0.0,
+   "price": 6.0,
+   "script": 5.0,
+   "minutes": 4.0,
+   "total": 3.0,
+   "rest": 2.0
+  },
+  "at": "2026-12-11T09:09:16Z",
+  "rescore": {
+   "n": 217,
+   "changed": 11,
+   "crossed": 11,
+   "up": 0,
+   "down": 11,
+   "avg": -3.7
+  }
+ },
+ {
+  "date": "2026-12-11",
+  "n": 623.0,
+  "props": 903,
+  "s": 0.555,
+  "weights": {
+   "edge": 24.0,
+   "quality": 8.0,
+   "bp": 16.0,
+   "dvp": 8.0,
+   "move": 8.0,
+   "role": 8.0,
+   "form": 4.0,
+   "consensus": 4.0,
+   "threes": 0.0,
+   "price": 6.0,
+   "script": 5.0,
+   "minutes": 4.0,
+   "total": 3.0,
+   "rest": 2.0
+  },
+  "at": "2026-12-12T11:01:33Z",
+  "rescore": {
+   "n": 224,
+   "changed": 11,
+   "crossed": 11,
+   "up": 0,
+   "down": 11,
+   "avg": -3.6
+  }
+ },
+ {
+  "date": "2026-12-12",
+  "n": 685.0,
+  "props": 999,
+  "s": 0.578,
+  "weights": {
+   "edge": 0.0,
+   "quality": 8.0,
+   "bp": 16.0,
+   "dvp": 8.0,
+   "move": 8.0,
+   "role": 8.0,
+   "form": 28.0,
+   "consensus": 4.0,
+   "threes": 0.0,
+   "price": 6.0,
+   "script": 5.0,
+   "minutes": 4.0,
+   "total": 3.0,
+   "rest": 2.0
+  },
+  "at": "2026-12-13T09:00:32Z",
+  "rescore": {
+   "n": 281,
+   "changed": 33,
+   "crossed": 33,
+   "up": 7,
+   "down": 26,
+   "avg": -6.1
+  }
+ },
+ {
+  "date": "2026-12-13",
+  "n": 750.0,
+  "props": 1104,
+  "s": 0.6,
+  "weights": {
+   "edge": 24.0,
+   "quality": 8.0,
+   "bp": 16.0,
+   "dvp": 8.0,
+   "move": 8.0,
+   "role": 8.0,
+   "form": 4.0,
+   "consensus": 4.0,
+   "threes": 0.0,
+   "price": 6.0,
+   "script": 5.0,
+   "minutes": 4.0,
+   "total": 0.0,
+   "rest": 2.0
+  },
+  "at": "2026-12-14T09:00:35Z",
+  "rescore": {
+   "n": 327,
+   "changed": 25,
+   "crossed": 25,
+   "up": 4,
+   "down": 21,
+   "avg": -2.9
+  },
+  "note": "restored from session output (12/14)"
  }
 ]

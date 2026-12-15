@@ -24,6 +24,7 @@ import sys
 from zoneinfo import ZoneInfo
 
 from nbaprops.config import ROOT as HERE  # noqa: E402
+REAL_HERE = HERE                     # never redirected by the test fixture: the write guard compares against it
 from nbaprops.grading import grade as _grade  # noqa: E402 -- grading moved to nbaprops.grading.grade
 from nbaprops.pricing import devig as _odds  # noqa: E402 -- shared odds math
 # re-exported for existing callers (bp_learn.grade_date, ...)
@@ -226,7 +227,7 @@ def drop_other_slate(rows):
 
 
 def _write(path, rows, fields):
-    if os.environ.get("PYTEST_CURRENT_TEST") and os.path.abspath(path).startswith(os.path.abspath(HERE) + os.sep) \
+    if os.environ.get("PYTEST_CURRENT_TEST") and os.path.abspath(path).startswith(os.path.abspath(REAL_HERE) + os.sep) \
             and "/tests/" not in os.path.abspath(path):
         raise RuntimeError(f"test tried to write real data: {path}")   # fixtures never reach the real ledger
     if os.path.abspath(path) == os.path.abspath(LEDGER):
