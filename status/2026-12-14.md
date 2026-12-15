@@ -1,6 +1,6 @@
 # ScuseBET status: 2026-12-14
 
-_Written Dec 14, 6:47 PM ET after the primary run. Local files only (0 API requests). No dollar amounts, unit size, placed bets or keys._
+_Written Dec 14, 7:11 PM ET after the primary run. Local files only (0 API requests). No dollar amounts, unit size, placed bets or keys._
 
 ## Scheduled runs
 
@@ -12,6 +12,8 @@ _Written Dec 14, 6:47 PM ET after the primary run. Local files only (0 API reque
 | primary | 6:04 PM | 6:28 PM | yes | scrape 1239/1244 (incomplete), 1057 usable; 0 API requests | 1 | 0/25 used today, 487 left | 185 players |
 | scan | 6:24 PM | 6:27 PM | yes | – | 1 | – | – |
 | close | 6:30 PM | 6:33 PM | yes | – | 1 | – | – |
+| scan | 6:59 PM | 7:06 PM | yes | – | 1 | – | – |
+| nightly (grading) | 4:00 AM | 4:01 AM | yes | 0 API requests (free box scores) | 0 | – | – |
 
 CNO screener pastes logged today: 1 (distinct paste times).
 
@@ -19,37 +21,49 @@ CNO screener pastes logged today: 1 (distinct paste times).
 
 | Prop | FD | Entry EV | Entry Sam | Tier | Stake | Rule |
 |---|--:|--:|--:|:-:|--:|---|
+| Aaron Wiggins REB o5.5 | +280 | +6.4% | 53.6 | C | 0.50u | v2.5 |
+| Egor Demin PTS u9.5 | +102 | +4.6% | 49.5 | D | 1.13u | v2.5 |
+| Trae Young REB u2.5 | -125 | +5.0% | 46.9 | D | 1.04u | v2.5 (re-entry) |
 | Aaron Wiggins AST o2.5 | +112 | +3.9% | 47.8 | D | 0.86u | v2.5 (re-entry) |
-| Trae Young REB u2.5 | -125 | +5.0% | 46.9 | D | 1.50u | v2.5 (re-entry) |
+| Lauri Markkanen PTS u17.5 | -104 | +3.7% | 45.2 | D | 0.97u | v2.5 |
+| Trae Young REB o3.5 | +285 | +7.8% | 41.8 | D | 0.33u | v2.5 |
 | Alex Sarr AST o1.5 | +140 | +5.1% | 43.9 | D | 0.91u | v2.5 (re-entry) |
+| Kentavious Caldwell-Pope 3PM o1.5 | +146 | +4.5% | 40.6 | D | 0.78u | v2.5 |
+| Quentin Grimes 3PM o2.5 | +162 | +2.8% | 41.5 | D | 0.43u | v2.5 (re-entry) |
+| Trae Young R+A u10.5 | -102 | +0.8% | 42.1 | D | 0.13u | v2.5 (re-entry) |
 
-Total: 3.27u across 3 props.
+Total: 7.08u across 10 props.
 
-Held (23):
+Held (28):
 
-- Cam Spencer REB u3.5 +112: Bench: Sam at entry 37.2 (under 50; now 57.6)
-- Cam Spencer R+A u11.5 +102: Bench: Sam at entry 37.2 (under 50; now 53.2)
-- Brandin Podziemski REB u4.5 +114: Bench: Sam at entry 35.2 (under 50; now 46.5)
-- Josh Giddey REB o7.5 +172: Bench: Sam at entry 40.6 (under 50; now 46.6)
-- Paul George PTS u22.5 -130: Bench: Sam at entry 36.2 (under 50; now 48)
-- Mikel Brown Jr. PTS o19.5 +280: Bench: Sam at entry 42.5 (under 50; now 37.4)
-- Alperen Sengun PRA u35.5 -112: Bench: Sam at entry 35.9 (under 50; now 35.9)
-- Isaac Okoro P+R u11.5 -118: Bench: Sam at entry 48.3 (under 50; now 46.7)
-- Draymond Green PRA u14.5 +100: Bench: Sam at entry 23.8 (under 50; now 27.3)
-- Ausar Thompson P+R u20.5 -128: Bench: Sam at entry 38.8 (under 50; now 44.4)
-- Kevin Durant AST o5.5 +300: Bench: Sam at entry 44.5 (under 50; now 44.4)
-- Naz Reid PTS o19.5 +215: Bench: Sam at entry 46.4 (under 50; now 44.8)
-- Immanuel Quickley AST o7.5 +144: Bench: Sam at entry 48.5 (under 50; now 50.9)
+- Cam Spencer REB u3.5 +112: entry Sam 37.2 under 50 (v2.3 entry); v2.5 re-entry blocked: no edge at FanDuel's current price (-138, EV -9.1%)
+- Cam Spencer R+A u11.5 +102: entry Sam 37.2 under 50 (v2.3 entry); v2.5 re-entry blocked: no edge at FanDuel's current price (-120, EV -4.6%)
+- Brandin Podziemski REB u4.5 +114: entry Sam 35.2 under 50 (v2.3 entry); v2.5 re-entry blocked: no edge at FanDuel's current price (-113, EV -7.5%)
+- Josh Giddey REB o7.5 +172: entry Sam 40.6 under 50 (v2.3 entry); v2.5 re-entry blocked: no fresh FanDuel price for re-entry (none in the last 60 min)
+- Paul George PTS u22.5 -130: entry Sam 36.2 under 50 (v2.3 entry); v2.5 re-entry blocked: no fresh FanDuel price for re-entry (none in the last 60 min)
+- Mikel Brown Jr. PTS o19.5 +280: entry Sam 42.5 under 50 (v2.3)
+- Alperen Sengun PRA u35.5 -112: entry Sam 35.9 under 50 (v2.3 entry); now 37.4, under 40 for a v2.5 re-entry
+- Isaac Okoro P+R u11.5 -118: entry Sam 48.3 under 50 (v2.3 entry); v2.5 re-entry blocked: no edge at FanDuel's current price (-132, EV -7.3%)
+- Draymond Green PRA u14.5 +100: entry Sam 23.8 under 50 (v2.3 entry); now 28.8, under 40 for a v2.5 re-entry
+- Ausar Thompson P+R u20.5 -128: entry Sam 38.8 under 50 (v2.3)
+- Kevin Durant AST o5.5 +300: entry Sam 44.5 under 50 (v2.3 entry); v2.5 re-entry blocked: no fresh FanDuel price for re-entry (none in the last 60 min)
+- Naz Reid PTS o19.5 +215: entry Sam 46.4 under 50 (v2.3)
+- Immanuel Quickley AST o7.5 +144: entry Sam 48.5 under 50 (v2.3)
 - Norman Powell 3PM u2.5 +172: check: outlier EV (66.3%, 5 sources)
-- Bam Adebayo P+R u28.5 -102: Bench: Sam at entry 30.6 (under 50; now 31.4)
-- Allen Graves REB o7.5 +440: Bench: Sam at entry 18.6 (under 50; now 22.6)
-- Nic Claxton PTS o7.5 +118: Bench: Sam at entry 42.9 (under 50; now 42.9)
-- Alex Sarr PTS o8.5 +124: Bench: Sam at entry 49.1 (under 50; now 49.1)
-- Kyshawn George AST o4.5 +148: Bench: Sam at entry 47.5 (under 50; now 47.5)
+- Bam Adebayo P+R u28.5 -102: entry Sam 30.6 under 50 (v2.3 entry); now 32.1, under 40 for a v2.5 re-entry
+- Allen Graves REB o7.5 +440: entry Sam 18.6 under 50 (v2.3)
+- Nic Claxton PTS o7.5 +118: entry Sam 42.9 under 50 (v2.3 entry); v2.5 re-entry blocked: no fresh FanDuel price for re-entry (none in the last 60 min)
+- Alex Sarr PTS o8.5 +124: entry Sam 49.1 under 50 (v2.3 entry); v2.5 re-entry blocked: no fresh FanDuel price for re-entry (none in the last 60 min)
+- Kyshawn George AST o4.5 +148: entry Sam 47.5 under 50 (v2.3 entry); v2.5 re-entry blocked: no fresh FanDuel price for re-entry (none in the last 60 min)
 - Brandin Podziemski REB o5.5 +186: paper: alt rung, DvP hurts the side
-- Trae Young R+A u10.5 +102: Bench: Sam at entry 39.3 (under 50; now 39.3)
-- Quentin Grimes 3PM o2.5 +162: Bench: Sam at entry 39.9 (under 50; now 39.9)
-- Charles Bassey P+R u16.5 +100: Bench: Sam at entry 33.7 (under 50; now 33.7)
+- Charles Bassey P+R u16.5 +100: entry Sam 33.7 under 50 (v2.3 entry); now 35.3, under 40 for a v2.5 re-entry
+- Joel Embiid PTS o24.5 +230: paper: alt rung, DvP hurts the side
+- Noah Clowney REB o4.5 +122: check: outlier EV (20.2%, 6 sources)
+- Zaccharie Risacher PTS u9.5 +106: check: outlier EV (14.4%, 4 sources)
+- Luguentz Dort REB u2.5 +134: entry Sam 32 under 40 (v2.5)
+- Cedric Coward R+A u10.5 +110: pending score: script, total not in yet
+- Bones Hyland REB u2.5 -102: entry Sam 34.8 under 40 (v2.5)
+- Kevin Porter Jr. PTS o11.5 +104: entry Sam 30.2 under 40 (v2.5)
 
 ## Last night (2026-12-13) by record
 
@@ -57,12 +71,12 @@ Held (23):
 |---|--:|---|--:|--:|---|
 | All +EV (any source, deduped) | 93 | 46-47 | +4.96u | +1.26u | – (0) |
 | Alt, market only | 11 | 4-7 | +1.65u | +0.82u | – (0) |
-| bal | 6 | 2-4 | -2.25u | +0.00u | +0.00% (4) |
+| Top 5 balanced | 6 | 2-4 | -2.25u | +0.00u | +0.00% (4) |
 | BET: +EV + proj agrees | 7 | 5-2 | +2.46u | +1.50u | +2.95% (5) |
 | BET: +EV only | 13 | 6-7 | -0.92u | +3.08u | +0.00% (9) |
 | CrazyNinja +EV | 19 | 11-8 | +2.53u | +4.87u | +0.68% (13) |
-| gap | 6 | 2-4 | -2.35u | +0.00u | -0.75% (4) |
-| learned | 5 | 2-3 | -1.25u | +0.00u | +0.00% (4) |
+| Top 5 projection gap | 6 | 2-4 | -2.35u | +0.00u | -0.75% (4) |
+| Top 5 learned | 5 | 2-3 | -1.25u | +0.00u | +0.00% (4) |
 | Near misses to your rule (not taken, flat 1u) | 1 | 0-1 | -1.00u | +0.00u | – (0) |
 | Steam: +EV and the fair price moving your way (research, flat 1u) | 36 | 20-16 | +4.11u | +0.00u | – (0) |
 | 2 of 3: +EV plus Proj Model or DvP (research, flat 1u) | 23 | 14-9 | +4.20u | +0.00u | – (0) |
@@ -75,32 +89,35 @@ Running totals (v2, counted pre-tip):
 |---|---|--:|--:|---|
 | All +EV (any source, deduped) | 293-336 | +20.83u | +17.63u | +1.06% (127) |
 | Alt, market only | 24-39 | +11.69u | +5.08u | +4.80% (13) |
+| Top 5 balanced | 52-35 | +3.65u | +0.00u | +0.09% (32) |
 | BET: +EV + proj agrees | 11-15 | -4.73u | -7.97u | +0.75% (12) |
 | BET: +EV only | 39-29 | +15.62u | +14.42u | +2.97% (32) |
 | CrazyNinja +EV | 39-37 | +3.53u | +0.56u | +1.64% (34) |
+| Top 5 projection gap | 49-36 | -2.39u | +0.00u | -0.05% (37) |
+| Top 5 learned | 47-32 | +2.40u | +0.00u | +0.03% (36) |
 | Near misses to your rule (not taken, flat 1u) | 33-54 | +3.23u | +0.00u | +4.87% (6) |
 | Steam: +EV and the fair price moving your way (research, flat 1u) | 74-72 | +2.52u | +0.00u | – (0) |
 | 2 of 3: +EV plus Proj Model or DvP (research, flat 1u) | 90-115 | -21.53u | +0.00u | +0.22% (17) |
 | Unabated +EV & BP agrees | 48-61 | -17.24u | -12.82u | -0.26% (34) |
 | Watch list (shortlist, not bet) | 174-143 | -6.54u | +0.00u | +0.04% (76) |
 
-## Record by entry Sam band (first entry per prop, since Nov 24)
+## Record by entry Sam band (first entry per prop, since Nov 24; rows tagged 'weights bug' left out)
 
 | Band | n | W-L | Flat | ROI | CLV (n) |
 |---|--:|---|--:|--:|---|
-| under 40 | 201 | 90-111 | -4.88u | -2.4% | +1.53% (50) |
-| 40-49.9 | 75 | 37-38 | +15.47u | +20.6% | +2.86% (27) |
-| 50+ | 28 | 14-14 | +4.56u | +16.3% | +3.46% (8) |
+| under 40 | 178 | 80-98 | -5.15u | -2.9% | +1.46% (46) |
+| 40-49.9 | 68 | 34-34 | +16.98u | +25.0% | +2.91% (23) |
+| 50+ | 25 | 11-14 | +1.61u | +6.4% | +3.22% (6) |
 
 _Review trigger (v2.5): recheck the stake cutoff when every band has 150 graded first entries._
 
 ## Sam weights vs. the previous night
 
-2026-12-12 -> 2026-12-13: edge 0 -> 24, form 28 -> 4, total 3 -> 0
+2026-12-12 -> 2026-12-13: edge 0 -> 24, form 28 -> 4
 
 ## Commits since the last status file
 
-- 1dea8f2 Daily status file for the advisor chat: status/YYYY-MM-DD.md + LATEST.md after the 6 PM primary run and nightly grading (runs, Tonight's bet
+- cec6d0f Sam weights bug fixed: the nightly rescale traded points between moved parts (12/12: edge 24->0 gave 24 to form 4->28; 12/13: total 3->0)
 
 ## Rule-version changes
 
@@ -113,6 +130,8 @@ _Review trigger (v2.5): recheck the stake cutoff when every band has 150 graded 
 - early: Double-double page 2026-12-14: 10 of 137 players (INCOMPLETE) in 24.2 s.
 - primary: Scrape 2026-12-14: page total 1244, loaded 1239 (INCOMPLETE), 1196 unique rows, 1057 usable props (steals/blocks skipped), 52 scrolls, 608.8 s
 - primary: Double-double page 2026-12-14: stopped (double-double scrape over 8 min); nothing saved.
+- nightly (grading): Traceback (most recent call last):
+- nightly (grading): NameError: name 'adapt_live' is not defined
 
 ## Open decisions waiting on the owner
 
@@ -121,5 +140,7 @@ _Review trigger (v2.5): recheck the stake cutoff when every band has 150 graded 
 - The Odds API fallback (25 credits a day, approved 11/29): keep it, or ask before every credit spend?
 - Dashboard artifact: unattended republish isn't wired (needs a signed-in session); the dashboard links the live site instead.
 - v2.5 stake gate at entry Sam 40 is provisional: review when every band has 150 graded first entries.
+- Projection agreement: Unabated +EV & BP agrees is -17.2u, CLV -0.26% (n 34); BET +EV only is +15.6u, CLV +2.97% (n 32). Review whether projection agreement should stay in your rule and how much weight it gets in the Sam score.
+- Sam weight gate: the nightly adaptation gates on a 90% CI (your 12/04 rule), but the report used to print 95%. At 90%, "total" (3 points) moves to 0 tonight (CI [-1.02, -0.00]). Keep the 90% gate, or gate at 95% so all 13 stay hand-set for now?
 
-<!-- last_commit: 1dea8f2 -->
+<!-- last_commit: cec6d0f -->
