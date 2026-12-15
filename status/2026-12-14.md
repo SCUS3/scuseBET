@@ -1,6 +1,6 @@
 # ScuseBET status: 2026-12-14
 
-_Written Dec 14, 7:30 PM ET after the primary run. Local files only (0 API requests). No dollar amounts, unit size, placed bets or keys._
+_Written Dec 14, 7:42 PM ET after the primary run. Local files only (0 API requests). No dollar amounts, unit size, placed bets or keys._
 
 ## Scheduled runs
 
@@ -40,9 +40,9 @@ Held (28):
 - Cam Spencer R+A u11.5 +102: entry Sam 37.2 under 50 (v2.3 entry); v2.5 re-entry blocked: no edge at FanDuel's current price (-120, EV -4.6%)
 - Brandin Podziemski REB u4.5 +114: entry Sam 35.2 under 50 (v2.3 entry); v2.5 re-entry blocked: no edge at FanDuel's current price (-113, EV -7.5%)
 - Josh Giddey REB o7.5 +172: entry Sam 40.6 under 50 (v2.3 entry); v2.5 re-entry blocked: no fresh FanDuel price for re-entry (none in the last 60 min)
-- Paul George PTS u22.5 -130: entry Sam 36.2 under 50 (v2.3 entry); v2.5 re-entry blocked: no fresh FanDuel price for re-entry (none in the last 60 min)
+- Paul George PTS u22.5 -130: entry Sam 36.2 under 50 (v2.3)
 - Mikel Brown Jr. PTS o19.5 +280: entry Sam 42.5 under 50 (v2.3)
-- Alperen Sengun PRA u35.5 -112: entry Sam 35.9 under 50 (v2.3 entry); now 37.4, under 40 for a v2.5 re-entry
+- Alperen Sengun PRA u35.5 -112: player out (RotoWire)
 - Isaac Okoro P+R u11.5 -118: entry Sam 48.3 under 50 (v2.3 entry); v2.5 re-entry blocked: no edge at FanDuel's current price (-132, EV -7.3%)
 - Draymond Green PRA u14.5 +100: entry Sam 23.8 under 50 (v2.3 entry); now 28.8, under 40 for a v2.5 re-entry
 - Ausar Thompson P+R u20.5 -128: entry Sam 38.8 under 50 (v2.3)
@@ -53,8 +53,8 @@ Held (28):
 - Bam Adebayo P+R u28.5 -102: entry Sam 30.6 under 50 (v2.3 entry); now 32.1, under 40 for a v2.5 re-entry
 - Allen Graves REB o7.5 +440: entry Sam 18.6 under 50 (v2.3)
 - Nic Claxton PTS o7.5 +118: entry Sam 42.9 under 50 (v2.3 entry); v2.5 re-entry blocked: no fresh FanDuel price for re-entry (none in the last 60 min)
-- Alex Sarr PTS o8.5 +124: entry Sam 49.1 under 50 (v2.3 entry); v2.5 re-entry blocked: no fresh FanDuel price for re-entry (none in the last 60 min)
-- Kyshawn George AST o4.5 +148: entry Sam 47.5 under 50 (v2.3 entry); v2.5 re-entry blocked: no fresh FanDuel price for re-entry (none in the last 60 min)
+- Alex Sarr PTS o8.5 +124: entry Sam 49.1 under 50 (v2.3)
+- Kyshawn George AST o4.5 +148: entry Sam 47.5 under 50 (v2.3)
 - Brandin Podziemski REB o5.5 +186: paper: alt rung, DvP hurts the side
 - Charles Bassey P+R u16.5 +100: entry Sam 33.7 under 50 (v2.3 entry); now 35.3, under 40 for a v2.5 re-entry
 - Joel Embiid PTS o24.5 +230: paper: alt rung, DvP hurts the side
@@ -130,7 +130,7 @@ _Review trigger (v2.5): recheck the stake cutoff when every band has 150 graded 
 
 ## Commits since the last status file
 
-- 98a0156 Tests run on a tmp copy of all data: an autouse fixture redirects every module-level path under the repo (ledger, history/, weights, live we
+- ff866ef Daily learns feed: after nightly grading, a public-safe entry per night (results, weight moves, rule versions, milestones, fixes, notes) on 
 
 ## Rule-version changes
 
@@ -146,6 +146,25 @@ _Review trigger (v2.5): recheck the stake cutoff when every band has 150 graded 
 - nightly (grading): Traceback (most recent call last):
 - nightly (grading): NameError: name 'adapt_live' is not defined
 
+## Daily learns (2026-12-13)
+
+- Results: Tonight's bets: 4-3, +1.41u ¼K
+- Results: Alt, market only: 4-7, +1.65u flat
+- Results: BET: +EV + proj agrees: 5-2, +2.46u flat
+- Results: BET: +EV only: 6-7, -0.92u flat
+- Results: CrazyNinja +EV: 11-8, +2.53u flat
+- Results: Unabated +EV & BP agrees: 12-6, +4.80u flat
+- Weights: Market edge 0 → 24
+- Weights: Form 28 → 4
+- Weights: Game total 3 → 0
+- Rules: Rules v2.4 from 2026-12-14: the under-50 gate uses the Sam score frozen at entry; a paper prop that later scores 50+ is logged again as a NEW entry at that time and FanDuel's price; an alt rung…
+- Rules: Rules v2.5 from 2026-12-14: Provisional (12/14, rows logged after the change): the stake gate is entry Sam 40 (was 50). Tiers for display: A 80+, B 65-79, C 50-64, D 40-49 (staked); under 40 =…
+- Milestones: BET: +EV only reached 100 graded picks
+- Milestones: Unabated +EV & BP agrees reached 100 graded picks
+- Fixed: Ledger stores one spelling per player per slate
+- Fixed: Sam weights bug fixed
+- Notes: The Game total 3 → 0 move came from the same weight bug; hand-set weights restored on 12/14.
+
 ## Open decisions waiting on the owner
 
 - Parlay pick cap after 30 graded parlays: keep 0.25u, or the rule as set (¼K capped at the boost's max if average CLV > 0)?
@@ -156,4 +175,4 @@ _Review trigger (v2.5): recheck the stake cutoff when every band has 150 graded 
 - Projection agreement: Unabated +EV & BP agrees is -17.2u, CLV -0.26% (n 34); BET +EV only is +15.6u, CLV +2.97% (n 32). Review whether projection agreement should stay in your rule and how much weight it gets in the Sam score.
 - Your rule and CNO screener logged 1 prop each in the last 7 nights. Review the screener settings (+2% minimum, 4 books, main lines only) against what pastes are turning up, vs. leaning on the market-only and alt records.
 
-<!-- last_commit: 98a0156 -->
+<!-- last_commit: ff866ef -->
