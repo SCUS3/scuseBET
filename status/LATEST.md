@@ -1,6 +1,6 @@
 # ScuseBET status: 2026-12-14
 
-_Written Dec 14, 7:11 PM ET after the primary run. Local files only (0 API requests). No dollar amounts, unit size, placed bets or keys._
+_Written Dec 14, 7:19 PM ET after the primary run. Local files only (0 API requests). No dollar amounts, unit size, placed bets or keys._
 
 ## Scheduled runs
 
@@ -71,35 +71,48 @@ Held (28):
 |---|--:|---|--:|--:|---|
 | All +EV (any source, deduped) | 93 | 46-47 | +4.96u | +1.26u | – (0) |
 | Alt, market only | 11 | 4-7 | +1.65u | +0.82u | – (0) |
-| Top 5 balanced | 6 | 2-4 | -2.25u | +0.00u | +0.00% (4) |
-| BET: +EV + proj agrees | 7 | 5-2 | +2.46u | +1.50u | +2.95% (5) |
-| BET: +EV only | 13 | 6-7 | -0.92u | +3.08u | +0.00% (9) |
-| CrazyNinja +EV | 19 | 11-8 | +2.53u | +4.87u | +0.68% (13) |
-| Top 5 projection gap | 6 | 2-4 | -2.35u | +0.00u | -0.75% (4) |
-| Top 5 learned | 5 | 2-3 | -1.25u | +0.00u | +0.00% (4) |
+| Top 5 balanced | 6 | 2-4 | -2.25u | +0.00u | +0.00% (4) low coverage |
+| BET: +EV + proj agrees | 7 | 5-2 | +2.46u | +1.50u | +2.95% (5) low coverage |
+| BET: +EV only | 13 | 6-7 | -0.92u | +3.08u | +0.00% (9) low coverage |
+| CrazyNinja +EV | 19 | 11-8 | +2.53u | +4.87u | +0.68% (13) low coverage |
+| Top 5 projection gap | 6 | 2-4 | -2.35u | +0.00u | -0.75% (4) low coverage |
+| Top 5 learned | 5 | 2-3 | -1.25u | +0.00u | +0.00% (4) low coverage |
 | Near misses to your rule (not taken, flat 1u) | 1 | 0-1 | -1.00u | +0.00u | – (0) |
 | Steam: +EV and the fair price moving your way (research, flat 1u) | 36 | 20-16 | +4.11u | +0.00u | – (0) |
 | 2 of 3: +EV plus Proj Model or DvP (research, flat 1u) | 23 | 14-9 | +4.20u | +0.00u | – (0) |
-| Unabated +EV & BP agrees | 18 | 12-6 | +4.80u | +1.99u | +0.00% (1) |
-| Watch list (shortlist, not bet) | 40 | 27-13 | +8.38u | +0.00u | +0.00% (13) |
+| Unabated +EV & BP agrees | 18 | 12-6 | +4.80u | +1.99u | +0.00% (1) low coverage |
+| Watch list (shortlist, not bet) | 40 | 27-13 | +8.38u | +0.00u | +0.00% (13) low coverage |
 
 Running totals (v2, counted pre-tip):
 
 | Record | W-L | Flat | ¼K | CLV (n) |
 |---|---|--:|--:|---|
-| All +EV (any source, deduped) | 293-336 | +20.83u | +17.63u | +1.06% (127) |
-| Alt, market only | 24-39 | +11.69u | +5.08u | +4.80% (13) |
-| Top 5 balanced | 52-35 | +3.65u | +0.00u | +0.09% (32) |
-| BET: +EV + proj agrees | 11-15 | -4.73u | -7.97u | +0.75% (12) |
-| BET: +EV only | 39-29 | +15.62u | +14.42u | +2.97% (32) |
-| CrazyNinja +EV | 39-37 | +3.53u | +0.56u | +1.64% (34) |
-| Top 5 projection gap | 49-36 | -2.39u | +0.00u | -0.05% (37) |
-| Top 5 learned | 47-32 | +2.40u | +0.00u | +0.03% (36) |
-| Near misses to your rule (not taken, flat 1u) | 33-54 | +3.23u | +0.00u | +4.87% (6) |
+| All +EV (any source, deduped) | 293-336 | +20.83u | +17.63u | +1.06% (127) low coverage |
+| Alt, market only | 24-39 | +11.69u | +5.08u | +4.80% (13) low coverage |
+| Top 5 balanced | 52-35 | +3.65u | +0.00u | +0.09% (32) low coverage |
+| BET: +EV + proj agrees | 11-15 | -4.73u | -7.97u | +0.75% (12) low coverage |
+| BET: +EV only | 39-29 | +15.62u | +14.42u | +2.97% (32) low coverage |
+| CrazyNinja +EV | 39-37 | +3.53u | +0.56u | +1.64% (34) low coverage |
+| Top 5 projection gap | 49-36 | -2.39u | +0.00u | -0.05% (37) low coverage |
+| Top 5 learned | 47-32 | +2.40u | +0.00u | +0.03% (36) low coverage |
+| Near misses to your rule (not taken, flat 1u) | 33-54 | +3.23u | +0.00u | +4.87% (6) low coverage |
 | Steam: +EV and the fair price moving your way (research, flat 1u) | 74-72 | +2.52u | +0.00u | – (0) |
-| 2 of 3: +EV plus Proj Model or DvP (research, flat 1u) | 90-115 | -21.53u | +0.00u | +0.22% (17) |
-| Unabated +EV & BP agrees | 48-61 | -17.24u | -12.82u | -0.26% (34) |
-| Watch list (shortlist, not bet) | 174-143 | -6.54u | +0.00u | +0.04% (76) |
+| 2 of 3: +EV plus Proj Model or DvP (research, flat 1u) | 90-115 | -21.53u | +0.00u | +0.22% (17) low coverage |
+| Unabated +EV & BP agrees | 48-61 | -17.24u | -12.82u | -0.26% (34) low coverage |
+| Watch list (shortlist, not bet) | 174-143 | -6.54u | +0.00u | +0.04% (76) low coverage |
+
+## CLV coverage, last 7 nights (props with a close / props logged)
+
+_CLV figures are marked "low coverage" when under 70%._
+
+- BET: +EV + proj agrees: 12/25 (48%) low coverage
+- BET: +EV only: 21/46 (46%) low coverage
+- Alt, market only: 0/31 (0%) low coverage
+- Alt, market + projection: 0/0
+- Your rule: CNO +EV + BP agrees: 0/1 (0%) low coverage
+- CNO screener: 0/1 (0%) low coverage
+- CrazyNinja +EV: 29/59 (49%) low coverage
+- Unabated +EV & BP agrees: 0/71 (0%) low coverage
 
 ## Record by entry Sam band (first entry per prop, since Nov 24; rows tagged 'weights bug' left out)
 
@@ -113,11 +126,11 @@ _Review trigger (v2.5): recheck the stake cutoff when every band has 150 graded 
 
 ## Sam weights vs. the previous night
 
-2026-12-12 -> 2026-12-13: edge 0 -> 24, form 28 -> 4
+2026-12-12 -> 2026-12-13: edge 0 -> 24, form 28 -> 4, total 3 -> 0
 
 ## Commits since the last status file
 
-- cec6d0f Sam weights bug fixed: the nightly rescale traded points between moved parts (12/12: edge 24->0 gave 24 to form 4->28; 12/13: total 3->0)
+- 5388640 Weight gate: a part moves off hand-set only when its 95% CI excludes zero on 3 nightly fits in a row (streak logged per part), for the Sam s
 
 ## Rule-version changes
 
@@ -141,6 +154,5 @@ _Review trigger (v2.5): recheck the stake cutoff when every band has 150 graded 
 - Dashboard artifact: unattended republish isn't wired (needs a signed-in session); the dashboard links the live site instead.
 - v2.5 stake gate at entry Sam 40 is provisional: review when every band has 150 graded first entries.
 - Projection agreement: Unabated +EV & BP agrees is -17.2u, CLV -0.26% (n 34); BET +EV only is +15.6u, CLV +2.97% (n 32). Review whether projection agreement should stay in your rule and how much weight it gets in the Sam score.
-- Sam weight gate: the nightly adaptation gates on a 90% CI (your 12/04 rule), but the report used to print 95%. At 90%, "total" (3 points) moves to 0 tonight (CI [-1.02, -0.00]). Keep the 90% gate, or gate at 95% so all 13 stay hand-set for now?
 
-<!-- last_commit: cec6d0f -->
+<!-- last_commit: 5388640 -->
