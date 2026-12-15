@@ -185,6 +185,38 @@ def night_records(day):
     return out
 
 
+LOW_COVERAGE = 0.70
+
+
+def coverage(date, nights=7):
+    """label -> (props with a close, props logged) over the last `nights` slates up to `date` (counted pre-tip rows)."""
+    lo = (dt.date.fromisoformat(date) - dt.timedelta(days=nights - 1)).isoformat()
+    labels = dict(L.STRATEGIES + L.VALUE_STRATEGIES)
+    out = {}
+    for r, _ in _counted():
+        if not (lo <= r["date"] <= date):
+            continue
+        lab = labels.get(r["strategy"], r["strategy"])
+        c, n = out.get(lab, (0, 0))
+        out[lab] = (c + (r.get("close_fair") not in (None, "")), n + 1)
+    return out
+
+
+def _clv_cell(s, cov):
+    if s.get("clv") is None:
+        return f"– ({s.get('clv_n', 0)})"
+    low = cov is not None and cov[1] and cov[0] / cov[1] < LOW_COVERAGE
+    return f"{s['clv']:+.2f}% ({s['clv_n']})" + (" low coverage" if low else "")
+
+
+MAIN = ["bet_agree", "bet_only", "alt_mkt", "alt_proj", "my_rule", "cno_scr", "cno", "ua_agree"]   # the staked sources
+
+
+def main_labels():
+    labels = dict(L.STRATEGIES + L.VALUE_STRATEGIES)
+    return [labels[k] for k in MAIN if k in labels]
+
+
 def running(keys_labels):
     rec = {s["label"]: s for s in L.record("v2")["strategies"]}
     return {lab: rec.get(lab) for lab in keys_labels}
@@ -302,17 +334,24 @@ def build(date, when="primary"):
     md += [f"## Last night ({day}) by record", ""]
     nr = night_records(day)
     if nr:
+        cov = coverage(date)
         md += ["| Record | n | W-L | Flat | ¼K | CLV (n) |", "|---|--:|---|--:|--:|---|"]
         for lab, s in nr.items():
             md.append(f"| {lab} | {s['n']} | {s['w']}-{s['l']}{'-' + str(s['p']) if s['p'] else ''} | {_u(s['units'])} | "
-                      f"{_u(s['kelly_units'])} | {('%+.2f%%' % s['clv']) if s['clv'] is not None else '–'} ({s['clv_n']}) |")
+                      f"{_u(s['kelly_units'])} | {_clv_cell(s, cov.get(lab))} |")
         md += ["", "Running totals (v2, counted pre-tip):", "", "| Record | W-L | Flat | ¼K | CLV (n) |", "|---|---|--:|--:|---|"]
         for lab, s in running(list(nr)).items():
             if s:
                 md.append(f"| {lab} | {s['w']}-{s['l']} | {_u(s['units'])} | {_u(s['kelly_units'])} | "
-                          f"{('%+.2f%%' % s['clv']) if s['clv'] is not None else '–'} ({s['clv_n']}) |")
+                          f"{_clv_cell(s, cov.get(lab))} |")
     else:
         md.append("_No graded rows for last night yet._")
+    cov = coverage(date)
+    md += ["", "## CLV coverage, last 7 nights (props with a close / props logged)", "",
+           f"_CLV figures are marked \"low coverage\" when under {100 * LOW_COVERAGE:.0f}%._", ""]
+    for lab in main_labels():
+        c, n = cov.get(lab, (0, 0))
+        md.append(f"- {lab}: {c}/{n}" + (f" ({100 * c / n:.0f}%)" if n else "") + (" low coverage" if n and c / n < LOW_COVERAGE else ""))
     md += ["", "## Record by entry Sam band (first entry per prop, since Nov 24; rows tagged 'weights bug' left out)", "",
            "| Band | n | W-L | Flat | ROI | CLV (n) |", "|---|--:|---|--:|--:|---|"]
     for b in bands():

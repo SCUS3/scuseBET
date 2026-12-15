@@ -169,6 +169,10 @@ and handed its 24 points to form (4 -> 28); on the 12/13 adaptation total went 3
 `data_flag: weights bug`; their entry scores are not rewritten, and the entry-Sam band records leave them out. Fix: no
 rescale (a moved part takes its own shrunk value; hand-set parts keep theirs), the report prints the 90% CI the gate uses,
 and any error or invalid result fails loudly with sam_weights.json unchanged.
+**Gate from 12/14 (owner):** a part moves off hand-set only when its 95% interval excludes zero on 3 nightly fits in a row
+(streak per part in the nightly report; `nbaprops/pricing/gate.py`). The same gate, no rescale and fail-loud apply to the
+live Sam weights, which hadn't adapted since 11/29 (a NameError in the nightly step; fixed 12/14). Affected window for the
+Sam weights: entry scores frozen 2026-12-13 09:00:32Z to 2026-12-15 00:08:52Z (12/13 4:00 AM ET to 12/14 7:08 PM ET).
 
 ## Rules v2.5 (provisional; rows logged from 12/14, 6:42 PM ET)
 

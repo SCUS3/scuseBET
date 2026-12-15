@@ -219,8 +219,8 @@ def _adapt(write=True, date=None) -> dict:
     """Nightly: move the Sam score weights toward what results say, shrunk by sample size.
     Fit the parts on every graded prop (v1 + v2, each once, player-games weighted once, market baseline as offset),
     convert the log-odds effects to points on the hand-set scale, and blend: w = (1 - s) * hand + s * fitted, with
-    s = n / (n + SAM_ADAPT_N0), but only for parts whose fitted 90% CI excludes zero (the rest stay hand-set). Below SAM_FIT_MIN player-games a part can shrink toward 0 but never flip sign (a
-    negative fit pulls it toward 0 only). Weights are rescaled to the hand-set total. Written to sam_weights.json
+    s = n / (n + SAM_ADAPT_N0), but only for parts whose 95% CI has excluded zero on 3 nightly fits in a row (gate.py; the rest stay hand-set). Below SAM_FIT_MIN player-games a part can shrink toward 0 but never flip sign (a
+    negative fit pulls it toward 0 only). No rescale (12/14). Written to sam_weights.json
     (active) with the fit, so the latest score and Tonight's bets use them; frozen entry scores never change."""
     rows = dataset(fd_only=False)
     if len(rows) < 30:
@@ -236,11 +236,20 @@ def _adapt(write=True, date=None) -> dict:
     pos = sum(max(coef[p], 0) for p in SS.PARTS if hand[p] > 0) or 1.0
     total = sum(hand.values())
     fitted = {p: coef[p] / pos * total for p in SS.PARTS}           # log-odds -> points, positive parts sum to 100
+    # owner, 12/14: a part moves only when its 95% interval excludes zero on 3 nightly fits in a row (gate.py)
+    from nbaprops.pricing import gate as G
+    import datetime as _dt
+    night = date or (_dt.datetime.now(_dt.UTC).date() - _dt.timedelta(days=1)).isoformat()
+    try:
+        prev = json.load(open(os.path.join(L.HERE, "sam_weights.json"))).get("gate")
+    except (OSError, ValueError):
+        prev = None
+    gate = G.streaks(prev, night, {p: G.excludes_zero(coef[p], se) for p, se in zip(SS.PARTS, f["se"])})
+    go = G.moves(gate)
     new, moved = {}, []
     for p, se in zip(SS.PARTS, f["se"]):
         c = coef[p]
-        sig = se is not None and (c - 1.645 * se > 0 or c + 1.645 * se < 0)   # owner, 12/04: 90% CI must exclude 0
-        if not sig:
+        if p not in go:
             new[p] = float(hand[p])                    # otherwise the part stays hand-set, whatever s is
             continue
         moved.append(p)
@@ -252,6 +261,7 @@ def _adapt(write=True, date=None) -> dict:
     new = {p: round(max(v, 0.0), 1) for p, v in new.items()}
     _valid(new)
     out = {"active": True, "mode": "shrunk", "n": round(n, 1), "props": len(rows), "s": round(s, 3), "weights": new, "moved": moved,
+           "gate": gate,
            "hand": hand, "coef": {p: round(c, 3) for p, c in coef.items()},
            "ci95": {p: (None if se is None else [round(c - 1.96 * se, 3), round(c + 1.96 * se, 3)])
                     for p, c, se in zip(SS.PARTS, [coef[p] for p in SS.PARTS], f["se"])},
@@ -276,11 +286,13 @@ def adapt_lines(res) -> list[str]:
         return ["Sam score weights: not enough graded props to adapt yet (hand-set in use)."]
     lines = [f"Sam score weights adapted from {res['props']} graded props ({res['n']} player-games), shrink s = {res['s']} "
              f"(0 = hand-set, 1 = fully fitted; no sign flips under {C.SAM_FIT_MIN} player-games):", "",
-             "| Part | Hand-set | Now | Fitted effect (log-odds) | 90% CI (the gate) |", "|---|---:|---:|---:|---|"]
+             "| Part | Hand-set | Now | Fitted effect (log-odds) | 95% CI | Nights in a row excluding 0 (3 = moves) |",
+             "|---|---:|---:|---:|---|---:|"]
+    st = (res.get("gate") or {}).get("streak", {})
     for p in SS.PARTS:
-        ci = (res.get("ci90") or res["ci95"]).get(p)
+        ci = res["ci95"].get(p)
         lines.append(f"| {p} | {res['hand'][p]} | {res['weights'][p]} | {res['coef'][p]:+.3f} | "
-                     + ("–" if ci is None else f"[{ci[0]:+.2f}, {ci[1]:+.2f}]") + " |")
+                     + ("–" if ci is None else f"[{ci[0]:+.2f}, {ci[1]:+.2f}]") + f" | {st.get(p, 0)} |")
     return lines
 
 

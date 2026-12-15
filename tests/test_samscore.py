@@ -100,7 +100,15 @@ def test_adapt_shrinks_toward_fit_without_sign_flips(monkeypatch):
         y = 1.0 if random.random() < 1 / (1 + 2.718 ** -z) else 0.0
         rows.append({"x": x, "y": y, "w": 1.0, "nv": 0.5, "score": 50, "date": "2026-11-24"})
     monkeypatch.setattr(SF, "dataset", lambda fd_only=True, version=None: rows)
-    res = SF.adapt(write=False)
+    import tempfile
+    from nbaprops.rules import ledger as L
+    monkeypatch.setattr(L, "HERE", tempfile.mkdtemp())
+    from nbaprops.rules import learns as _LR
+    monkeypatch.setattr(_LR, "HIST", str(__import__("pathlib").Path(L.HERE) / "hist.json"))
+    monkeypatch.setattr(SS, "rescore_summary", lambda: {})
+    for night in ("2026-12-14", "2026-12-15"):                # 12/14: 95% CI must exclude 0 three nights in a row
+        SF.adapt(write=True, date=night)
+    res = SF.adapt(write=True, date="2026-12-16")
     w = res["weights"]
     assert 0 <= w["dvp"] < SS.C.SAM_WEIGHTS["dvp"] and w["move"] > SS.C.SAM_WEIGHTS["move"]
     assert 0 < res["s"] < 1
@@ -163,6 +171,8 @@ def test_adapt_error_fails_loudly_and_leaves_weights_unchanged(monkeypatch, tmp_
     from nbaprops.pricing import samfit as SF
     from nbaprops.rules import ledger as L
     monkeypatch.setattr(L, "HERE", str(tmp_path))
+    from nbaprops.rules import learns as _LR
+    monkeypatch.setattr(_LR, "HIST", str(tmp_path / "hist.json"))
     p = tmp_path / "sam_weights.json"
     p.write_text(json.dumps({"weights": dict(SS.C.SAM_WEIGHTS)}))
     before = p.read_text()

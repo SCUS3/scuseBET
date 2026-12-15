@@ -14,6 +14,7 @@ from nbaprops import config as C
 from nbaprops.rules import ledger as L
 
 HIST = os.path.join(L.HERE, "sam_weights_history.json")
+REAL_HIST = HIST
 NOTES = os.path.join(L.HERE, "model_notes.json")
 LABELS = {"edge": "Market edge", "quality": "Market quality", "bp": "Projection Model", "dvp": "DvP", "move": "Line movement",
           "role": "Role", "form": "Form", "consensus": "Consensus", "threes": "3PM market", "price": "Price band", "script": "Game script", "minutes": "Minutes security", "total": "Game total", "rest": "Rest"}
@@ -32,6 +33,8 @@ def record(date, res):
     h.append({"date": date, "n": res.get("n"), "props": res.get("props"), "s": res.get("s"), "weights": res.get("weights"),
               "at": res.get("at"), "rescore": res.get("rescore")})
     h.sort(key=lambda x: x["date"])
+    if os.environ.get("PYTEST_CURRENT_TEST") and os.path.abspath(HIST) == os.path.abspath(REAL_HIST):
+        raise RuntimeError(f"test tried to write real data: {HIST}")          # 12/14: tests once overwrote it
     json.dump(h, open(HIST, "w"), indent=1)
 
 

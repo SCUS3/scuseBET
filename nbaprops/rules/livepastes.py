@@ -678,28 +678,67 @@ def live_sam(r, prev=None):
     return s, SS.tier(s)
 
 
-def adapt_live(min_n=None, shrink=None):
-    """Nightly: move each live part's weight toward its observed lift (units per 1u, high part vs. low part) on graded
-    live rows that have saved parts, by n / (n + shrink); no change under min_n rows. Writes live_sam_weights.json."""
+class LiveAdaptError(RuntimeError):
+    """The live weight adaptation failed; live_sam_weights.json was left unchanged."""
+
+
+def adapt_live(min_n=None, shrink=None, night=None, write=True):
+    """Nightly: a live part moves off its hand-set weight only when the 95% interval of its lift (units per 1u, high part
+    vs. low part) excludes zero on 3 nightly fits in a row (gate.py, owner 12/14); then by n / (n + shrink), lift capped
+    at +/-50%. No rescale: parts that don't move keep their hand-set weight. Any error or invalid result raises
+    LiveAdaptError and leaves live_sam_weights.json unchanged."""
+    try:
+        return _adapt_live(min_n, shrink, night, write)
+    except LiveAdaptError:
+        raise
+    except Exception as e:  # noqa: BLE001
+        raise LiveAdaptError(f"{type(e).__name__}: {e}") from e
+
+
+def _adapt_live(min_n, shrink, night, write):
+    import datetime as dt
     import json
+    import math
+    import os as _os
     from nbaprops import config as C
+    from nbaprops.pricing import gate as G
     min_n = C.LIVE_SAM_MIN_N if min_n is None else min_n
     shrink = C.LIVE_SAM_SHRINK if shrink is None else shrink
+    night = night or (dt.datetime.now(dt.UTC).date() - dt.timedelta(days=1)).isoformat()
     rows = [r for r in read() if r.get("result") in ("W", "L") and r.get("live_parts")]
     base = dict(C.LIVE_SAM_WEIGHTS)
-    out = {"n": len(rows), "weights": base, "lift": {}, "updated": L.utc_now()}
-    if len(rows) >= min_n:
-        k = len(rows) / (len(rows) + shrink)
-        new = {}
-        for part, w in base.items():
-            hi = [_num(r["profit_u"]) or 0 for r in rows if json.loads(r["live_parts"]).get(part, 0.5) >= 0.67]
-            lo = [_num(r["profit_u"]) or 0 for r in rows if json.loads(r["live_parts"]).get(part, 0.5) <= 0.33]
-            lift = (sum(hi) / len(hi) - sum(lo) / len(lo)) if len(hi) >= 8 and len(lo) >= 8 else 0.0
-            out["lift"][part] = {"lift": round(lift, 3), "hi": len(hi), "lo": len(lo)}
-            new[part] = w * (1 + max(-0.5, min(lift, 0.5)) * k)
-        tot = sum(new.values())
-        out["weights"] = {p: round(100 * v / tot, 1) for p, v in new.items()}
-    json.dump(out, open(LIVE_W_PATH, "w"), indent=1)
+    try:
+        prev = json.load(open(LIVE_W_PATH)).get("gate")
+    except (OSError, ValueError):
+        prev = None
+    out = {"n": len(rows), "weights": dict(base), "lift": {}, "moved": [], "updated": L.utc_now()}
+    sig = {}
+    for part in base:
+        hi = [_num(r["profit_u"]) or 0 for r in rows if json.loads(r["live_parts"]).get(part, 0.5) >= 0.67]
+        lo = [_num(r["profit_u"]) or 0 for r in rows if json.loads(r["live_parts"]).get(part, 0.5) <= 0.33]
+        lift = se = None
+        if len(hi) >= 8 and len(lo) >= 8:
+            mh, ml = sum(hi) / len(hi), sum(lo) / len(lo)
+            vh = sum((x - mh) ** 2 for x in hi) / (len(hi) - 1)
+            vl = sum((x - ml) ** 2 for x in lo) / (len(lo) - 1)
+            lift, se = mh - ml, math.sqrt(vh / len(hi) + vl / len(lo))
+        out["lift"][part] = {"lift": None if lift is None else round(lift, 3), "se": None if se is None else round(se, 3),
+                             "hi": len(hi), "lo": len(lo)}
+        sig[part] = len(rows) >= min_n and G.excludes_zero(lift, se)
+    gate = G.streaks(prev, night, sig)
+    out["gate"] = gate
+    k = len(rows) / (len(rows) + shrink)
+    for part in G.moves(gate):
+        lift = out["lift"][part]["lift"] or 0.0
+        out["weights"][part] = round(base[part] * (1 + max(-0.5, min(lift, 0.5)) * k), 1)
+        out["moved"].append(part)
+    bad = {p: v for p, v in out["weights"].items() if not math.isfinite(v) or v < 0}
+    if bad or set(out["weights"]) != set(base):
+        raise LiveAdaptError(f"invalid live weights {bad or sorted(out['weights'])}")
+    if write:
+        tmp = LIVE_W_PATH + ".tmp"
+        json.dump(out, open(tmp, "w"), indent=1)
+        _os.replace(tmp, LIVE_W_PATH)
     return out
 
 
@@ -746,5 +785,12 @@ if __name__ == "__main__":
         print(f"{d}: {enrich(d)} live rows filled (live stat at paste, halftime expected)")
         g, p = grade(d)
         print(f"{d}: {g} live rows graded, {p} pending")
-        a = adapt_live()
-        print(f"Live Sam weights ({a['n']} graded rows with parts): " + ", ".join(f"{k} {v}" for k, v in a["weights"].items()))
+        try:
+            a = adapt_live(night=d)
+        except LiveAdaptError as e:
+            print(f"ERROR: live Sam weight adaptation FAILED ({e}); live_sam_weights.json unchanged.", file=sys.stderr)
+            print(f"ERROR: live Sam weight adaptation FAILED ({e}); live_sam_weights.json unchanged.")
+            sys.exit(1)
+        print(f"Live Sam weights ({a['n']} graded rows with parts; moved: {', '.join(a['moved']) or 'none'}): "
+              + ", ".join(f"{k} {v}" for k, v in a["weights"].items())
+              + " | nights in a row excluding 0: " + ", ".join(f"{k} {v}" for k, v in a["gate"]["streak"].items()))
