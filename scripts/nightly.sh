@@ -7,6 +7,7 @@ PY=/Library/Frameworks/Python.framework/Versions/3.11/bin/python3
 D=${1:-$(TZ=America/New_York date -v-1d +%Y-%m-%d)}
 {
   echo "=== nightly $D ($(date)) ==="
+  "$PY" -c "from nbaprops.app import value as V; print('Closes copied from the last pregame price:', V.finalize_day('$D'))"   # 12/14
   "$PY" bp_props.py --grade "$D" --max-requests 0
   "$PY" bp_halftime.py --grade "$D"
   "$PY" -m nbaprops.rules.livepastes --grade "$D"

@@ -160,6 +160,16 @@ score" strategy, the 11/22 legacy halftime reversal flags, and every v1 BET. Sho
 - **Live +EV** (research, flat 1u): every in-game +EV paste row, each prop once at its first +EV paste.
 - **10%+ EV** stays research, never staked. **Reddit** picks paused (no app).
 
+## Data note: Sam weights bug (12/13-12/14)
+
+The nightly adaptation's rescale held the moved parts to their combined hand-set total: one moved part snapped back to its
+hand value, and two moved parts traded points. On the 12/12 adaptation (in force from 12/13 4:00 AM ET) edge went 24 -> 0
+and handed its 24 points to form (4 -> 28); on the 12/13 adaptation total went 3 -> 0. Hand-set weights restored 12/14
+7:08 PM ET. 163 rows whose entry score was frozen in that window (52 on 12/13, 111 on 12/14) are tagged
+`data_flag: weights bug`; their entry scores are not rewritten, and the entry-Sam band records leave them out. Fix: no
+rescale (a moved part takes its own shrunk value; hand-set parts keep theirs), the report prints the 90% CI the gate uses,
+and any error or invalid result fails loudly with sam_weights.json unchanged.
+
 ## Rules v2.5 (provisional; rows logged from 12/14, 6:42 PM ET)
 
 - **Stake gate at entry Sam 40** (was 50). Display tiers: A 80+, B 65-79, C 50-64, **D 40-49 (staked)**; under 40 = paper.

@@ -73,7 +73,7 @@ def test_gate_uses_entry_score_and_logs_reentry(monkeypatch, tmp_path):
 def test_paper_entry_stays_paper_without_edge(monkeypatch, tmp_path):
     _setup(monkeypatch, tmp_path, lambda: [_x(best={"latest_price": "-128", "latest_fair": "0.5121"}, score_entry=37.2)])
     out = T.build(D)
-    assert out[0]["stake"] == 0 and out[0]["held"].startswith("Bench: Sam at entry 37.2")
+    assert out[0]["stake"] == 0 and out[0]["held"].startswith("entry Sam 37.2 under 40")
     assert not [r for r in L._read(L.LEDGER) if r.get("reentry")]
 
 
@@ -124,3 +124,25 @@ def test_v25_gate_and_tier_d():
     assert L.stake_min("v2.5") == 40 and L.stake_min("v2.4") == 50 and L.stake_min("v2.3") == 50
     assert SS.tier(45, "v2.5") == "D" and SS.tier(45, "v2.4") == "paper" and SS.tier(45) == "paper"
     assert SS.tier(39.9, "v2.5") == "paper" and SS.tier(55, "v2.5") == "C"
+
+
+def test_scans_record_latest_for_alt_rows_and_nightly_finalizes(monkeypatch, tmp_path):
+    from nbaprops.app import value as V
+    monkeypatch.setattr(L, "LEDGER", str(tmp_path / "led.csv"))
+    monkeypatch.setattr(V, "HERE", str(tmp_path))
+    base = {"date": D, "player": "A", "market": "AST", "side": "over", "line": "2.5", "odds": "120", "tip": "2099-01-03T01:00:00Z",
+            "kelly_u": "0.5", "pulled_at": "2099-01-02T18:00:00Z"}
+    L._write(L.LEDGER, [dict(base, strategy="alt_mkt"), dict(base, strategy="ua_agree", player="B")], L.LEDGER_FIELDS)
+    res = {("A", "AST", "over"): {"fair_mult": 0.5, "oa_fd_line": 2.5, "oa_fd_price": 115, "ev_mult": 0.07},
+           ("B", "AST", "over"): {"fair_mult": 0.48, "oa_fd_line": 2.5, "oa_fd_price": 118, "ev_mult": 0.05}}
+    V.refresh_latest(D, None, None, res=res)
+    led = L._read(L.LEDGER)
+    assert all(r.get("latest_fair") not in (None, "") for r in led)            # alt rungs included (12/14)
+    led = L._read(L.LEDGER)
+    led[0]["latest_at"] = "2099-01-03T00:30:00Z"                                # 30 min before tip: a real close
+    led[1]["latest_at"] = "2099-01-02T16:50:00Z"                                # 11:50 AM for a 8 PM tip: not a close
+    L._write(L.LEDGER, led, L.LEDGER_FIELDS)
+    V.finalize_day(D)
+    a, b = L._read(L.LEDGER)
+    assert a.get("close_fair") not in (None, "") and b.get("close_fair") in (None, "")
+    assert a.get("clv_ev") not in (None, "")

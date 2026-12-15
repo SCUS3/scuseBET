@@ -103,7 +103,9 @@ def test_adapt_shrinks_toward_fit_without_sign_flips(monkeypatch):
     res = SF.adapt(write=False)
     w = res["weights"]
     assert 0 <= w["dvp"] < SS.C.SAM_WEIGHTS["dvp"] and w["move"] > SS.C.SAM_WEIGHTS["move"]
-    assert abs(sum(w.values()) - sum(SS.C.SAM_WEIGHTS.values())) < 1 and 0 < res["s"] < 1
+    assert 0 < res["s"] < 1
+    # 12/14: no rescale; parts that didn't move keep their hand-set value (no points handed between parts)
+    assert all(w[p] == float(SS.C.SAM_WEIGHTS[p]) for p in SS.PARTS if p not in res["moved"])
 
 
 def test_score_label_format():
@@ -153,3 +155,34 @@ def test_price_band_curve_when_active(monkeypatch):
     assert SS.band_active()
     assert SS.price_part(150) > SS.price_part(-130)                     # smooth curve from bucket ROI
     assert abs(SS.price_part(-101) - SS.price_part(100)) < 0.3          # no cliff at even money
+
+
+def test_adapt_error_fails_loudly_and_leaves_weights_unchanged(monkeypatch, tmp_path):
+    import json
+    import pytest
+    from nbaprops.pricing import samfit as SF
+    from nbaprops.rules import ledger as L
+    monkeypatch.setattr(L, "HERE", str(tmp_path))
+    p = tmp_path / "sam_weights.json"
+    p.write_text(json.dumps({"weights": dict(SS.C.SAM_WEIGHTS)}))
+    before = p.read_text()
+
+    def boom(*a, **k):
+        raise NameError("name 'adapt_live' is not defined")
+    monkeypatch.setattr(SF, "dataset", boom)
+    with pytest.raises(SF.AdaptError):
+        SF.adapt(write=True)
+    assert p.read_text() == before
+    rows = [{"x": [0.5] * len(SS.PARTS), "y": 1.0, "w": 1.0, "nv": 0.5, "score": 50, "date": "2026-11-24"}] * 40
+    monkeypatch.setattr(SF, "dataset", lambda **k: rows)
+    monkeypatch.setattr(SF, "fit", lambda *a, **k: {"coef": [float("nan")] * len(SS.PARTS), "se": [0.0001] * len(SS.PARTS)})
+    with pytest.raises(SF.AdaptError):
+        SF.adapt(write=True)                              # NaN weights: refused, nothing written
+    assert p.read_text() == before
+
+
+def test_one_part_moving_never_takes_points_from_another():
+    """12/12: edge's 24 points went to form (4 -> 28) through the old rescale."""
+    import inspect
+    from nbaprops.pricing import samfit as SF
+    assert "total - fixed" not in inspect.getsource(SF._adapt)

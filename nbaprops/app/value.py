@@ -613,6 +613,7 @@ def run_board(args):
             cands = [sp for r in rows for sp in side_picks(r)]
             ua = U.price_board(cands, data, U.load(U.DISCOVERY, {}), kalshi=_kalshi(args.date))
             save_ua_store(args.date, rows, ua)
+            refresh_latest(args.date, data, U.load(U.DISCOVERY, {}))   # latest / close fields on every scan (12/14)
             ua_logged = log_ua_agree(args.date, rows, ua)
             from nbaprops.rules import reeval as _RE
             _re = _RE.run(args.date)
@@ -952,13 +953,24 @@ def run_close(args):
         if not args.go:
             print("Plan only: no call made. Re-run with --close --go once approved.")
         return
-    picks = [{"player": r["player"], "market": r["market"], "side": r["side"], "line": float(r["line"]),
-              "odds": float(r["odds"]), "event_id": r["event_id"]} for r in bets]
+    others = [r for r in led if r["date"] == args.date and r["strategy"] in _latest_keys() and r.get("tip")
+              and _open(r, now) and r not in bets]                # every open priced record, same single call (12/14)
+    seen, picks = set(), []
+    for r in bets + others:
+        k = (r["player"], r["market"], r["side"], float(r["line"]))
+        if k not in seen:
+            seen.add(k)
+            picks.append({"player": r["player"], "market": r["market"], "side": r["side"], "line": float(r["line"]),
+                          "odds": float(r["odds"]), "event_id": r.get("event_id")})
     try:
         res, _ = U.fair_prices(picks)
     except U.Unavailable as e:
         sys.exit(f"Unabated key stopped working ({e}); no closing check.")
     at = bp_learn.utc_now()
+    refresh_latest(args.date, None, None, res=res)
+    led = bp_learn._read(bp_learn.LEDGER)               # re-read: the close fields go on top of the fresh latest_* fields
+    bets = [r for r in led if r["date"] == args.date
+            and r["strategy"] in bp_learn.BET_KEYS | bp_learn.CNO_KEYS | bp_learn.SCREENER_KEYS and r.get("tip") and _open(r, now)]
     flagged = apply_close(args.date, led, bets, res, at, show=True)
     print(f"\nCLV logged for {sum(1 for r in bets if r.get('close_fair') not in (None, ''))} of {len(bets)} BETs. "
           + ("FLAGGED (market EV now < 0): " + "; ".join(f"{r['player']} {r['market']} {r['side']} {float(r['line']):g}" for r in flagged)
@@ -1270,30 +1282,9 @@ def watch_scan(date, state, close_before=None):
             state["dropped"].append(k)
             notify(f"BET EV BELOW 0: {r['player']} {r['market']} {r['side']} {float(r['line']):g}: mkt EV now "
                    f"{100 * v['ev_mult']:+.1f}% at {v['price_used']:+g} (bet {float(r['odds']):+g})")
-    # Latest pregame price, every scan, for every priced record whose game is still open (open = before scheduled
-    # start + 10 min and ESPN not showing it under way). Nothing is written for a game after its tip; the close is a
-    # one-time copy of the last pregame observation, made when the game is final (start + 5 min, or ESPN shows it).
+    led, final = refresh_latest(date, data, d, state)
     from nbaprops.rules import tipoff as T
-    state.setdefault("closed", [])
-    led = bp_learn._read(bp_learn.LEDGER)
-    keys = (bp_learn.BET_KEYS | bp_learn.CNO_KEYS | bp_learn.SCREENER_KEYS | bp_learn.RULE_KEYS | bp_learn.UA_KEYS
-            | bp_learn.REDDIT_KEYS | bp_learn.ALL_EV_KEYS | bp_learn.TRIPLE_KEYS | bp_learn.TWO3_KEYS)
-    live_rows = [r for r in led if r["date"] == date and r["strategy"] in keys and r.get("tip") and _open(r, now)]
-    if live_rows:
-        cp = [{"player": r["player"], "market": r["market"], "side": r["side"], "line": float(r["line"]),
-               "odds": float(r["odds"])} for r in live_rows]
-        res = U.price_board(cp, data, d, kalshi=_kalshi(date))
-        record_latest(led, live_rows, res, now)
-    t_now = T._t(now)
-    final = []
-    for r in led:
-        k = f"{r['strategy']}|{r['player']}|{r['market']}|{r['side']}|{float(r['line']):g}"
-        if (r["date"] != date or r["strategy"] not in keys | bp_learn.ALT_KEYS or not r.get("tip") or k in state["closed"]
-                or (t_now < T._t(r["tip"]) + T.CLOSE_AFTER and _open(r, now))):
-            continue                                     # not final yet
-        state["closed"].append(k)
-        final.append(r)
-    finalize_close(date, led, final)
+    t_now = T._t(bp_learn.utc_now())
     for r in final:
         if r["strategy"] not in bp_learn.BET_KEYS:
             continue
@@ -1316,6 +1307,56 @@ def tips_to_close(date, data, d, t_now):
     return sorted(t for t in tips if t_now < T._t(t) + T.CLOSE_AFTER)
 
 
+LATEST_KEYS = None
+
+
+def _latest_keys():
+    return (bp_learn.BET_KEYS | bp_learn.CNO_KEYS | bp_learn.SCREENER_KEYS | bp_learn.RULE_KEYS | bp_learn.UA_KEYS
+            | bp_learn.REDDIT_KEYS | bp_learn.ALL_EV_KEYS | bp_learn.TRIPLE_KEYS | bp_learn.TWO3_KEYS | bp_learn.ALT_KEYS)
+
+
+def refresh_latest(date, data, d, state=None, res=None):
+    """Latest pregame price for every priced record (alt rungs included) whose game is still open, then the one-time
+    close copy for games that are final. Called by every scan (prescan, board scans) and the 6:30 close (owner, 12/14:
+    the fields had stopped at 11:50 AM because only the pre-noon scans wrote them). `res`: prices already fetched (the
+    close's single call); otherwise priced from the board `data`. No extra API call. -> (ledger, rows finalized)."""
+    from nbaprops.rules import tipoff as T
+    state = state if state is not None else {}
+    state.setdefault("closed", [])
+    now = bp_learn.utc_now()
+    led = bp_learn._read(bp_learn.LEDGER)
+    keys = _latest_keys()
+    live_rows = [r for r in led if r["date"] == date and r["strategy"] in keys and r.get("tip") and _open(r, now)]
+    if live_rows:
+        if res is None:
+            cp = [{"player": r["player"], "market": r["market"], "side": r["side"], "line": float(r["line"]),
+                   "odds": float(r["odds"])} for r in live_rows]
+            res = U.price_board(cp, data, d, kalshi=_kalshi(date))
+        record_latest(led, live_rows, res, now)
+    t_now = T._t(now)
+    final = []
+    for r in led:
+        k = f"{r['strategy']}|{r['player']}|{r['market']}|{r['side']}|{float(r['line']):g}"
+        if (r["date"] != date or r["strategy"] not in keys or not r.get("tip") or k in state["closed"]
+                or (t_now < T._t(r["tip"]) + T.CLOSE_AFTER and _open(r, now))):
+            continue                                     # not final yet
+        state["closed"].append(k)
+        final.append(r)
+    finalize_close(date, led, final)
+    return led, final
+
+
+def finalize_day(date):
+    """Nightly (free, no API call): every priced record of a finished slate with a pregame observation and no close
+    gets its close copied from the last pregame observation (the late games finish after the last scan). -> count."""
+    led = bp_learn._read(bp_learn.LEDGER)
+    keys = _latest_keys()
+    rows = [r for r in led if r["date"] == date and r["strategy"] in keys and r.get("latest_fair") not in (None, "")
+            and not r.get("close_at")]
+    finalize_close(date, led, rows)
+    return len(rows)
+
+
 def record_latest(led, rows, res, at):
     """Latest pregame observation for open rows (never touches entry_* or close_*). Writes the ledger."""
     for r in rows:
@@ -1328,13 +1369,24 @@ def record_latest(led, rows, res, at):
     bp_learn._write(bp_learn.LEDGER, led, bp_learn.LEDGER_FIELDS)
 
 
+CLOSE_MAX_GAP_MIN = 120          # the last pregame observation must be within 2 h of tip to count as the close
+
+
 def finalize_close(date, led, rows):
     """Copy each final row's last pregame observation into close_* / clv_ev (once). Rows with no pregame observation get
     no close. Also mirrors the close into the day's value file."""
     if not rows:
         return
+    import datetime as _dt
     for r in rows:
         if r.get("latest_fair") in (None, "") or r.get("close_at"):
+            continue
+        try:                                            # 12/14: a price seen hours before tip is not a close
+            gap = (_dt.datetime.fromisoformat(r["tip"].replace("Z", "+00:00"))
+                   - _dt.datetime.fromisoformat(str(r["latest_at"]).replace("Z", "+00:00"))).total_seconds() / 60
+        except (KeyError, TypeError, ValueError):
+            gap = None
+        if gap is None or gap > CLOSE_MAX_GAP_MIN:
             continue
         r.update(close_fair=r["latest_fair"], clv_ev=r["latest_ev"], close_mkt_ev=r.get("latest_mkt_ev"),
                  close_fd_line=r.get("latest_fd_line"), close_at=r["latest_at"])

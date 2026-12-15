@@ -177,7 +177,7 @@ def _counted():
 def night_records(day):
     """Last night by record: label -> summary (counted pre-tip rows, graded)."""
     rows = [(r, v) for r, v in _counted() if r["date"] == day and r.get("result") in ("W", "L", "P")]
-    labels = dict(L.VALUE_STRATEGIES)
+    labels = dict(L.STRATEGIES + L.VALUE_STRATEGIES)
     out = {}
     for key in sorted({r["strategy"] for r, _ in rows}):
         sub = [(r, v) for r, v in rows if r["strategy"] == key]
@@ -193,7 +193,7 @@ def running(keys_labels):
 def bands(since="2026-11-24"):
     """First entry per prop with a frozen entry Sam, graded, by band: n, W-L, flat units, CLV."""
     rows = [r for r in L._read(L.LEDGER) if r.get("strategy") in L.SAM_KEYS and r.get("score_entry") not in (None, "")
-            and r["date"] >= since]
+            and r["date"] >= since and "weights bug" not in (r.get("data_flag") or "")]   # 12/14: broken-weights rows out
     first = {}
     for r in sorted(rows, key=lambda r: r.get("pulled_at") or ""):
         first.setdefault((r["date"], r["player"], r["market"], r["side"], f"{float(r['line']):g}"), r)
@@ -271,7 +271,7 @@ def build(date, when="primary"):
     now = dt.datetime.now(ET).strftime("%b %-d, %-I:%M %p ET")
     md = [f"# ScuseBET status: {date}", "", f"_Written {now} after the {when} run. Local files only (0 API requests). "
           "No dollar amounts, unit size, placed bets or keys._", ""]
-    rs = _collapse(runs(date)) + (_collapse(runs(day)) if when == "nightly" else [])
+    rs = _collapse(runs(date)) + [r for r in runs(day) if r["job"].startswith("nightly")]   # this morning's grading run
     md += ["## Scheduled runs", ""]
     if rs:
         md += ["| Job | Start | End | OK | BettingPros | Unabated calls | Odds API | RotoWire |", "|---|---|---|:-:|---|--:|---|---|"]
@@ -313,7 +313,7 @@ def build(date, when="primary"):
                           f"{('%+.2f%%' % s['clv']) if s['clv'] is not None else '–'} ({s['clv_n']}) |")
     else:
         md.append("_No graded rows for last night yet._")
-    md += ["", "## Record by entry Sam band (first entry per prop, since Nov 24)", "",
+    md += ["", "## Record by entry Sam band (first entry per prop, since Nov 24; rows tagged 'weights bug' left out)", "",
            "| Band | n | W-L | Flat | ROI | CLV (n) |", "|---|--:|---|--:|--:|---|"]
     for b in bands():
         md.append(f"| {b['band']} | {b['n']} | {b['w']}-{b['l']} | {_u(b['flat'])} | "

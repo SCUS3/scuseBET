@@ -423,19 +423,6 @@ def summary(version=None):
             "clv_n": len(clv)}
 
 
-if __name__ == "__main__":
-    import sys
-    if "--backfill" in sys.argv:
-        d = sys.argv[sys.argv.index("--backfill") + 1]
-        print(f"{d}: {backfill(d)} live rows rebuilt from saved pastes")
-    if "--grade" in sys.argv:
-        d = sys.argv[sys.argv.index("--grade") + 1]
-        print(f"{d}: {enrich(d)} live rows filled (live stat at paste, halftime expected)")
-        g, p = grade(d)
-        print(f"{d}: {g} live rows graded, {p} pending")
-        a = adapt_live()
-        print(f"Live Sam weights ({a['n']} graded rows with parts): " + ", ".join(f"{k} {v}" for k, v in a["weights"].items()))
-
 
 def fair_prob(v):
     """Fair odds as pasted ('+113', '-148') -> probability; None if missing."""
@@ -748,3 +735,16 @@ def qualified_record(forward_only=True):
     return {"n": len(q), "w": sum(r["result"] == "W" for r in q), "l": sum(r["result"] == "L" for r in q),
             "p": sum(r["result"] == "P" for r in q), "units": round(sum(_num(r.get("profit_u")) or 0 for r in q), 2),
             "clv": round(sum(cl) / len(cl), 2) if cl else None, "clv_n": len(cl)}
+
+if __name__ == "__main__":
+    import sys
+    if "--backfill" in sys.argv:
+        d = sys.argv[sys.argv.index("--backfill") + 1]
+        print(f"{d}: {backfill(d)} live rows rebuilt from saved pastes")
+    if "--grade" in sys.argv:
+        d = sys.argv[sys.argv.index("--grade") + 1]
+        print(f"{d}: {enrich(d)} live rows filled (live stat at paste, halftime expected)")
+        g, p = grade(d)
+        print(f"{d}: {g} live rows graded, {p} pending")
+        a = adapt_live()
+        print(f"Live Sam weights ({a['n']} graded rows with parts): " + ", ".join(f"{k} {v}" for k, v in a["weights"].items()))

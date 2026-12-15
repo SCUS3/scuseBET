@@ -290,9 +290,21 @@ def current_price(b, now_iso):
     return p, f, a
 
 
+def reentry_why(x, now_iso):
+    """Why a paper prop can't be logged again right now: 'no fresh price for re-entry' / 'no edge at FanDuel's current
+    price (P)'; '' when it can."""
+    price, fair, _ = current_price(x["best"], now_iso)
+    if price is None or fair is None:
+        return f"no fresh FanDuel price for re-entry (none in the last {PRICE_MAX_AGE_MIN} min)"
+    d = 1 + (price / 100 if price > 0 else 100 / -price)
+    if fair * d - 1 <= 0:
+        return f"no edge at FanDuel's current price ({price:+g}, EV {100 * (fair * d - 1):+.1f}%)"
+    return ""
+
+
 def reentry_row(x, s_now, now_iso):
-    """A new ledger entry for a paper prop whose Sam score is now 50+: logged at this time and FanDuel's latest price
-    (owner, 12/14). None if there's no current price / fair or no edge at the current price."""
+    """A new ledger entry for a paper prop whose current Sam clears today's gate: logged at this time and FanDuel's
+    current price (owner, 12/14). None if there's no fresh price / fair or no edge at the current price."""
     from nbaprops.app import value as V
     b = x["best"]
     price, fair, at = current_price(b, now_iso)
@@ -417,9 +429,18 @@ def build(date: str, led: list[dict] | None = None, now=None, _again=True, write
                     x["held"] = "pending score: " + (best.get("score_flags") or "").replace("pending score: ", "") + " not in yet"
                 elif fz is not None and date >= GATE_ON_ENTRY_FROM:
                     smin = L.stake_min(best)                    # v2.5: 40; rows logged under earlier rules: 50
-                    x["tier"] = SS.tier(fz, L.rule_version(best))
-                    if fz < smin and not x["held"] and gate:
-                        x["held"] = f"Bench: Sam at entry {fz:g} (under {smin:g}; now {x['score']:g})"
+                    ver = L.rule_version(best)
+                    now_min = L.stake_min(L.CURRENT_VERSION)
+                    x["tier"] = SS.tier(fz, ver)
+                    if fz < smin and not x["held"] and gate:   # 12/14: the reason names the rule in force
+                        if ver == L.CURRENT_VERSION or not (open_now and not past):
+                            x["held"] = f"entry Sam {fz:g} under {smin:g} ({ver})"
+                        elif s["score"] < now_min:
+                            x["held"] = (f"entry Sam {fz:g} under {smin:g} ({ver} entry); now {s['score']:g}, under "
+                                         f"{now_min:g} for a {L.CURRENT_VERSION} re-entry")
+                        else:
+                            x["held"] = (f"entry Sam {fz:g} under {smin:g} ({ver} entry); {L.CURRENT_VERSION} re-entry "
+                                         f"blocked: {reentry_why(x, L.utc_now()) or 'pending'}")
                     if (open_now and not past and fz < smin and s["score"] >= L.stake_min(L.CURRENT_VERSION)
                             and not x.get("reentry") and _again and write):
                         r_new = reentry_row(x, s, L.utc_now())

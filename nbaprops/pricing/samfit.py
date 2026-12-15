@@ -186,7 +186,36 @@ def weekly_check() -> list[str]:
     return lines + [""]
 
 
+class AdaptError(RuntimeError):
+    """The nightly adaptation failed; sam_weights.json was left unchanged."""
+
+
+def _valid(new):
+    import math
+    if set(new) != set(SS.PARTS):
+        raise AdaptError(f"weights have parts {sorted(new)}, expected {sorted(SS.PARTS)}")
+    bad = {p: v for p, v in new.items() if not isinstance(v, (int, float)) or not math.isfinite(v) or v < 0}
+    if bad:
+        raise AdaptError(f"invalid weights {bad}")
+
+
+def _write_atomic(path, obj):
+    tmp = path + ".tmp"
+    json.dump(obj, open(tmp, "w"), indent=1)
+    os.replace(tmp, path)
+
+
 def adapt(write=True, date=None) -> dict:
+    """Wrapper: any error (or an invalid result) raises AdaptError and leaves sam_weights.json unchanged (owner, 12/14)."""
+    try:
+        return _adapt(write=write, date=date)
+    except AdaptError:
+        raise
+    except Exception as e:  # noqa: BLE001
+        raise AdaptError(f"{type(e).__name__}: {e}") from e
+
+
+def _adapt(write=True, date=None) -> dict:
     """Nightly: move the Sam score weights toward what results say, shrunk by sample size.
     Fit the parts on every graded prop (v1 + v2, each once, player-games weighted once, market baseline as offset),
     convert the log-odds effects to points on the hand-set scale, and blend: w = (1 - s) * hand + s * fitted, with
@@ -197,6 +226,9 @@ def adapt(write=True, date=None) -> dict:
     if len(rows) < 30:
         return {}
     f = fit([r["x"] for r in rows], [r["y"] for r in rows], [r["w"] for r in rows], [_logit(r["nv"]) for r in rows])
+    bad = [p for p, c in zip(SS.PARTS, f["coef"]) if c is not None and not math.isfinite(c)]
+    if bad:
+        raise AdaptError(f"fit returned non-finite effects for {bad}")
     n = sum(r["w"] for r in rows)
     s = n / (n + C.SAM_ADAPT_N0)
     hand = C.SAM_WEIGHTS
@@ -214,19 +246,20 @@ def adapt(write=True, date=None) -> dict:
         moved.append(p)
         target = fitted[p] if n >= C.SAM_FIT_MIN else max(fitted[p], 0.0)
         new[p] = (1 - s) * hand[p] + s * target if hand[p] > 0 or n >= C.SAM_FIT_MIN else 0.0
-    if moved:                                           # rescale only the moved parts so hand-set parts keep their value
-        fixed = sum(v for p, v in new.items() if p not in moved)
-        mv = sum(max(new[p], 0) for p in moved) or 1
-        for p in moved:
-            new[p] = max(new[p], 0) * (total - fixed) / mv
-    new = {p: round(v, 1) for p, v in new.items()}
+    # 12/14 fix: no rescale. The old step held the moved parts to their combined hand-set total, so one moved part
+    # snapped back to its hand value and two moved parts traded points (12/12: edge 24 -> 0 handed its 24 to form,
+    # 4 -> 28). A moved part now takes its own shrunk value (never below 0); hand-set parts keep theirs.
+    new = {p: round(max(v, 0.0), 1) for p, v in new.items()}
+    _valid(new)
     out = {"active": True, "mode": "shrunk", "n": round(n, 1), "props": len(rows), "s": round(s, 3), "weights": new, "moved": moved,
            "hand": hand, "coef": {p: round(c, 3) for p, c in coef.items()},
            "ci95": {p: (None if se is None else [round(c - 1.96 * se, 3), round(c + 1.96 * se, 3)])
                     for p, c, se in zip(SS.PARTS, [coef[p] for p in SS.PARTS], f["se"])},
+           "ci90": {p: (None if se is None else [round(c - 1.645 * se, 3), round(c + 1.645 * se, 3)])
+                    for p, c, se in zip(SS.PARTS, [coef[p] for p in SS.PARTS], f["se"])},
            "at": L.utc_now()}
     if write:
-        json.dump(out, open(os.path.join(L.HERE, "sam_weights.json"), "w"), indent=1)
+        _write_atomic(os.path.join(L.HERE, "sam_weights.json"), out)
         try:                                            # daily learns: snapshot keyed by the last graded slate
             import datetime as _dt
             from nbaprops.rules import learns as LR
@@ -243,9 +276,9 @@ def adapt_lines(res) -> list[str]:
         return ["Sam score weights: not enough graded props to adapt yet (hand-set in use)."]
     lines = [f"Sam score weights adapted from {res['props']} graded props ({res['n']} player-games), shrink s = {res['s']} "
              f"(0 = hand-set, 1 = fully fitted; no sign flips under {C.SAM_FIT_MIN} player-games):", "",
-             "| Part | Hand-set | Now | Fitted effect (log-odds) | 95% CI |", "|---|---:|---:|---:|---|"]
+             "| Part | Hand-set | Now | Fitted effect (log-odds) | 90% CI (the gate) |", "|---|---:|---:|---:|---|"]
     for p in SS.PARTS:
-        ci = res["ci95"].get(p)
+        ci = (res.get("ci90") or res["ci95"]).get(p)
         lines.append(f"| {p} | {res['hand'][p]} | {res['weights'][p]} | {res['coef'][p]:+.3f} | "
                      + ("–" if ci is None else f"[{ci[0]:+.2f}, {ci[1]:+.2f}]") + " |")
     return lines
@@ -255,6 +288,11 @@ if __name__ == "__main__":
     import sys
     if "--adapt" in sys.argv:
         d = sys.argv[sys.argv.index("--date") + 1] if "--date" in sys.argv else None
-        print("\n".join(adapt_lines(adapt(date=d))))
+        try:
+            print("\n".join(adapt_lines(adapt(date=d))))
+        except AdaptError as e:
+            print(f"ERROR: Sam weight adaptation FAILED ({e}); sam_weights.json unchanged.", file=sys.stderr)
+            print(f"ERROR: Sam weight adaptation FAILED ({e}); sam_weights.json unchanged.")
+            sys.exit(1)
     else:
         print("\n".join(table(compare(dataset()))))
