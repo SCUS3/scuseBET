@@ -289,6 +289,8 @@
     app.innerHTML = hero("Graded every night from final box scores", "Records", "Every record, graded nightly. Picks logged after tip never count. Units are flat 1u or quarter-Kelly (¼K), labeled everywhere.", ["#main-records", "See the records"], statsHtml(D.tiles)) +
       tabs([["main", "Main"], ["charts", "Charts"], ["research", "Research"]]) +
       '<div class="view" id="view-main" role="tabpanel">' +
+      (D.grading_delayed ? '<p class="sub" style="text-align:center"><b>Grading delayed:</b> ' + esc(D.grading_delayed) + "</p>" : "") +
+      (D.learns ? board("learns", "Latest learns", "What changed after the last night's grading. Full feed on Methodology.", '<div class="prose">' + learnsHtml(D.learns) + "</div>") : "") +
       board("main-records", "Main records", "The model's staked list (what it bets) and the market records it is built from.", recTable(main)) +
       board("live", "Live (in-game) records", "Flat 1u, never part of the main records. Rows before " + esc(D.live_from) + " were backfilled from saved pastes and are research only; the forward record starts " + esc(D.live_from) + ".", recTable([]).replace("<tbody></tbody>", "<tbody>" + liveRows + "</tbody>")) +
       '<p class="sub" style="text-align:center">Before the current rules (to Nov 23): <a href="v1.html">v1 archive</a>.</p></div>' +
@@ -337,23 +339,31 @@
     draw();
   }
 
+  // ---------------------------------------------------------------- Daily learns (owner, 12/14)
+  function learnsHtml(d) {
+    if (!d) return "";
+    var groups = [["results", "Results"], ["weights", "Weights"], ["versions", "Rules"], ["milestones", "Milestones"], ["fixes", "Fixed"], ["notes", "Notes"]];
+    var items = groups.map(function (g) { return (d[g[0]] || []).map(function (t) { return "<li><b>" + g[1] + ":</b> " + esc(t) + "</li>"; }).join(""); }).join("");
+    return '<div class="learn"><p><b>' + esc(d.date) + "</b>" + (d.grading === "delayed" ? ' <span class="chip">Grading delayed</span>' : "") + "</p><ul>" + (items || "<li>Nothing changed.</li>") + "</ul></div>";
+  }
+
   // ---------------------------------------------------------------- Methodology
   function renderMethod(D) {
     var w = (D.weights || []).map(function (x) { return '<tr><td class="l">' + esc(x.label) + "</td><td>" + (x.w == null ? "–" : x.w) + "</td></tr>"; }).join("");
     var v = (D.versions || []).slice().reverse().map(function (x) { return '<tr><td class="l">' + esc(x.v) + '</td><td class="l">' + esc(x.from === "0000-00-00" ? "start" : x.from) + '</td><td class="l" style="white-space:normal;min-width:260px">' + esc(x.note) + "</td></tr>"; }).join("");
-    var f = (D.feed || []).map(function (d) { return "<li><b>" + esc(d.date) + "</b>: " + esc((d.weights || []).concat(d.notes || []).join("; ")) + "</li>"; }).join("");
+    var f = (D.feed || []).map(learnsHtml).join("");
     var p = function (id, t, body) { return board(id, t, "", '<div class="prose">' + body + "</div>"); };
     app.innerHTML = hero("How it works", "Methodology", "How fair prices are built, what qualifies a pick, how the Sam score and stakes work, and how picks are graded.", ["#fair", "Read it"]) +
       '<div class="boards2">' +
       p("fair", "Fair prices", "<p>Each prop's fair price comes from other markets, not from FanDuel. Prices from several sportsbooks and betting exchanges are <b>devigged</b> (the bookmaker's margin removed so both sides add up to 100%), and the fair probability is their median. A pick needs <b>3 or more</b> independent sources at FanDuel's line. Exchanges count because their prices come from bettors trading against each other. A second, deliberately cautious devig (the worst case across methods) must also show value.</p><p><b>EV</b> is how much FanDuel's price beats that fair price.</p>") +
-      p("qualify", "What qualifies a pick", "<p>The <b>staked list</b> is the union of: market BETs (EV +2% or more at FanDuel's line, 3+ sources, cautious devig above zero), alternate-line BETs (+4% or more, +300 or shorter), <b>Sam's rule</b> (screener +EV and the projection model agreeing), screener picks at +2% or more, and in-game picks at +2% with a live Sam score of B or better (only while that live record has 30+ graded picks). Live prices showing more than +15% EV are treated as stale and ignored.</p><p>Picks with a Sam score under 50 are tracked, not bet.</p>") +
-      board("sam", "The Sam score", "13 parts; current weights (points out of 100). A part moves off its starting weight only when the nightly fit's 90% interval excludes zero.", tableHtml([["Part", "l"], ["Weight"]], w)) +
+      p("qualify", "What qualifies a pick", "<p>The <b>staked list</b> is the union of: market BETs (EV +2% or more at FanDuel's line, 3+ sources, cautious devig above zero), alternate-line BETs (+4% or more, +300 or shorter), <b>Sam's rule</b> (screener +EV and the projection model agreeing), screener picks at +2% or more, and in-game picks at +2% with a live Sam score of B or better (only while that live record has 30+ graded picks). Live prices showing more than +15% EV are treated as stale and ignored.</p><p>Picks with an entry Sam score under 40 are tracked, not bet (from 12/14, provisional; it was 50 before).</p>") +
+      board("sam", "The Sam score", "13 parts; current weights (points out of 100). A part moves off its starting weight only when the nightly fit's 95% interval excludes zero on 3 nights in a row.", tableHtml([["Part", "l"], ["Weight"]], w)) +
       p("staking", "Staking", "<p>Quarter-Kelly on the fair probability, 1 unit = 1% of bankroll, capped at <b>" + D.caps.player + "u per player</b>, <b>" + D.caps.game + "u per game</b> and <b>" + D.caps.night + "u per night</b>; the lowest Sam scores are trimmed first. Results are also shown at a flat 1u per pick.</p>") +
       p("tip", "No writes after tip", "<p>A pick counts only if it was logged before its game started (in-game picks are logged during the game at the live price and marked). Nothing is changed after tip: a later re-score can't replace a run's picks, and records use the score frozen at entry.</p>") +
       p("grading", "Grading", "<p>Every night at 4 AM ET the day's picks are graded from final ESPN box scores. Closing-line value (CLV) compares the entry price with the fair price at the close; positive CLV is the best long-run sign of real edge.</p>") +
       "</div>" +
       board("changelog", "Changelog by rule version", "", tableHtml([["Version", "l"], ["From", "l"], ["What changed", "l"]], v)) +
-      board("changes", "What changed", "From the nightly learning log: score weight moves and rule notes.", '<div class="prose"><ul>' + (f || "<li>No changes yet.</li>") + "</ul></div>");
+      board("changes", "What changed", "Written after each night's grading, newest first: results, weight moves, rule changes, milestones and fixes.", '<div class="prose">' + (f || "<p>No changes yet.</p>") + "</div>");
     jump([["fair", "Fair prices"], ["qualify", "Qualifying"], ["sam", "Sam score"], ["staking", "Staking"], ["changelog", "Changelog"], ["changes", "What changed"]]);
   }
   function renderV1(D) {

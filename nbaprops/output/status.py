@@ -375,6 +375,13 @@ def build(date, when="primary"):
     md += ["", "## Errors, timeouts and data gaps", ""]
     errs = [(r["job"], e) for r in rs for e in r["errors"]]
     md += [f"- {j}: {e}" for j, e in errs] or ["_None logged._"]
+    md += ["", f"## Daily learns ({day})", ""]
+    try:
+        from nbaprops.rules import learns_feed as LF
+        e = next((x for x in LF.load() if x["date"] == day), None)
+        md += LF.lines(e) if e else ["_No learns entry for last night yet (written after nightly grading)._"]
+    except Exception as ex:  # noqa: BLE001
+        md.append(f"_Daily learns unavailable ({type(ex).__name__})._")
     md += ["", "## Open decisions waiting on the owner", ""]
     md += decisions() or ["_None listed (status/DECISIONS.md)._"]
     head = _git("rev-parse", "--short", "HEAD").strip()

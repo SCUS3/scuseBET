@@ -64,3 +64,8 @@ a.cta, a.btn { text-decoration: none; display: inline-block; }
 body[data-page="method"] h1, body[data-page="history"] h1 { font-size: clamp(40px, 11vw, 112px); }   /* longest titles fit at 390px */
 tr.game .gwrap { position: sticky; left: 12px; max-width: min(100%, calc(100vw - 2 * max(16px, 2vw) - 26px)); white-space: normal; }
 @media (max-width: 640px) { .stat span { letter-spacing: 0.06em; } }
+
+/* daily learns feed (12/14) */
+.learn + .learn { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 14px; }
+.learn ul { margin: 6px 0 0; padding-left: 18px; }
+.learn li { margin: 3px 0; }

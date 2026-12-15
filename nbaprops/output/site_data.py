@@ -76,6 +76,27 @@ def records(version="v2"):
     return out
 
 
+def _latest_learns():
+    from nbaprops.rules import learns_feed as LF
+    f = LF.load()
+    return f[0] if f else None
+
+
+def _grading_delayed(date):
+    """A note when last night isn't graded: the nightly entry says delayed, or no entry exists for last night after
+    5 AM ET (the nightly job runs at 4)."""
+    from nbaprops.rules import learns_feed as LF
+    y = (dt.date.fromisoformat(date) - dt.timedelta(days=1)).isoformat()
+    e = next((x for x in LF.load() if x["date"] == y), None)
+    if e and e.get("grading") == "delayed":
+        return f"{y} results haven't been graded yet; they'll appear after the next grading run."
+    from zoneinfo import ZoneInfo
+    now = dt.datetime.now(ZoneInfo("America/New_York"))
+    if e is None and now.date().isoformat() == date and now.hour >= 5:
+        return f"{y} results haven't been graded yet; they'll appear after the next grading run."
+    return ""
+
+
 def sam_band_records():
     """First entry per prop by entry Sam band (under 40 / 40-49.9 / 50+), graded, flat 1u, with CLV and n."""
     from nbaprops.output import status as ST
@@ -317,12 +338,8 @@ def method():
     from nbaprops.pricing import samscore as SS
     from nbaprops.rules import learns as LR
     w = SS.active_weights()
-    feed = []
-    for d in LR.daily()[:20]:
-        notes = [t for t in (d.get("notes") or []) if not any(s in t.lower() for s in ("paste", "owner", "placed", "you "))]
-        ch = [f"{c['label']} {c['old']:g} → {c['new']:g}" for c in d.get("changes") or []]
-        if notes or ch:
-            feed.append({"date": d["date"], "weights": ch, "notes": notes})
+    from nbaprops.rules import learns_feed as LF
+    feed = LF.load()[:40]                              # 12/14: the nightly learns feed (public-safe), newest first
     return {"weights": [{"k": k, "label": PART_LABELS.get(k, k), "w": w.get(k)} for k in PART_LABELS],
             "versions": [{"v": v, "from": f, "note": C.RULE_NOTES.get(v, "")} for v, f in C.RULE_VERSIONS],
             "feed": feed, "caps": {"player": 1.5, "game": 3.5, "night": 8}}
@@ -379,6 +396,7 @@ def build(date, now=None):
     return {"tonight": dict(tonight(date, now), date=date, tiles=tl, last_night=last_night(date, rows)),
             "matchups": dict(matchups(date), date=date),
             "records": {"records": rec, "tiles": tl, "charts": ch, "live": live_records(),
+                        "learns": _latest_learns(), "grading_delayed": _grading_delayed(date),
                         "live_from": LIVE_FORWARD_FROM},
             "history": {"rows": hist},
             "method": method()}
