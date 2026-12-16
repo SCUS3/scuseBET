@@ -1,13 +1,16 @@
 # ScuseBET status: 2026-12-15
 
-_Written Dec 15, 4:02 AM ET after the nightly run. Local files only (0 API requests). No dollar amounts, unit size, placed bets or keys._
+_Written Dec 15, 7:04 PM ET after the primary run. Local files only (0 API requests). No dollar amounts, unit size, placed bets or keys._
 
 ## Scheduled runs
 
 | Job | Start | End | OK | BettingPros | Unabated calls | Odds API | RotoWire |
 |---|---|---|:-:|---|--:|---|---|
-| prescan x14 | 12:14 AM | 3:54 AM | yes | – | 14 | – | – |
-| nightly (grading) | 4:00 AM | – | **no** | 0 API requests (free box scores) | 0 | – | – |
+| prescan x43 | 12:14 AM | 11:46 AM | yes | – | 43 | – | – |
+| early | 12:01 PM | 12:06 PM | yes | scrape 250/250 (complete), 201 usable; 0 API requests | 1 | 487 left | 33 players |
+| close | 6:30 PM | 6:31 PM | yes | – | 1 | – | – |
+| primary | 7:00 PM | – | **no** | scrape 250/250 (complete), 201 usable; 0 API requests | 1 | 0/25 used today, 485 left | 34 players |
+| nightly (grading) | 4:00 AM | 4:02 AM | yes | 0 API requests (free box scores) | 0 | – | – |
 
 CNO screener pastes logged today: 0 (distinct paste times).
 
@@ -16,13 +19,17 @@ CNO screener pastes logged today: 0 (distinct paste times).
 | Prop | FD | Entry EV | Entry Sam | Tier | Stake | Rule |
 |---|--:|--:|--:|:-:|--:|---|
 | Donovan Clingan AST o2.5 | +122 | +6.5% | 52.6 | C | 1.33u | v2.5 |
+| Ja Morant AST o7.5 | +190 | +6.9% | 64.5 | C | 0.50u | v2.5 |
+| Victor Wembanyama AST o3.5 | +110 | +2.9% | 58.0 | C | 0.65u | v2.5 |
 
-Total: 1.33u across 1 props.
+Total: 2.48u across 3 props.
 
-Held (2):
+Held (4):
 
 - Ja Morant AST o6.5 +104: entry Sam 37.6 under 40 (v2.5)
-- Ja Morant AST o7.5 +190: pending score: board, script, total not in yet
+- Evan Mobley P+R u23.5 -104: entry Sam 30.8 under 40 (v2.5)
+- Evan Mobley P+A u18.5 -104: entry Sam 34.8 under 40 (v2.5)
+- DeMar DeRozan R+A o4.5 +126: check: outlier EV (10.1%, 3 sources)
 
 ## Last night (2026-12-14) by record
 
@@ -67,13 +74,13 @@ Running totals (v2, counted pre-tip):
 _CLV figures are marked "low coverage" when under 70%._
 
 - BET: +EV + proj agrees: 14/28 (50%) low coverage
-- BET: +EV only: 23/47 (49%) low coverage
-- Alt, market only: 3/34 (9%) low coverage
+- BET: +EV only: 24/61 (39%) low coverage
+- Alt, market only: 3/35 (9%) low coverage
 - Alt, market + projection: 0/0
 - Your rule: CNO +EV + BP agrees: 0/1 (0%) low coverage
 - CNO screener: 0/1 (0%) low coverage
-- CrazyNinja +EV: 31/63 (49%) low coverage
-- Unabated +EV & BP agrees: 15/77 (19%) low coverage
+- CrazyNinja +EV: 32/67 (48%) low coverage
+- Unabated +EV & BP agrees: 15/78 (19%) low coverage
 
 ## Record by entry Sam band (first entry per prop, since Nov 24; rows tagged 'weights bug' left out)
 
@@ -91,7 +98,7 @@ _Review trigger (v2.5): recheck the stake cutoff when every band has 150 graded 
 
 ## Commits since the last status file
 
-- 56f99f1 model_notes.json made public-safe and current: paste wording and the owner's quote removed, internal names (Tonight's bets, Your rule) repla
+_None._
 
 ## Rule-version changes
 
@@ -132,4 +139,4 @@ _None logged._
 - Projection agreement: Unabated +EV & BP agrees is -17.2u, CLV -0.26% (n 34); BET +EV only is +15.6u, CLV +2.97% (n 32). Review whether projection agreement should stay in your rule and how much weight it gets in the Sam score.
 - Your rule and CNO screener logged 1 prop each in the last 7 nights. Review the screener settings (+2% minimum, 4 books, main lines only) against what pastes are turning up, vs. leaning on the market-only and alt records.
 
-<!-- last_commit: 56f99f1 -->
+<!-- last_commit: af606e5 -->
