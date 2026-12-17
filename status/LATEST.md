@@ -1,32 +1,38 @@
 # ScuseBET status: 2026-12-17
 
-_Written Dec 17, 4:02 AM ET after the nightly run. Local files only (0 API requests). No dollar amounts, unit size, placed bets or keys._
+_Written Dec 17, 6:21 PM ET after the primary run. Local files only (0 API requests). No dollar amounts, unit size, placed bets or keys._
 
 ## Scheduled runs
 
 | Job | Start | End | OK | BettingPros | Unabated calls | Odds API | RotoWire |
 |---|---|---|:-:|---|--:|---|---|
-| prescan x14 | 12:02 AM | 3:51 AM | yes | – | 14 | – | – |
-| nightly (grading) | 4:00 AM | – | **no** | 0 API requests (free box scores) | 0 | – | – |
+| prescan x44 | 12:02 AM | 12:00 PM | yes | – | 44 | – | – |
+| early | 12:15 PM | – | **no** | scrape 362/362 (complete), 309 usable; 0 API requests | 1 | 485 left | 59 players |
+| primary | 6:15 PM | – | **no** | scrape 378/378 (complete), 317 usable; 0 API requests | 1 | 0/25 used today, 482 left | 59 players |
+| nightly (grading) | 4:00 AM | 4:02 AM | yes | 0 API requests (free box scores) | 0 | – | – |
 
-CNO screener pastes logged today: 0 (distinct paste times).
+CNO screener pastes logged today: 2 (distinct paste times).
 
 ## Tonight's bets (as logged)
 
 | Prop | FD | Entry EV | Entry Sam | Tier | Stake | Rule |
 |---|--:|--:|--:|:-:|--:|---|
+| Onyeka Okongwu AST o3.5 | +182 | +4.0% | 53.9 | C | 0.50u | v2.5 |
+| Aaron Wiggins PRA o24.5 | +130 | +7.3% | 55.6 | C | 0.50u | v2.5 |
+| Dyson Daniels PTS o14.5 | +280 | +7.0% | 49.6 | D | 0.50u | v2.5 |
 | Luguentz Dort 3PM u1.5 | +134 | +5.0% | 48.7 | D | 0.91u | v2.5 |
+| VJ Edgecombe AST o5.5 | +285 | +6.5% | 45.5 | D | 0.50u | v2.5 |
 
-Total: 0.91u across 1 props.
+Total: 2.91u across 5 props.
 
 Held (6):
 
 - Kingston Flemings REB u3.5 +122: entry Sam 38.8 under 40 (v2.5)
-- Nikola Jokić REB u11.5 +110: entry Sam 34.2 under 40 (v2.5)
-- Nikola Jokić PTS u24.5 +100: entry Sam 39.4 under 40 (v2.5)
-- Nikola Jokić PRA o49.5 +140: check: outlier EV (11.9%, 4 sources)
-- Aaron Wiggins PRA o24.5 +130: pending score: board, script, total not in yet
-- Dyson Daniels PTS o14.5 +280: pending score: board, script, total not in yet
+- Nikola Jokic REB u11.5 +110: entry Sam 34.2 under 40 (v2.5)
+- Nikola Jokic PTS u24.5 +100: entry Sam 39.4 under 40 (v2.5)
+- Nikola Jokic PRA o49.5 +140: check: outlier EV (11.9%, 4 sources)
+- Onyeka Okongwu REB o7.5 -111: entry Sam 37.9 under 40 (v2.5)
+- Luguentz Dort PRA o19.5 +220: entry Sam 38.7 under 40 (v2.5)
 
 ## Last night (2026-12-16) by record
 
@@ -72,12 +78,12 @@ _CLV figures are marked "low coverage" when under 70%._
 
 - BET: +EV + proj agrees: 15/31 (48%) low coverage
 - BET: +EV only: 30/76 (39%) low coverage
-- Alt, market only: 6/47 (13%) low coverage
+- Alt, market only: 6/50 (12%) low coverage
 - Alt, market + projection: 0/0
-- Your rule: CNO +EV + BP agrees: 0/1 (0%) low coverage
+- Your rule: CNO +EV + BP agrees: 0/2 (0%) low coverage
 - CNO screener: 2/8 (25%) low coverage
-- CrazyNinja +EV: 37/80 (46%) low coverage
-- Unabated +EV & BP agrees: 21/93 (23%) low coverage
+- CrazyNinja +EV: 37/82 (45%) low coverage
+- Unabated +EV & BP agrees: 21/95 (22%) low coverage
 
 ## Record by entry Sam band (first entry per prop, since Nov 24; rows tagged 'weights bug' left out)
 
@@ -125,4 +131,4 @@ _None logged._
 - Projection agreement: Unabated +EV & BP agrees is -17.2u, CLV -0.26% (n 34); BET +EV only is +15.6u, CLV +2.97% (n 32). Review whether projection agreement should stay in your rule and how much weight it gets in the Sam score.
 - Your rule and CNO screener logged 1 prop each in the last 7 nights. Review the screener settings (+2% minimum, 4 books, main lines only) against what pastes are turning up, vs. leaning on the market-only and alt records.
 
-<!-- last_commit: dc019fd -->
+<!-- last_commit: aef5566 -->
