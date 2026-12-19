@@ -1,28 +1,39 @@
 # ScuseBET status: 2026-12-19
 
-_Written Dec 19, 4:03 AM ET after the nightly run. Local files only (0 API requests). No dollar amounts, unit size, placed bets or keys._
+_Written Dec 19, 5:15 PM ET after the primary run. Local files only (0 API requests). No dollar amounts, unit size, placed bets or keys._
 
 ## Scheduled runs
 
 | Job | Start | End | OK | BettingPros | Unabated calls | Odds API | RotoWire |
 |---|---|---|:-:|---|--:|---|---|
-| prescan x14 | 12:12 AM | 3:50 AM | yes | – | 14 | – | – |
-| nightly (grading) | 4:00 AM | – | **no** | 0 API requests (free box scores) | 0 | – | – |
+| prescan x43 | 12:12 AM | 11:50 AM | yes | – | 43 | – | – |
+| early | 12:05 PM | 3:57 PM | yes | scrape 488/488 (complete), 406 usable; 0 API requests | 1 | 479 left | 73 players |
+| early | 3:48 PM | – | **no** | scrape 505/505 (complete), 399 usable; 0 API requests | 1 | 479 left | 77 players |
+| primary | 5:07 PM | – | **no** | scrape 496/496 (complete), 400 usable; 0 API requests | 1 | 0/25 used today, 477 left | 74 players |
+| nightly (grading) | 4:00 AM | 4:03 AM | yes | 0 API requests (free box scores) | 0 | – | – |
 
-CNO screener pastes logged today: 0 (distinct paste times).
+CNO screener pastes logged today: 1 (distinct paste times).
 
 ## Tonight's bets (as logged)
 
 | Prop | FD | Entry EV | Entry Sam | Tier | Stake | Rule |
 |---|--:|--:|--:|:-:|--:|---|
+| Nic Claxton PTS u7.5 | -132 | +7.9% | 55.6 | C | 1.50u | v2.5 |
 | Anthony Black AST u4.5 | +118 | +7.0% | 46.6 | D | 0.73u | v2.5 |
+| Cameron Johnson R+A u5.5 | -114 | +3.2% | 42.8 | D | 0.24u | v2.5 |
+| Jake LaRavia REB u4.5 | +118 | +2.3% | 42.6 | D | 0.63u | v2.5 |
+| Quentin Grimes R+A u7.5 | +114 | +4.8% | 45.0 | D | 0.28u | v2.5 |
 | Desmond Bane 3PM u3.5 | -114 | +2.2% | 49.6 | D | 1.50u | v2.5 |
 
-Total: 2.23u across 2 props.
+Total: 4.88u across 6 props.
 
-Held (1):
+Held (5):
 
 - Anthony Black R+A u9.5 -104: entry Sam 36.4 under 40 (v2.5)
+- Isaac Okoro P+R u11.5 -102: entry Sam 35.8 under 40 (v2.5)
+- Jamal Murray P+A u30.5 -104: entry Sam 35.9 under 40 (v2.5)
+- Norman Powell AST o3.5 +390: entry Sam 27.9 under 40 (v2.5)
+- Josh Giddey R+A u15.5 +104: entry Sam 24 under 40 (v2.5)
 
 ## Last night (2026-12-18) by record
 
@@ -62,14 +73,14 @@ Running totals (v2, counted pre-tip):
 
 _CLV figures are marked "low coverage" when under 70%._
 
-- BET: +EV + proj agrees: 13/30 (43%) low coverage
-- BET: +EV only: 33/79 (42%) low coverage
+- BET: +EV + proj agrees: 13/34 (38%) low coverage
+- BET: +EV only: 33/82 (40%) low coverage
 - Alt, market only: 8/61 (13%) low coverage
 - Alt, market + projection: 0/1 (0%) low coverage
 - Your rule: CNO +EV + BP agrees: 1/1 (100%)
-- CNO screener: 2/8 (25%) low coverage
-- CrazyNinja +EV: 39/86 (45%) low coverage
-- Unabated +EV & BP agrees: 28/88 (32%) low coverage
+- CNO screener: 2/9 (22%) low coverage
+- CrazyNinja +EV: 39/93 (42%) low coverage
+- Unabated +EV & BP agrees: 28/101 (28%) low coverage
 
 ## Record by entry Sam band (first entry per prop, since Nov 24; rows tagged 'weights bug' left out)
 
@@ -116,4 +127,4 @@ _None logged._
 - Projection agreement: Unabated +EV & BP agrees is -17.2u, CLV -0.26% (n 34); BET +EV only is +15.6u, CLV +2.97% (n 32). Review whether projection agreement should stay in your rule and how much weight it gets in the Sam score.
 - Your rule and CNO screener logged 1 prop each in the last 7 nights. Review the screener settings (+2% minimum, 4 books, main lines only) against what pastes are turning up, vs. leaning on the market-only and alt records.
 
-<!-- last_commit: 6186263 -->
+<!-- last_commit: ca44e2c -->
