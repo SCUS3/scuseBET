@@ -988,12 +988,14 @@ def apply_close(date, led, bets, res, at, show=False):
         v = res.get((r["player"], r["market"], r["side"])) or {}
         f = v.get("fair_mult")
         odds = float(r["odds"])
-        r["close_at"] = at
-        r["close_fd_line"] = v.get("oa_fd_line")
         if f is None:
+            # 12/19: no price -> leave close_at empty. Stamping it here blocked finalize_close / finalize_day from
+            # copying a later pregame observation, so every BET Unabated missed at 6:30 PM never got a close.
             if show:
                 print(f"{r['player'][:22]:22} {r['market']:4} {r['side']:5} {float(r['line']):g} {odds:+g}  no closing price ({v.get('note') or 'not on the board'})")
             continue
+        r["close_at"] = at
+        r["close_fd_line"] = v.get("oa_fd_line")
         r["close_fair"] = f
         r["clv_ev"] = round(f * decimal(odds) - 1, 4)                  # the bet we took, priced at the closing fair
         r["close_mkt_ev"] = v.get("ev_mult")                           # FanDuel's current price at our line, if still there
