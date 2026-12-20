@@ -963,7 +963,7 @@ def run_close(args):
             picks.append({"player": r["player"], "market": r["market"], "side": r["side"], "line": float(r["line"]),
                           "odds": float(r["odds"]), "event_id": r.get("event_id")})
     try:
-        res, _ = U.fair_prices(picks)
+        res, _ = U.fair_prices(picks, by_line=True)
     except U.Unavailable as e:
         sys.exit(f"Unabated key stopped working ({e}); no closing check.")
     at = bp_learn.utc_now()
@@ -985,7 +985,7 @@ def apply_close(date, led, bets, res, at, show=False):
     if show:
         print(f"\n{'player':22} {'mkt':4} {'side':5} {'bet':10} {'fair now':8} {'CLV (EV)':9} {'mkt EV now':10} FD now")
     for r in bets:
-        v = res.get((r["player"], r["market"], r["side"])) or {}
+        v = _res_for(res, r)
         f = v.get("fair_mult")
         odds = float(r["odds"])
         if f is None:
@@ -1333,7 +1333,7 @@ def refresh_latest(date, data, d, state=None, res=None):
         if res is None:
             cp = [{"player": r["player"], "market": r["market"], "side": r["side"], "line": float(r["line"]),
                    "odds": float(r["odds"])} for r in live_rows]
-            res = U.price_board(cp, data, d, kalshi=_kalshi(date))
+            res = U.price_board(cp, data, d, kalshi=_kalshi(date), by_line=True)
         record_latest(led, live_rows, res, now)
     t_now = T._t(now)
     final = []
@@ -1359,10 +1359,23 @@ def finalize_day(date):
     return len(rows)
 
 
+def _res_for(res, r):
+    """The price for ledger row r: keyed with its line when the prices carry one (12/20: a main-line row and an alt rung
+    on the same side used to share one price, so one got the other's fair and CLV), else (player, market, side)."""
+    k = (r["player"], r["market"], r["side"])
+    try:
+        k4 = k + (float(r["line"]),)
+    except (KeyError, TypeError, ValueError):
+        k4 = None
+    if k4 is not None and k4 in res:
+        return res[k4] or {}
+    return res.get(k) or {}
+
+
 def record_latest(led, rows, res, at):
     """Latest pregame observation for open rows (never touches entry_* or close_*). Writes the ledger."""
     for r in rows:
-        v = res.get((r["player"], r["market"], r["side"])) or {}
+        v = _res_for(res, r)
         f = v.get("fair_mult")
         if f is None:
             continue
