@@ -254,6 +254,20 @@ def weights_change():
     return a.get("date"), b.get("date"), {k: (a["weights"].get(k), b["weights"].get(k)) for k in b["weights"]}
 
 
+def weights_stale(last, date):
+    """12/20: the weights line kept showing the 12/13 -> 12/14 change for days because no newer snapshot was written.
+    -> a warning when the last snapshot is older than the last graded night (the day before `date`), else ''."""
+    import datetime as _dt
+    try:
+        night = (_dt.date.fromisoformat(date) - _dt.timedelta(days=1)).isoformat()
+    except (TypeError, ValueError):
+        return ""
+    if not last or str(last) >= night:
+        return ""
+    return (f"_Stale: the last weight snapshot is for {last}, but the last graded night is {night}. The nightly fit "
+            f"(samfit --adapt) or its snapshot did not run; check logs/nightly.log. Weights since {last} are unverified._")
+
+
 def _git(*args):
     try:
         return subprocess.run(["git", *args], cwd=HERE, capture_output=True, text=True, timeout=30).stdout
@@ -364,6 +378,9 @@ def build(date, when="primary"):
         a, b, w = wc
         ch = [f"{k} {x:g} -> {y:g}" for k, (x, y) in w.items() if x is not None and y is not None and x != y]
         md.append(f"{a} -> {b}: " + (", ".join(ch) if ch else "no change"))
+        stale = weights_stale(b, date)
+        if stale:
+            md += ["", stale]
     else:
         md.append("_No weight history._")
     md += ["", "## Commits since the last status file", ""]
