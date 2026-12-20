@@ -89,6 +89,6 @@ board_call() {
   fi
   [ -f "bp_props_$D.csv" ] && "$PY" bp_props.py --from-csv --date "$D" | tail -1
   "$PY" bp_site.py --publish | tail -1
-  if [ "$1" = "primary" ]; then "$PY" -m nbaprops.output.status --date "$D" --when primary | tail -1; fi   # owner, 12/14
   echo "=== done $1 ($(date)) ==="
+  if [ "$1" = "primary" ]; then "$PY" -m nbaprops.output.status --date "$D" --when primary | tail -1; fi   # owner, 12/14   # 12/19: after the done line, so this run reads as finished, not failed
 } >> logs/pregame.log 2>&1

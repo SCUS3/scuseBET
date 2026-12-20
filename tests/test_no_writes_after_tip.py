@@ -62,3 +62,19 @@ def test_store_never_touches_a_started_game(tmp_path, monkeypatch):
     store = json.load(open(V.ua_store_path("2026-11-23")))
     assert store["A|PTS|over|10.5"]["ev"] == 0.03                                            # kept, not overwritten
     assert store["A|PTS|over|10.5"]["entry_price"] == 110 and len(store) == 2
+
+
+def test_unpriced_close_does_not_block_a_later_close(tmp_path, monkeypatch):
+    """12/19: the 6:30 close stamped close_at on BETs Unabated could not price, so the later scan's observation was
+    never copied in (CLV coverage stuck near 40%). An unpriced close must leave the row open for finalize_close."""
+    monkeypatch.setattr(V, "HERE", str(tmp_path))
+    led = _ledger(tmp_path, monkeypatch, [{"date": "2026-11-24", "strategy": "bet_only", "player": "A", "market": "PTS",
+                                           "side": "over", "line": "10.5", "odds": "110", "tip": "2026-11-25T01:00:00Z"}])
+    V.apply_close("2026-11-24", led, led, {}, "2026-11-24T23:30:00Z")                      # not on the board at 6:30
+    led = L._read(L.LEDGER)
+    assert led[0]["close_at"] in (None, "")
+    res = {("A", "PTS", "over"): {"fair_mult": 0.5, "ev_mult": 0.04, "oa_fd_line": 10.5, "oa_fd_price": 108}}
+    V.record_latest(led, led, res, "2026-11-25T00:15:00Z")                                   # the 7:15 PM scan prices it
+    V.finalize_close("2026-11-24", led, led)
+    r = L._read(L.LEDGER)[0]
+    assert r["close_at"] == "2026-11-25T00:15:00Z" and float(r["clv_ev"]) == round(0.5 * 2.1 - 1, 4)
