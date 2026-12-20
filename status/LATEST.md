@@ -1,13 +1,15 @@
 # ScuseBET status: 2026-12-20
 
-_Written Dec 20, 4:03 AM ET after the nightly run. Local files only (0 API requests). No dollar amounts, unit size, placed bets or keys._
+_Written Dec 20, 2:40 PM ET after the primary run. Local files only (0 API requests). No dollar amounts, unit size, placed bets or keys._
 
 ## Scheduled runs
 
 | Job | Start | End | OK | BettingPros | Unabated calls | Odds API | RotoWire |
 |---|---|---|:-:|---|--:|---|---|
-| prescan x14 | 12:13 AM | 3:55 AM | yes | – | 14 | – | – |
-| nightly (grading) | 4:00 AM | – | **no** | 0 API requests (free box scores) | 0 | – | – |
+| prescan x42 | 12:13 AM | 11:55 AM | yes | – | 42 | – | – |
+| early | 12:10 PM | – | **no** | scrape 1131/1131 (complete), 711 usable; 0 API requests | 1 | 477 left | 179 players |
+| primary | 2:12 PM | – | **no** | scrape 1159/1170 (incomplete), 876 usable; 0 API requests | 1 | 0/25 used today, 475 left | 175 players |
+| nightly (grading) | 4:00 AM | 4:03 AM | yes | 0 API requests (free box scores) | 0 | – | – |
 
 CNO screener pastes logged today: 0 (distinct paste times).
 
@@ -15,18 +17,44 @@ CNO screener pastes logged today: 0 (distinct paste times).
 
 | Prop | FD | Entry EV | Entry Sam | Tier | Stake | Rule |
 |---|--:|--:|--:|:-:|--:|---|
+| Jamal Shead PRA u15.5 | +100 | +4.1% | 43.3 | D | 0.16u | v2.5 |
+| Stephon Castle PRA o34.5 | +200 | +7.9% | 58.6 | C | 0.50u | v2.5 |
+| Donovan Mitchell R+A o9.5 | +132 | +8.7% | 56.2 | C | 0.40u | v2.5 |
+| Keyonte George AST o7.5 | +230 | +8.6% | 50.8 | C | 0.39u | v2.5 |
+| John Collins PTS o14.5 | +180 | +5.5% | 46.6 | D | 0.50u | v2.5 |
+| Max Strus PRA u19.5 | -125 | +3.3% | 51.0 | C | 1.02u | v2.5 |
+| Evan Mobley AST o3.5 | +152 | +5.1% | 43.8 | D | 0.39u | v2.5 |
+| Jusuf Nurkic PTS o9.5 | +240 | +9.0% | 48.8 | D | 0.40u | v2.5 |
+| Precious Achiuwa REB u7.5 | -114 | +2.2% | 40.9 | D | 0.28u | v2.5 |
+| Dylan Harper AST o5.5 | +142 | +5.6% | 52.9 | C | 0.50u | v2.5 |
+| Jaxson Hayes REB o5.5 | +124 | +7.1% | 50.6 | C | 1.11u | v2.5 |
 | Miles Bridges R+A u8.5 | +114 | +4.3% | 43.7 | D | 0.94u | v2.5 (re-entry) |
+| Anthony Davis AST o2.5 | +120 | +4.0% | 45.5 | D | 0.83u | v2.5 |
+| Victor Wembanyama AST o3.5 | +220 | +7.9% | 45.4 | D | 0.50u | v2.5 |
+| Darius Acuff Jr. 3PM u2.5 | +122 | +3.4% | 41.5 | D | 0.53u | v2.5 (re-entry) |
 
-Total: 0.94u across 1 props.
+Total: 8.45u across 15 props.
 
-Held (6):
+Held (18):
 
-- Donovan Mitchell R+A o9.5 +132: pending score: board, script, total not in yet
-- Dylan Harper AST o5.5 +142: pending score: board, script, total not in yet
-- Evan Mobley AST o3.5 +152: pending score: board, script, total not in yet
 - RJ Barrett AST o5.5 +280: check: outlier EV (10.2%, 3 sources)
-- Jusuf Nurkić PTS o9.5 +240: pending score: board, script, total not in yet
 - Derrick White REB u3.5 -114: entry Sam 37.4 under 40 (v2.5)
+- Derrick White AST u4.5 +100: entry Sam 36.7 under 40 (v2.5)
+- Shai Gilgeous-Alexander REB o5.5 +300: check: outlier EV (11.3%, 3 sources)
+- Alperen Sengun PRA u37.5 -110: entry Sam 31 under 40 (v2.5)
+- Fred VanVleet REB u2.5 -108: entry Sam 35.1 under 40 (v2.5)
+- Stephen Curry AST o4.5 +116: entry Sam 38.2 under 40 (v2.5)
+- Jeremiah Fears AST o4.5 +116: entry Sam 37.4 under 40 (v2.5)
+- Keyonte George 3PM o2.5 +144: entry Sam 36.4 under 40 (v2.5)
+- Jeremiah Fears AST o5.5 +235: check: outlier EV (10.4%, 3 sources)
+- Pelle Larsson AST o3.5 +210: entry Sam 39.6 under 40 (v2.5)
+- Zion Williamson PRA o34.5 +240: check: outlier EV (12.5%, 3 sources)
+- Stephen Curry R+A o7.5 +100: entry Sam 31.7 under 40 (v2.5)
+- Jayson Tatum AST o7.5 +250: check: outlier EV (10.1%, 3 sources)
+- Jamal Shead P+A u13.5 -104: entry Sam 25.7 under 40 (v2.5)
+- Jamal Shead AST o7.5 +230: paper: alt rung, DvP hurts the side
+- Bennett Stirtz 3PM u2.5 +164: check: outlier EV (61.2%, 4 sources)
+- Davion Mitchell 3PM u1.5 +124: pending score: script, total not in yet
 
 ## Last night (2026-12-19) by record
 
@@ -70,14 +98,14 @@ Running totals (v2, counted pre-tip):
 
 _CLV figures are marked "low coverage" when under 70%._
 
-- BET: +EV + proj agrees: 11/27 (41%) low coverage
-- BET: +EV only: 29/72 (40%) low coverage
-- Alt, market only: 8/59 (14%) low coverage
+- BET: +EV + proj agrees: 11/30 (37%) low coverage
+- BET: +EV only: 29/86 (34%) low coverage
+- Alt, market only: 8/69 (12%) low coverage
 - Alt, market + projection: 0/1 (0%) low coverage
 - Your rule: CNO +EV + BP agrees: 1/1 (100%)
 - CNO screener: 2/9 (22%) low coverage
-- CrazyNinja +EV: 34/77 (44%) low coverage
-- Unabated +EV & BP agrees: 38/83 (46%) low coverage
+- CrazyNinja +EV: 34/91 (37%) low coverage
+- Unabated +EV & BP agrees: 38/95 (40%) low coverage
 
 ## Record by entry Sam band (first entry per prop, since Nov 24; rows tagged 'weights bug' left out)
 
@@ -103,7 +131,9 @@ _None today._
 
 ## Errors, timeouts and data gaps
 
-_None logged._
+- early: Double-double page 2026-12-20: stopped (double-double scrape over 8 min); nothing saved.
+- primary: Scrape 2026-12-20: page total 1170, loaded 1159 (INCOMPLETE), 995 unique rows, 876 usable props (steals/blocks skipped), 49 scrolls, 566.7 s
+- primary: Double-double page 2026-12-20: stopped (double-double scrape over 8 min); nothing saved.
 
 ## Daily learns (2026-12-19)
 
@@ -124,4 +154,4 @@ _None logged._
 - Projection agreement: Unabated +EV & BP agrees is -17.2u, CLV -0.26% (n 34); BET +EV only is +15.6u, CLV +2.97% (n 32). Review whether projection agreement should stay in your rule and how much weight it gets in the Sam score.
 - Your rule and CNO screener logged 1 prop each in the last 7 nights. Review the screener settings (+2% minimum, 4 books, main lines only) against what pastes are turning up, vs. leaning on the market-only and alt records.
 
-<!-- last_commit: 5da62d4 -->
+<!-- last_commit: 63d81ed -->
