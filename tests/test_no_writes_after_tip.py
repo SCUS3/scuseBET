@@ -78,3 +78,23 @@ def test_unpriced_close_does_not_block_a_later_close(tmp_path, monkeypatch):
     V.finalize_close("2026-11-24", led, led)
     r = L._read(L.LEDGER)[0]
     assert r["close_at"] == "2026-11-25T00:15:00Z" and float(r["clv_ev"]) == round(0.5 * 2.1 - 1, 4)
+
+
+def test_rows_at_different_lines_keep_their_own_close(tmp_path, monkeypatch):
+    """12/20: prices were keyed (player, market, side), so a main-line row and an alt rung on the same side got the
+    same fair (whichever pick came last) and one of them a wrong CLV. Keyed with the line, each keeps its own."""
+    monkeypatch.setattr(V, "HERE", str(tmp_path))
+    led = _ledger(tmp_path, monkeypatch, [
+        {"date": "2026-11-24", "strategy": "bet_only", "player": "A", "market": "PTS", "side": "over", "line": "10.5",
+         "odds": "110", "tip": "2026-11-25T01:00:00Z"},
+        {"date": "2026-11-24", "strategy": "alt_mkt", "player": "A", "market": "PTS", "side": "over", "line": "14.5",
+         "odds": "250", "tip": "2026-11-25T01:00:00Z"}])
+    main = {"fair_mult": 0.5, "ev_mult": 0.05, "oa_fd_line": 10.5, "oa_fd_price": 110}
+    alt = {"fair_mult": 0.3, "ev_mult": 0.05, "oa_fd_line": 10.5, "oa_fd_price": 110}
+    res = {("A", "PTS", "over"): alt, ("A", "PTS", "over", 10.5): main, ("A", "PTS", "over", 14.5): alt}
+    V.record_latest(led, led, res, "2026-11-25T00:15:00Z")
+    V.apply_close("2026-11-24", led, led, res, "2026-11-25T00:15:00Z")
+    a, b = L._read(L.LEDGER)
+    assert float(a["latest_fair"]) == 0.5 and float(a["close_fair"]) == 0.5
+    assert float(a["clv_ev"]) == round(0.5 * 2.1 - 1, 4)
+    assert float(b["latest_fair"]) == 0.3 and float(b["clv_ev"]) == round(0.3 * 3.5 - 1, 4)
