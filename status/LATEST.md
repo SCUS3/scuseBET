@@ -1,13 +1,16 @@
 # ScuseBET status: 2026-12-21
 
-_Written Dec 21, 4:04 AM ET after the nightly run. Local files only (0 API requests). No dollar amounts, unit size, placed bets or keys._
+_Written Dec 21, 6:37 PM ET after the primary run. Local files only (0 API requests). No dollar amounts, unit size, placed bets or keys._
 
 ## Scheduled runs
 
 | Job | Start | End | OK | BettingPros | Unabated calls | Odds API | RotoWire |
 |---|---|---|:-:|---|--:|---|---|
-| prescan x14 | 12:02 AM | 3:49 AM | yes | – | 14 | – | – |
-| nightly (grading) | 4:00 AM | – | **no** | 0 API requests (free box scores) | 0 | – | – |
+| prescan x42 | 12:02 AM | 11:53 AM | yes | – | 42 | – | – |
+| early | 12:08 PM | – | **no** | scrape 1093/1093 (complete), 729 usable; 0 API requests | 1 | 475 left | 166 players |
+| primary | 6:09 PM | – | **no** | scrape 1178/1178 (complete), 948 usable; 0 API requests | 1 | – | 171 players |
+| close | 6:30 PM | 6:33 PM | yes | – | 1 | 0/25 used today, 473 left | – |
+| nightly (grading) | 4:00 AM | 4:04 AM | yes | 0 API requests (free box scores) | 0 | – | – |
 
 CNO screener pastes logged today: 0 (distinct paste times).
 
@@ -15,17 +18,30 @@ CNO screener pastes logged today: 0 (distinct paste times).
 
 | Prop | FD | Entry EV | Entry Sam | Tier | Stake | Rule |
 |---|--:|--:|--:|:-:|--:|---|
-| Victor Wembanyama 3PM u1.5 | +148 | +6.3% | 45.7 | D | 0.86u | v2.5 |
+| Donovan Mitchell AST o5.5 | +200 | +7.0% | 53.0 | C | 0.39u | v2.5 |
+| Jarrett Allen PRA u21.5 | -115 | +3.2% | 54.5 | C | 0.71u | v2.5 |
+| Coby White AST o5.5 | +172 | +8.6% | 55.9 | C | 0.40u | v2.5 |
+| Tyler Kolek R+A u10.5 | +104 | +4.9% | 51.9 | C | 0.91u | v2.5 |
+| Quentin Grimes REB o3.5 | +200 | +6.0% | 51.4 | C | 0.50u | v2.5 |
 | Brayden Burries PTS u14.5 | +102 | +5.3% | 48.7 | D | 1.29u | v2.5 (re-entry) |
-| Brandon Miller 3PM u2.5 | +106 | +3.8% | 41.9 | D | 0.90u | v2.5 (re-entry) |
+| Ryan Rollins PRA u25.5 | -104 | +3.2% | 49.6 | D | 0.83u | v2.5 |
+| LaMelo Ball REB o5.5 | +200 | +4.5% | 48.5 | D | 0.50u | v2.5 |
+| Grayson Allen AST o3.5 | +150 | +4.1% | 43.4 | D | 0.39u | v2.5 |
+| Brandon Miller 3PM u2.5 | +106 | +3.8% | 41.9 | D | 0.70u | v2.5 (re-entry) |
+| Max Strus AST o3.5 | +250 | +5.6% | 41.4 | D | 0.50u | v2.5 |
 
-Total: 3.05u across 3 props.
+Total: 7.12u across 11 props.
 
-Held (3):
+Held (8):
 
 - James Harden PRA u29.5 -114: entry Sam 39.4 under 40 (v2.5)
-- Coby White AST o5.5 +172: pending score: board, script, total not in yet
+- Victor Wembanyama 3PM u1.5 +148: player out (RotoWire)
 - Quentin Grimes 3PM u1.5 +120: entry Sam 37.1 under 40 (v2.5)
+- Nikola Jokic REB o13.5 +300: check: outlier EV (12.6%, 4 sources)
+- Aaron Nesmith PRA u21.5 -104: entry Sam 31.5 under 40 (v2.5)
+- Victor Wembanyama AST o3.5 +200: player out (RotoWire)
+- Kyle Kuzma AST o2.5 +158: player out (RotoWire)
+- Dominick Barlow REB o4.5 +178: paper: alt rung, DvP hurts the side
 
 ## Last night (2026-12-20) by record
 
@@ -69,14 +85,14 @@ Running totals (v2, counted pre-tip):
 
 _CLV figures are marked "low coverage" when under 70%._
 
-- BET: +EV + proj agrees: 8/18 (44%) low coverage
-- BET: +EV only: 39/84 (46%) low coverage
-- Alt, market only: 12/66 (18%) low coverage
+- BET: +EV + proj agrees: 8/21 (38%) low coverage
+- BET: +EV only: 45/86 (52%) low coverage
+- Alt, market only: 12/74 (16%) low coverage
 - Alt, market + projection: 0/1 (0%) low coverage
 - Your rule: CNO +EV + BP agrees: 1/1 (100%)
 - CNO screener: 2/11 (18%) low coverage
-- CrazyNinja +EV: 39/77 (51%) low coverage
-- Unabated +EV & BP agrees: 38/75 (51%) low coverage
+- CrazyNinja +EV: 44/83 (53%) low coverage
+- Unabated +EV & BP agrees: 38/90 (42%) low coverage
 
 ## Record by entry Sam band (first entry per prop, since Nov 24; rows tagged 'weights bug' left out)
 
@@ -102,7 +118,8 @@ _None today._
 
 ## Errors, timeouts and data gaps
 
-_None logged._
+- early: Double-double page 2026-12-21: 50 of 110 players (INCOMPLETE) in 36.4 s.
+- close: Double-double page 2026-12-21: stopped (double-double scrape over 8 min); nothing saved.
 
 ## Daily learns (2026-12-20)
 
@@ -124,4 +141,4 @@ _None logged._
 - Projection agreement: Unabated +EV & BP agrees is -17.2u, CLV -0.26% (n 34); BET +EV only is +15.6u, CLV +2.97% (n 32). Review whether projection agreement should stay in your rule and how much weight it gets in the Sam score.
 - Your rule and CNO screener logged 1 prop each in the last 7 nights. Review the screener settings (+2% minimum, 4 books, main lines only) against what pastes are turning up, vs. leaning on the market-only and alt records.
 
-<!-- last_commit: 8516283 -->
+<!-- last_commit: 81d89cb -->
