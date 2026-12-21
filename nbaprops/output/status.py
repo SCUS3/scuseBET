@@ -135,6 +135,19 @@ def _collapse(rs):
     return [r for r in rs[:i] if r["job"] != "prescan"] + [one] + [r for r in rs[i:] if r["job"] != "prescan"]
 
 
+def run_rows(date, when="primary"):
+    """Rows for the Scheduled runs table. The nightly status also lists the previous ET day's pregame runs (scans,
+    close, and whether early/primary finished): the primary-run status is written before those run, so without this
+    no status file ever showed them (12/21)."""
+    day = (dt.date.fromisoformat(date) - dt.timedelta(days=1)).isoformat()
+    prev = runs(day)
+    out = []
+    if when == "nightly":
+        out = [dict(r, job=f"{r['job']} ({day[5:].replace('-', '/')})")
+               for r in _collapse([r for r in prev if not r["job"].startswith("nightly")])]
+    return out + _collapse(runs(date)) + [r for r in prev if r["job"].startswith("nightly")]   # this morning's grading run
+
+
 def _clock(s):
     m = re.search(r"(\d{1,2}):(\d{2}):\d{2}", s or "")
     if not m:
@@ -317,7 +330,7 @@ def build(date, when="primary"):
     now = dt.datetime.now(ET).strftime("%b %-d, %-I:%M %p ET")
     md = [f"# ScuseBET status: {date}", "", f"_Written {now} after the {when} run. Local files only (0 API requests). "
           "No dollar amounts, unit size, placed bets or keys._", ""]
-    rs = _collapse(runs(date)) + [r for r in runs(day) if r["job"].startswith("nightly")]   # this morning's grading run
+    rs = run_rows(date, when)
     md += ["## Scheduled runs", ""]
     if rs:
         md += ["| Job | Start | End | OK | BettingPros | Unabated calls | Odds API | RotoWire |", "|---|---|---|:-:|---|--:|---|---|"]
