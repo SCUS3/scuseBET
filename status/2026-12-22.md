@@ -1,13 +1,15 @@
 # ScuseBET status: 2026-12-22
 
-_Written Dec 22, 4:04 AM ET after the nightly run. Local files only (0 API requests). No dollar amounts, unit size, placed bets or keys._
+_Written Dec 22, 6:11 PM ET after the primary run. Local files only (0 API requests). No dollar amounts, unit size, placed bets or keys._
 
 ## Scheduled runs
 
 | Job | Start | End | OK | BettingPros | Unabated calls | Odds API | RotoWire |
 |---|---|---|:-:|---|--:|---|---|
-| prescan x14 | 12:15 AM | 4:00 AM | yes | – | 14 | – | – |
-| nightly (grading) | 4:00 AM | – | **no** | 0 API requests (free box scores) | 0 | – | – |
+| prescan x42 | 12:15 AM | 11:57 AM | yes | – | 42 | – | – |
+| early | 12:13 PM | – | **no** | scrape 369/369 (complete), 304 usable; 0 API requests | 1 | 473 left | 64 players |
+| primary | 6:03 PM | – | **no** | scrape 387/387 (complete), 321 usable; 0 API requests | 1 | 0/25 used today, 469 left | 64 players |
+| nightly (grading) | 4:00 AM | 4:04 AM | yes | 0 API requests (free box scores) | 0 | – | – |
 
 CNO screener pastes logged today: 0 (distinct paste times).
 
@@ -15,16 +17,22 @@ CNO screener pastes logged today: 0 (distinct paste times).
 
 | Prop | FD | Entry EV | Entry Sam | Tier | Stake | Rule |
 |---|--:|--:|--:|:-:|--:|---|
+| Collin Murray-Boyles AST o3.5 | +194 | +5.2% | 60.4 | C | 0.50u | v2.5 |
+| Daniss Jenkins AST o5.5 | +215 | +8.5% | 47.4 | D | 0.50u | v2.5 |
+| Caleb Martin AST o3.5 | +158 | +4.0% | 55.6 | C | 0.50u | v2.5 |
+| Isaiah Joe AST o3.5 | +200 | +5.3% | 54.7 | C | 0.50u | v2.5 |
+| Allen Graves REB o7.5 | +220 | +7.8% | 52.4 | C | 0.50u | v2.5 |
+| Kenrich Williams REB o5.5 | +142 | +4.2% | 50.7 | C | 0.50u | v2.5 |
 | Kenrich Williams PRA u16.5 | -114 | +4.3% | 45.9 | D | 0.75u | v2.5 |
-| Stephen Curry REB u3.5 | +112 | +3.0% | 43.2 | D | 0.94u | v2.5 |
+| John Collins REB o7.5 | +210 | +7.1% | 47.8 | D | 0.50u | v2.5 |
 
-Total: 1.69u across 2 props.
+Total: 4.25u across 8 props.
 
 Held (3):
 
 - Jared McCain PTS o19.5 +220: check: outlier EV (13.2%, 4 sources)
-- Daniss Jenkins AST o5.5 +215: pending score: board, script, total not in yet
-- Kenrich Williams REB o5.5 +142: pending score: board, script, total not in yet
+- Stephen Curry REB u3.5 +112: player out (RotoWire)
+- Naji Marshall 3PM u0.5 +162: entry Sam 25.8 under 40 (v2.5)
 
 ## Last night (2026-12-21) by record
 
@@ -65,13 +73,13 @@ Running totals (v2, counted pre-tip):
 _CLV figures are marked "low coverage" when under 70%._
 
 - BET: +EV + proj agrees: 9/24 (38%) low coverage
-- BET: +EV only: 45/74 (61%) low coverage
-- Alt, market only: 13/77 (17%) low coverage
+- BET: +EV only: 45/75 (60%) low coverage
+- Alt, market only: 13/82 (16%) low coverage
 - Alt, market + projection: 0/1 (0%) low coverage
 - Your rule: CNO +EV + BP agrees: 1/1 (100%)
 - CNO screener: 1/7 (14%) low coverage
 - CrazyNinja +EV: 44/84 (52%) low coverage
-- Unabated +EV & BP agrees: 49/93 (53%) low coverage
+- Unabated +EV & BP agrees: 49/98 (50%) low coverage
 
 ## Record by entry Sam band (first entry per prop, since Nov 24; rows tagged 'weights bug' left out)
 
@@ -120,4 +128,4 @@ _None logged._
 - Projection agreement: Unabated +EV & BP agrees is -17.2u, CLV -0.26% (n 34); BET +EV only is +15.6u, CLV +2.97% (n 32). Review whether projection agreement should stay in your rule and how much weight it gets in the Sam score.
 - Your rule and CNO screener logged 1 prop each in the last 7 nights. Review the screener settings (+2% minimum, 4 books, main lines only) against what pastes are turning up, vs. leaning on the market-only and alt records.
 
-<!-- last_commit: 2301030 -->
+<!-- last_commit: 5f79cfd -->
