@@ -64,6 +64,10 @@ def _sections(path, start_pat, date):
     return out
 
 
+SCRAPE_JOBS = ("early", "primary")
+SCRAPE_LINE = re.compile(r"^(Double-double page |BettingPros scrape|Scrape )|page total \d+, loaded")
+
+
 def _pregame_runs(date):
     """Pregame runs for `date` from logs/pregame.log. Runs can overlap (a hand run during a scheduled one), so each
     '=== done MODE' closes the earliest open run of that mode; other lines go to the most recent open run."""
@@ -87,7 +91,10 @@ def _pregame_runs(date):
                 open_.remove(r)
             continue
         if open_:
-            open_[-1]["body"].append(ln)
+            # 12/22: scrape and double-double lines come only from early/primary; when a close or scan run started
+            # meanwhile, they used to land on that run (12/21: primary's double-double timeout shown under close).
+            own = [x for x in open_ if x["job"] in SCRAPE_JOBS] if SCRAPE_LINE.search(ln) else []
+            (own or open_)[-1]["body"].append(ln)
     return [r for r in out if r["date"] == date]
 
 
