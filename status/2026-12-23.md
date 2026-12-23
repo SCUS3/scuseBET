@@ -1,13 +1,16 @@
 # ScuseBET status: 2026-12-23
 
-_Written Dec 23, 4:04 AM ET after the nightly run. Local files only (0 API requests). No dollar amounts, unit size, placed bets or keys._
+_Written Dec 23, 6:41 PM ET after the primary run. Local files only (0 API requests). No dollar amounts, unit size, placed bets or keys._
 
 ## Scheduled runs
 
 | Job | Start | End | OK | BettingPros | Unabated calls | Odds API | RotoWire |
 |---|---|---|:-:|---|--:|---|---|
-| prescan x14 | 12:01 AM | 3:54 AM | yes | – | 14 | – | – |
-| nightly (grading) | 4:00 AM | – | **no** | 0 API requests (free box scores) | 0 | – | – |
+| prescan x40 | 12:01 AM | 11:44 AM | yes | – | 40 | – | – |
+| early | 12:00 PM | – | **no** | – | 1 | 469 left | 265 players |
+| primary | 6:12 PM | – | **no** | scrape 1400/1858 (incomplete), 1080 usable; 0 API requests | 1 | 0/25 used today, 466 left | – |
+| close | 6:30 PM | 6:34 PM | yes | – | 1 | – | – |
+| nightly (grading) | 4:00 AM | 4:04 AM | yes | 0 API requests (free box scores) | 0 | – | – |
 
 CNO screener pastes logged today: 0 (distinct paste times).
 
@@ -15,33 +18,67 @@ CNO screener pastes logged today: 0 (distinct paste times).
 
 | Prop | FD | Entry EV | Entry Sam | Tier | Stake | Rule |
 |---|--:|--:|--:|:-:|--:|---|
-| Jaylen Brown AST o3.5 | +116 | +8.1% | 54.0 | C | 0.50u | v2.5 |
-| Tyrese Maxey 3PM o2.5 | +118 | +7.0% | 53.6 | C | 0.48u | v2.5 |
+| Paul George AST u3.5 | +106 | +8.3% | 53.0 | C | 0.23u | v2.5 |
 | Jamal Murray AST o5.5 | -108 | +5.9% | 47.0 | D | 0.58u | v2.5 |
-| Paul George AST u3.5 | +106 | +8.3% | 53.0 | C | 0.31u | v2.5 |
-| Kentavious Caldwell-Pope REB u2.5 | +136 | +7.2% | 51.6 | C | 0.43u | v2.5 |
-| Deni Avdija PRA u39.5 | -110 | +7.9% | 42.6 | D | 1.29u | v2.5 (re-entry) |
-| Jayson Tatum AST u6.5 | -114 | +5.3% | 46.8 | D | 0.49u | v2.5 |
-| Devin Booker PRA u37.5 | -110 | +7.6% | 49.6 | D | 1.03u | v2.5 |
-| Nikola Vučević P+R u18.5 | -110 | +5.4% | 44.8 | D | 1.20u | v2.5 |
-| Nikola Jokić PTS u24.5 | +100 | +4.5% | 44.2 | D | 0.39u | v2.5 |
-| Nikola Jokić AST u8.5 | +100 | +4.4% | 43.2 | D | 0.36u | v2.5 |
+| Deni Avdija PRA u39.5 | -110 | +7.9% | 42.6 | D | 0.77u | v2.5 (re-entry) |
+| Aaron Gordon AST o2.5 | +114 | +6.3% | 61.8 | C | 1.39u | v2.5 |
+| Kentavious Caldwell-Pope REB u2.5 | +136 | +7.2% | 51.6 | C | 0.32u | v2.5 |
+| Jaylen Brown AST o3.5 | +116 | +8.1% | 54.0 | C | 0.36u | v2.5 |
+| Jalen Suggs PTS o19.5 | +190 | +5.1% | 53.3 | C | 0.50u | v2.5 |
+| Devin Booker AST o5.5 | +162 | +5.1% | 53.3 | C | 0.49u | v2.5 |
+| Nikola Vucevic P+R u18.5 | -110 | +5.4% | 44.8 | D | 1.20u | v2.5 |
+| Jayson Tatum AST u6.5 | -114 | +5.3% | 46.8 | D | 0.35u | v2.5 |
+| Deni Avdija AST o7.5 | +190 | +8.6% | 49.5 | D | 0.18u | v2.5 |
+| Devin Booker PRA u37.5 | -110 | +7.6% | 49.6 | D | 1.01u | v2.5 |
+| Darius Acuff Jr. REB u3.5 | -106 | +3.3% | 45.9 | D | 0.38u | v2.5 |
+| Jrue Holiday 3PM o2.5 | +162 | +4.7% | 48.1 | D | 0.72u | v2.5 |
+| Isaiah Joe AST o3.5 | +186 | +4.8% | 49.4 | D | 0.50u | v2.5 |
+| Jamal Murray AST o6.5 | +126 | +2.2% | 45.7 | D | 0.43u | v2.5 |
+| Norman Powell REB o3.5 | +240 | +9.2% | 47.6 | D | 0.32u | v2.5 |
+| Jamal Murray PTS u24.5 | -132 | +3.7% | 45.6 | D | 0.49u | v2.5 |
+| Daniel Gafford PTS o14.5 | +220 | +4.7% | 45.2 | D | 0.50u | v2.5 |
+| Nikola Jokic PTS u24.5 | +100 | +4.5% | 44.2 | D | 0.39u | v2.5 |
+| Tyrese Maxey 3PM o2.5 | +118 | +7.0% | 53.6 | C | 0.35u | v2.5 |
+| VJ Edgecombe AST o5.5 | +215 | +5.4% | 41.4 | D | 0.31u | v2.5 |
+| Ausar Thompson PTS o14.5 | +250 | +5.8% | 42.0 | D | 0.50u | v2.5 |
+| Cameron Johnson REB o3.5 | +172 | +4.0% | 46.3 | D | 0.50u | v2.5 |
+| Mikel Brown Jr. REB o3.5 | +180 | +7.6% | 41.9 | D | 0.31u | v2.5 |
+| Ayo Dosunmu REB o4.5 | +118 | +2.3% | 40.1 | D | 0.49u | v2.5 |
+| Nikola Jokic AST u8.5 | +100 | +4.4% | 43.2 | D | 0.36u | v2.5 |
 | Daniel Gafford PRA u19.5 | -114 | +4.0% | 40.2 | D | 0.48u | v2.5 |
-| Darius Acuff REB u3.5 | -106 | +3.3% | 45.9 | D | 0.38u | v2.5 |
+| Cameron Johnson 3PM u1.5 | +124 | +0.0% | 40.0 | D | 0.01u | v2.5 (re-entry) |
 
-Total: 7.92u across 13 props.
+Total: 14.42u across 29 props.
 
-Held (9):
+Held (27):
 
 - Paul George PTS u17.5 +100: entry Sam 38.8 under 40 (v2.5)
-- Cameron Johnson 3PM u1.5 +138: entry Sam 36 under 40 (v2.5)
 - Paul George 3PM u2.5 +116: entry Sam 35.3 under 40 (v2.5)
-- Norman Powell REB o3.5 +240: pending score: board, script, total not in yet
-- VJ Edgecombe AST o5.5 +215: pending score: board, script, total not in yet
-- Dennis Schröder REB u1.5 +112: entry Sam 37.5 under 40 (v2.5)
-- Brandon Miller AST o3.5 +158: pending score: board, script, total not in yet
+- Dennis Schroder REB u1.5 +112: entry Sam 37.5 under 40 (v2.5)
+- Brandon Miller AST o3.5 +158: pending score: script, total not in yet
 - Gui Santos 3PM u0.5 +178: check: outlier EV (10.7%, 3 sources)
 - Immanuel Quickley PTS o19.5 +130: check: outlier EV (10.3%, 3 sources)
+- Ja'Kobe Walter AST u1.5 +130: entry Sam 34.9 under 40 (v2.5)
+- John Collins REB o7.5 +220: check: outlier EV (11.7%, 4 sources)
+- Rudy Gobert REB o13.5 +260: check: outlier EV (10.2%, 4 sources)
+- Aaron Gordon AST o3.5 +280: check: outlier EV (10.7%, 4 sources)
+- Morez Johnson Jr. PRA o24.5 +250: pending score: script, total not in yet
+- Isaiah Stewart REB o5.5 +200: paper: alt rung, DvP hurts the side
+- Josh Hart P+R u17.5 -102: pending score: script, total not in yet
+- Jalen Suggs PRA u29.5 -110: pending score: script, total not in yet
+- Cameron Boozer P+A o16.5 +116: pending score: board, script, total not in yet
+- Aaron Nesmith PRA o24.5 +210: pending score: script, total not in yet
+- Saddiq Bey REB o3.5 +108: check: outlier EV (21.5%, 4 sources)
+- Cameron Boozer R+A o9.5 +100: pending score: board, script, total not in yet
+- Cameron Boozer AST o3.5 +120: pending score: board, script, total not in yet
+- Tobias Harris PTS u10.5 -102: pending score: script, total not in yet
+- Ausar Thompson P+A u17.5 -102: entry Sam 30.6 under 40 (v2.5)
+- Cameron Boozer REB o6.5 +126: pending score: board, script, total not in yet
+- Zach LaVine PRA u22.5 -104: pending score: script, total not in yet
+- Precious Achiuwa P+A u13.5 -102: entry Sam 39.7 under 40 (v2.5)
+- Cam Spencer AST u6.5 -104: entry Sam 38.3 under 40 (v2.5)
+- Ryan Rollins REB o4.5 -108: entry Sam 32.9 under 40 (v2.5)
+- Reed Sheppard 3PM u1.5 +124: pending score: board, script, total not in yet
 
 ## Last night (2026-12-22) by record
 
@@ -79,14 +116,14 @@ Running totals (v2, counted pre-tip):
 
 _CLV figures are marked "low coverage" when under 70%._
 
-- BET: +EV + proj agrees: 8/21 (38%) low coverage
-- BET: +EV only: 42/85 (49%) low coverage
-- Alt, market only: 14/82 (17%) low coverage
+- BET: +EV + proj agrees: 8/25 (32%) low coverage
+- BET: +EV only: 59/101 (58%) low coverage
+- Alt, market only: 14/97 (14%) low coverage
 - Alt, market + projection: 0/1 (0%) low coverage
 - Your rule: CNO +EV + BP agrees: 1/1 (100%)
 - CNO screener: 0/4 (0%) low coverage
-- CrazyNinja +EV: 41/90 (46%) low coverage
-- Unabated +EV & BP agrees: 49/92 (53%) low coverage
+- CrazyNinja +EV: 54/105 (51%) low coverage
+- Unabated +EV & BP agrees: 49/110 (45%) low coverage
 
 ## Record by entry Sam band (first entry per prop, since Nov 24; rows tagged 'weights bug' left out)
 
@@ -112,7 +149,12 @@ _None today._
 
 ## Errors, timeouts and data gaps
 
-_None logged._
+- early: Double-double page 2026-12-23: 10 of 179 players (INCOMPLETE) in 24.0 s.
+- primary: Scrape 2026-12-23: page total 1858, loaded 1400 (INCOMPLETE), 1383 unique rows, 1080 usable props (steals/blocks skipped), 55 scrolls, 742.3 s
+- primary: Scrape INCOMPLETE: 1400 of 1858 props loaded (logged out? run --login once); not used
+- primary: Double-double page 2026-12-23: 10 of 200 players (INCOMPLETE) in 23.7 s.
+- primary: Scrape not used (exit 3): BettingPros API pull as the fallback.
+- primary: Stopped: this run needs ~130 but only 100 are left today. 39 used so far this run.
 
 ## Daily learns (2026-12-22)
 
@@ -131,4 +173,4 @@ _None logged._
 - Projection agreement: Unabated +EV & BP agrees is -17.2u, CLV -0.26% (n 34); BET +EV only is +15.6u, CLV +2.97% (n 32). Review whether projection agreement should stay in your rule and how much weight it gets in the Sam score.
 - Your rule and CNO screener logged 1 prop each in the last 7 nights. Review the screener settings (+2% minimum, 4 books, main lines only) against what pastes are turning up, vs. leaning on the market-only and alt records.
 
-<!-- last_commit: 2b01a80 -->
+<!-- last_commit: 9709582 -->
