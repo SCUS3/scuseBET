@@ -18,3 +18,19 @@ def test_double_double_line_goes_to_primary_not_close(tmp_path, monkeypatch):
     assert any("Double-double page" in ln for ln in runs["primary"]["body"])
     assert not any("Double-double page" in ln for ln in runs["close"]["body"])
     assert "Closes: 12 priced" in runs["close"]["body"]
+
+
+def test_stopped_fallback_pull_counts_its_requests(tmp_path, monkeypatch):
+    """12/24: the 12/23 primary fallback stopped on the budget after 39 requests; status must not say 0."""
+    (tmp_path / "logs").mkdir()
+    (tmp_path / "logs" / "pregame.log").write_text("\n".join([
+        "=== pregame primary 2026-12-23 (Wed Dec 23 18:12:00 EST 2026) ===",
+        "Scrape 2026-12-23: page total 1858, loaded 1400 (INCOMPLETE), 1383 unique rows, 1080 usable props",
+        "Scrape not used (exit 3): BettingPros API pull as the fallback.",
+        "Stopped: this run needs ~130 but only 100 are left today. 39 used so far this run.",
+    ]) + "\n")
+    monkeypatch.setattr(S, "HERE", str(tmp_path))
+    monkeypatch.setattr(S, "_sections", lambda *a, **k: [])
+    r = next(x for x in S.runs("2026-12-23") if x["job"] == "primary")
+    assert "39 BettingPros API requests" in r["bp"]
+    assert "0 API requests" not in r["bp"]

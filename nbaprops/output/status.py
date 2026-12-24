@@ -108,9 +108,15 @@ def runs(date):
         sc = re.search(r"page total (\d+), loaded (\d+) \((\w+)\).*?(\d+) usable", txt)
         r["bp"] = (f"scrape {sc.group(2)}/{sc.group(1)} ({sc.group(3).lower()}), {sc.group(4)} usable; 0 API requests"
                    if sc else "")
-        rq = re.search(r"requests used this run[^\d]*(\d+)", txt, re.I)
+        # 12/24: a fallback pull that stops on the budget prints "N used so far this run" (12/23 primary: 39 used,
+        # status said "0 API requests"). Count every form and keep the largest.
+        rq = [int(x) for x in re.findall(r"requests used(?: this run)?[^\d\n]*(\d+)", txt, re.I)]
+        rq += [int(x) for x in re.findall(r"(\d+) used so far this run", txt)]
         if rq:
-            r["bp"] = (r["bp"] + "; " if r["bp"] else "") + f"{rq.group(1)} BettingPros API requests"
+            n = max(rq)
+            if sc and n:
+                r["bp"] = r["bp"].replace("; 0 API requests", "")
+            r["bp"] = (r["bp"] + "; " if r["bp"] else "") + f"{n} BettingPros API requests"
         r["unabated"] = 1 if mode in ("early", "primary", "scan", "prescan", "pull", "close") else 0
         oa = re.search(r"The Odds API: (\d+) of (\d+) credits used today", txt)
         left = re.findall(r"Odds API credits remaining: (\d+)", txt)
