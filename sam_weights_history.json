@@ -561,5 +561,36 @@
    "avg": -2.9
   },
   "note": "restored from session output (12/14)"
+ },
+ {
+  "date": "2026-12-14",
+  "n": 854.0,
+  "props": 1268,
+  "s": 0.631,
+  "weights": {
+   "edge": 24.0,
+   "quality": 8.0,
+   "bp": 16.0,
+   "dvp": 8.0,
+   "move": 8.0,
+   "role": 8.0,
+   "form": 4.0,
+   "consensus": 4.0,
+   "threes": 0.0,
+   "price": 6.0,
+   "script": 5.0,
+   "minutes": 4.0,
+   "total": 3.0,
+   "rest": 2.0
+  },
+  "at": "2026-12-15T09:00:50Z",
+  "rescore": {
+   "n": 393,
+   "changed": 22,
+   "crossed": 22,
+   "up": 8,
+   "down": 14,
+   "avg": -1.4
+  }
  }
 ]

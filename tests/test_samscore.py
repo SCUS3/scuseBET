@@ -152,8 +152,8 @@ def test_context_missing_is_neutral(monkeypatch):
     monkeypatch.setattr(G, "minutes", lambda *a: None)
     miss = []
     out = SS.context_parts("2026-11-24", "X", "PTS", "over", 150, {"team": "BOS"}, miss)
-    assert out == {"price": 0.5, "script": 0.5, "total": 0.5, "minutes": 0.5, "rest": 0.5}
-    assert miss == ["script", "total", "minutes", "rest"]
+    assert out == {"price": 0.5, "script": 0.5, "total": 0.5, "minutes": 0.5, "rest": 0.5, "oppdef": 0.5}
+    assert miss == ["script", "total", "minutes", "rest", "oppdef"]
     assert sum(SS.C.SAM_WEIGHTS.values()) == 100
 
 

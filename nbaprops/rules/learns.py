@@ -17,7 +17,7 @@ HIST = os.path.join(L.HERE, "sam_weights_history.json")
 REAL_HIST = HIST
 NOTES = os.path.join(L.HERE, "model_notes.json")
 LABELS = {"edge": "Market edge", "quality": "Market quality", "bp": "Projection Model", "dvp": "DvP", "move": "Line movement",
-          "role": "Role", "form": "Form", "consensus": "Consensus", "threes": "3PM market", "price": "Price band", "script": "Game script", "minutes": "Minutes security", "total": "Game total", "rest": "Rest"}
+          "role": "Role", "form": "Form", "consensus": "Consensus", "threes": "3PM market", "price": "Price band", "script": "Game script", "minutes": "Minutes security", "total": "Game total", "rest": "Rest", "oppdef": "Opponent defense"}
 
 
 def history():

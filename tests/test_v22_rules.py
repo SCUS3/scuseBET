@@ -58,7 +58,7 @@ def test_live_rows_run_through_algorithms():
          "ev": "4.49", "books": "8"}
     assert LP.algos(r, "agrees", "hurts") == ["allev", "rule", "scr", "two3"]
     assert LP.algos(dict(r, ev="10.87", odds="+194"), "disagrees", None) == ["allev", "scr", "ev10"]
-    assert LP.algos(dict(r, ev="2.5", books="3"), "none", "helps") == ["allev", "two3"]      # 3 books: not the screener
+    assert LP.algos(dict(r, ev="2.5", books="1"), "none", "helps") == ["allev", "two3"]      # 1 book: not the screener
     assert LP.algos(dict(r, ev="-1"), "agrees", "helps") == []
     assert "scr" not in LP.algos(dict(r, odds="+600"), "agrees", None)                        # longer than +500
 

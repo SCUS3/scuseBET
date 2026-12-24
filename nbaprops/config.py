@@ -67,11 +67,12 @@ LIVE_STALE_EV = 0.15           # live: EV above this is FanDuel's price not yet 
 SAM_WEIGHTS = {"edge": 24, "quality": 8, "bp": 16, "dvp": 8, "move": 8, "role": 8, "form": 4, "consensus": 4,
                "threes": 0,
                # owner, 12/04: five new parts debut at 20 points; the original eight scaled x0.8 to make room
-               "price": 6, "script": 5, "minutes": 4, "total": 3, "rest": 2}       # points at full marks; each part is a 0-1 fraction x its weight ('threes' = 3PM market, off)
+               "price": 6, "script": 5, "minutes": 4, "total": 3, "rest": 2,
+               "oppdef": 0}   # owner, 12/24: opponent defense by stat starts at 0; it earns weight only through the 95%/3-night gate       # points at full marks; each part is a 0-1 fraction x its weight ('threes' = 3PM market, off)
 SAM_WEIGHTS_V1 = {"edge": 30, "quality": 10, "bp": 20, "dvp": 10, "move": 10, "role": 10, "form": 5, "consensus": 5, "threes": 0}
 SAM_WEIGHTS_V2_FROM = "2026-12-05"   # the 13-part hand-set weights apply to slates from this date (scored rows before: V1)
 SAM_PENALTIES = {"long_odds": -10, "dtd": -10, "outlier": -20, "unverified": -15}
-SAM_NEUTRAL = {"bp": 0.2, "dvp": 0.3, "form": 0.4, "role": 0.3, "script": 0.5, "minutes": 0.5, "total": 0.5, "rest": 0.5}   # missing data = 4/20, 3/10, 2/5, 3/10
+SAM_NEUTRAL = {"bp": 0.2, "dvp": 0.3, "form": 0.4, "role": 0.3, "script": 0.5, "minutes": 0.5, "total": 0.5, "rest": 0.5, "oppdef": 0.5}   # missing data = 4/20, 3/10, 2/5, 3/10
 SAM_TIERS = [(80, "A"), (65, "B"), (50, "C")]                     # below 50 = paper only (never in Tonight's bets)
 SAM_EDGE_FULL = 0.06           # entry EV for full edge marks
 SAM_ADAPT_N0 = 500            # nightly adaptation: weight on the fit = n / (n + 500) graded player-games
@@ -125,7 +126,7 @@ LIVE_BET_MIN_N = 30            # ...and only while live rows that qualified (EV 
 LIVE_SAM_MIN_N = 40            # graded live rows with parts before the weights start adapting
 LIVE_SAM_SHRINK = 200          # adapt by n / (n + 200) toward the observed lift
 EV10_MIN = 0.10                # "10%+ EV" record (any source, each prop once): rare, usually right as lines post
-SCREENER_FIXED = {"devig": "LW-M", "min_books": 4, "max_odds": 500.0, "book": "FanDuel", "league": "NBA"}
+SCREENER_FIXED = {"devig": "LW-M", "min_books": 2, "max_odds": 500.0, "book": "FanDuel", "league": "NBA"}
 SCREENER_ALT_GAP = 2.0         # a line this far from the pull's FanDuel main line is an alternate (dropped)
 SCREENER_ALT_GAP_BY_MARKET = {"3PM": 1.0}   # threes: one make off the main line is already an alt rung (11/29)
 NEAR_MISS_LOW_EV = -0.01       # "EV short" near misses: CNO EV in [-1%, 0] with BettingPros agreeing

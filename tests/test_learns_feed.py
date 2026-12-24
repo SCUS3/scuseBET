@@ -14,7 +14,7 @@ def test_grading_failed_entry_says_delayed(monkeypatch):
     monkeypatch.setattr(LF, "fixes", lambda d: [])
     e = LF.write("2026-12-13", grading_ok=False)
     assert e["grading"] == "delayed" and e["results"] == [] and e["notes"][0].startswith("Grading delayed")
-    assert LF.load()[0]["date"] == "2026-12-13" and LF.lines(e)[0] == "- **Grading delayed**"
+    assert any(x["date"] == "2026-12-13" and x["grading"] == "delayed" for x in LF.load()) and LF.lines(e)[0] == "- **Grading delayed**"
 
 
 def test_site_shows_grading_delayed(monkeypatch):

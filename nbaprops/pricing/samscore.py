@@ -16,6 +16,7 @@ Each part is a 0-1 fraction times its weight (config.SAM_WEIGHTS), plus fixed pe
   minutes    last-5 minutes, trend and fouls (ESPN game logs, 12/04)
   total      game over/under: high totals help overs (ESPN, 12/04)
   rest       back-to-back / 3 in 4 nights hurt overs (ESPN schedule, 12/04)
+  oppdef     opponent's allowed stat (last 10 games) vs league, from cached ESPN box scores (12/24; weight 0 until the gate)
 Missing data is neutral (config.SAM_NEUTRAL); 2+ missing of the original parts = "partial data".
 Penalties: FanDuel longer than +200, player DTD, outlier EV, unverified both-sides.
 """
@@ -339,10 +340,16 @@ def context_parts(date, player, market, side, price, br, missing):
         mn = G.minutes(player, date)
     except Exception:  # noqa: BLE001
         mn = None
+    from nbaprops.pricing import oppdef as OD
+    try:
+        od = OD.ratio(date, gl["opp"], market) if gl and gl.get("opp") else None
+    except Exception:  # noqa: BLE001
+        od = None
     for k, ok, fn in (("script", gl and gl.get("spread") is not None, lambda: script_part(side, gl["spread"], mn[0] if mn else None)),
                       ("total", gl and gl.get("total") is not None, lambda: total_part(side, gl["total"])),
                       ("minutes", mn is not None, lambda: minutes_part(side, mn)),
-                      ("rest", rs is not None, lambda: rest_part(side, rs))):
+                      ("rest", rs is not None, lambda: rest_part(side, rs)),
+                      ("oppdef", od is not None, lambda: OD.part(side, od))):
         if ok:
             out[k] = fn()
         else:

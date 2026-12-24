@@ -1012,7 +1012,7 @@ SAM_RECORDS = [("BETs", BET_KEYS), ("Alt BETs", ALT_KEYS), ("Your rule", {"my_ru
                ("Unabated +EV & BP agrees", {"ua_agree"}), ("CrazyNinja +EV", {"cno"}), ("CNO screener", {"cno_scr", "cno_scr_sub"}),
                ("Proven poster + market +EV", {"proven_ev"}), ("HALF BETs", {"half"})]
 SAM_PART_LABELS = {"edge": "Market edge", "quality": "Market quality", "bp": "Projection Model", "dvp": "DvP", "move": "Line movement",
-                   "role": "Role", "form": "Form", "consensus": "Consensus", "threes": "3PM market", "price": "Price band", "script": "Game script", "minutes": "Minutes security", "total": "Game total", "rest": "Rest"}
+                   "role": "Role", "form": "Form", "consensus": "Consensus", "threes": "3PM market", "price": "Price band", "script": "Game script", "minutes": "Minutes security", "total": "Game total", "rest": "Rest", "oppdef": "Opponent defense"}
 
 
 def sam_rows(graded):
