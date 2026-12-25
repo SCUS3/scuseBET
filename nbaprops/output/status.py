@@ -141,9 +141,15 @@ def _collapse(rs):
     if len(pre) < 2:
         return rs
     bad = sum(not r["ok"] for r in pre)
-    one = {"job": f"prescan x{len(pre)}", "start": pre[0]["start"], "end": pre[-1]["end"], "ok": not bad,
-           "bp": "" if not bad else f"{bad} failed", "unabated": len(pre), "odds_api": "", "rotowire": "",
-           "errors": [e for r in pre for e in r["errors"]][:6]}
+    # 12/25: the failure count used to go in the BettingPros column ("1 failed"), which read as a BettingPros failure;
+    # prescans make no BettingPros requests. Unfinished scans are now named in the errors list instead.
+    ends = [r["end"] for r in pre if r["end"] != "–"]
+    open_ = [f"prescan {r['start']}: no done line (still running at write time, or stopped)"
+             for r in pre if r["end"] == "–" and not r["errors"]]
+    one = {"job": f"prescan x{len(pre)}" + (f" ({bad} not ok)" if bad else ""), "start": pre[0]["start"],
+           "end": ends[-1] if ends else "–", "ok": not bad,
+           "bp": "", "unabated": len(pre), "odds_api": "", "rotowire": "",
+           "errors": ([e for r in pre for e in r["errors"]] + open_)[:6]}
     i = rs.index(pre[0])
     return [r for r in rs[:i] if r["job"] != "prescan"] + [one] + [r for r in rs[i:] if r["job"] != "prescan"]
 
