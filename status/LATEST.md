@@ -1,65 +1,52 @@
-# ScuseBET status: 2026-12-24
+# ScuseBET status: 2026-12-25
 
-_Written Dec 24, 4:06 AM ET after the nightly run. Local files only (0 API requests). No dollar amounts, unit size, placed bets or keys._
+_Written Dec 25, 4:06 AM ET after the nightly run. Local files only (0 API requests). No dollar amounts, unit size, placed bets or keys._
 
 ## Scheduled runs
 
 | Job | Start | End | OK | BettingPros | Unabated calls | Odds API | RotoWire |
 |---|---|---|:-:|---|--:|---|---|
+| prescan x11 | 12:08 AM | – | **no** | 1 failed | 11 | – | – |
 | nightly (grading) | 4:00 AM | – | **no** | 0 API requests (free box scores) | 0 | – | – |
 
 CNO screener pastes logged today: 0 (distinct paste times).
 
 ## Tonight's bets (as logged)
 
-_Nothing staked._
+| Prop | FD | Entry EV | Entry Sam | Tier | Stake | Rule |
+|---|--:|--:|--:|:-:|--:|---|
+| Austin Reaves AST o7.5 | +180 | +6.5% | 56.6 | C | 0.50u | v2.5 |
+| Shai Gilgeous-Alexander AST u4.5 | +130 | +8.5% | 53.3 | C | 1.50u | v2.5 |
+| Bam Adebayo 3PM o1.5 | +164 | +5.1% | 47.4 | D | 0.78u | v2.5 |
+| Alex Caruso AST u2.5 | +104 | +3.8% | 43.8 | D | 0.58u | v2.5 |
+| Jonathan Kuminga AST o2.5 | +158 | +5.4% | 45.6 | D | 0.51u | v2.5 |
+| Giannis Antetokounmpo AST u4.5 | +120 | +5.1% | 42.2 | D | 1.06u | v2.5 |
 
-## Last night (2026-12-23) by record
+Total: 4.93u across 6 props.
 
-| Record | n | W-L | Flat | ¼K | CLV (n) |
-|---|--:|---|--:|--:|---|
-| All +EV (any source, deduped) | 292 | 140-152 | -1.92u | +3.56u | +0.49% (231) |
-| Alt, market only | 23 | 8-15 | -0.10u | -0.05u | +39.07% (4) low coverage |
-| Top 5 balanced | 5 | 5-0 | +4.13u | +0.00u | – (0) |
-| BET: +EV + proj agrees | 6 | 2-4 | -1.86u | +0.05u | +2.41% (5) low coverage |
-| BET: +EV only | 45 | 20-25 | -2.50u | -1.13u | +1.62% (31) low coverage |
-| CrazyNinja +EV | 39 | 18-21 | -1.48u | +1.11u | +2.22% (26) low coverage |
-| Top 5 projection gap | 5 | 5-0 | +4.12u | +0.00u | – (0) |
-| Top 5 learned | 5 | 5-0 | +3.98u | +0.00u | – (0) |
-| Steam: +EV and the fair price moving your way (research, flat 1u) | 132 | 59-73 | -15.15u | +0.00u | – (0) |
-| 2 of 3: +EV plus Proj Model or DvP (research, flat 1u) | 41 | 21-20 | +0.53u | +0.00u | +0.86% (24) low coverage |
-| Unabated +EV & BP agrees | 28 | 15-13 | +1.46u | +2.25u | +1.16% (19) low coverage |
-| Watch list (shortlist, not bet) | 18 | 9-9 | -2.31u | +0.00u | – (0) |
+Held (4):
 
-Running totals (v2, counted pre-tip):
+- Payton Pritchard AST u4.5 +118: entry Sam 28.9 under 40 (v2.5)
+- Devin Vassell AST o2.5 -102: entry Sam 36.2 under 40 (v2.5)
+- Victor Wembanyama PTS o34.5 +220: paper: alt rung, DvP hurts the side
+- Nikola Jokic REB o11.5 +138: paper: alt rung, DvP hurts the side
 
-| Record | W-L | Flat | ¼K | CLV (n) |
-|---|---|--:|--:|---|
-| All +EV (any source, deduped) | 862-990 | +3.79u | +19.71u | +1.18% (1045) |
-| Alt, market only | 71-116 | +18.82u | +8.57u | +20.06% (37) low coverage |
-| Top 5 balanced | 82-55 | +7.79u | +0.00u | +0.04% (45) low coverage |
-| BET: +EV + proj agrees | 28-43 | -16.60u | -20.33u | +3.94% (36) low coverage |
-| BET: +EV only | 118-103 | +29.98u | +16.91u | +1.84% (121) low coverage |
-| CrazyNinja +EV | 114-118 | +2.18u | -0.70u | +1.94% (123) low coverage |
-| Top 5 projection gap | 75-60 | -6.07u | +0.00u | -0.04% (49) low coverage |
-| Top 5 learned | 78-51 | +9.04u | +0.00u | +0.00% (49) low coverage |
-| Steam: +EV and the fair price moving your way (research, flat 1u) | 294-324 | -32.56u | +0.00u | – (0) |
-| 2 of 3: +EV plus Proj Model or DvP (research, flat 1u) | 217-248 | -23.14u | +0.00u | +0.67% (151) low coverage |
-| Unabated +EV & BP agrees | 129-147 | -28.36u | -21.36u | -0.15% (129) low coverage |
-| Watch list (shortlist, not bet) | 349-307 | -32.72u | +0.00u | +0.08% (171) low coverage |
+## Last night (2026-12-24) by record
+
+_No graded rows for last night yet._
 
 ## CLV coverage, last 7 nights (props with a close / props logged)
 
 _CLV figures are marked "low coverage" when under 70%._
 
-- BET: +EV + proj agrees: 13/27 (48%) low coverage
-- BET: +EV only: 70/107 (65%) low coverage
-- Alt, market only: 17/93 (18%) low coverage
+- BET: +EV + proj agrees: 13/22 (59%) low coverage
+- BET: +EV only: 65/102 (64%) low coverage
+- Alt, market only: 16/83 (19%) low coverage
 - Alt, market + projection: 0/0
 - Your rule: CNO +EV + BP agrees: 0/0
 - CNO screener: 0/4 (0%) low coverage
-- CrazyNinja +EV: 64/109 (59%) low coverage
-- Unabated +EV & BP agrees: 65/115 (57%) low coverage
+- CrazyNinja +EV: 60/101 (59%) low coverage
+- Unabated +EV & BP agrees: 61/101 (60%) low coverage
 
 ## Record by entry Sam band (first entry per prop, since Nov 24; rows tagged 'weights bug' left out)
 
@@ -77,7 +64,7 @@ _Review trigger (v2.5): recheck the stake cutoff when every band has 150 graded 
 
 ## Commits since the last status file
 
-_None._
+- a7d544f Sam score: opponent-defense part (opponent's allowed stat over its last 10 games vs league, from cached ESPN box scores; no lookahead) at we
 
 ## Rule-version changes
 
@@ -85,15 +72,11 @@ _None today._
 
 ## Errors, timeouts and data gaps
 
-_None logged._
+- nightly (grading): NBA.com schedule unavailable (HTTP Error 403: Forbidden).
 
-## Daily learns (2026-12-23)
+## Daily learns (2026-12-24)
 
-- Results: Alt, market only: 8-15, -0.10u flat
-- Results: BET: +EV + proj agrees: 2-4, -1.86u flat
-- Results: BET: +EV only: 20-25, -2.50u flat
-- Results: CrazyNinja +EV: 18-21, -1.48u flat
-- Results: Unabated +EV & BP agrees: 15-13, +1.46u flat
+- Nothing changed.
 
 ## Open decisions waiting on the owner
 
@@ -105,4 +88,4 @@ _None logged._
 - Projection agreement: Unabated +EV & BP agrees is -17.2u, CLV -0.26% (n 34); BET +EV only is +15.6u, CLV +2.97% (n 32). Review whether projection agreement should stay in your rule and how much weight it gets in the Sam score.
 - Your rule and CNO screener logged 1 prop each in the last 7 nights. Review the screener settings (+2% minimum, 4 books, main lines only) against what pastes are turning up, vs. leaning on the market-only and alt records.
 
-<!-- last_commit: 285c6c2 -->
+<!-- last_commit: a7d544f -->
