@@ -290,6 +290,39 @@ def current_price(b, now_iso):
     return p, f, a
 
 
+AVAILABLE_MAX_AGE_MIN = 60     # a price older than this isn't shown as available
+
+
+def available_now(items, now=None) -> list[dict]:
+    """Owner, 12/25: Tonight's bets you can still get right now. Staked props whose game is still open (or a live add),
+    at FanDuel's same line, with a price seen in the last AVAILABLE_MAX_AGE_MIN minutes that is still +EV on the fair.
+    -> [{**item, price_live, ev_live, seen_at}] best EV first. Display only: never changes a stake or a record."""
+    import datetime as dt
+    from nbaprops.rules import tipoff as TO
+    now = now or dt.datetime.now(dt.UTC)
+
+    def t(x):
+        return dt.datetime.strptime(str(x)[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=dt.UTC)
+    out = []
+    for x in items:
+        if (x.get("stake") or 0) <= 0:
+            continue
+        if not x.get("live") and not TO.is_open(x.get("tip"), now=now):
+            continue
+        p = x.get("price_now") if x.get("price_now") is not None else x.get("price")
+        f = x.get("fair_now") if x.get("fair_now") is not None else x.get("fair_entry")
+        if p is None or not f or (x.get("line_now") is not None and x["line_now"] != x["line"]):
+            continue
+        seen = x.get("price_at")
+        if not seen or (now - t(seen)).total_seconds() > AVAILABLE_MAX_AGE_MIN * 60:
+            continue
+        dec = 1 + (p / 100 if p > 0 else 100 / -p)
+        ev = f * dec - 1
+        if ev > 0:
+            out.append(dict(x, price_live=p, ev_live=ev, seen_at=seen))
+    return sorted(out, key=lambda x: -x["ev_live"])
+
+
 def reentry_why(x, now_iso):
     """Why a paper prop can't be logged again right now: 'no fresh price for re-entry' / 'no edge at FanDuel's current
     price (P)'; '' when it can."""

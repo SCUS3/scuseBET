@@ -70,6 +70,33 @@ SECTION_ORDER = ["Triple green", "Top 10 by your score", "CNO screener", "Unabat
 SECTION_TITLES = {"Top 10 by your score": "Your rule: CNO +EV + Projection Model agrees"}
 
 
+def _available_section(av) -> list[str]:
+    """'Still on the board' (owner, 12/25): Tonight's bets with a fresh +EV FanDuel price at the same line, time-stamped."""
+    import datetime as dt
+    from zoneinfo import ZoneInfo
+
+    def et(iso):
+        try:
+            return dt.datetime.strptime(str(iso)[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=dt.UTC) \
+                .astimezone(ZoneInfo("America/New_York")).strftime("%-I:%M %p")
+        except ValueError:
+            return "–"
+
+    def odds(p):
+        return f"{p:+.0f}" if p is not None else "–"
+    now = dt.datetime.now(ZoneInfo("America/New_York")).strftime("%-I:%M %p ET")
+    out = [f"### Still on the board ({now})", "",
+           "Tonight's bets you can still get: game not started (or a live add), same FanDuel line, a price seen in the last "
+           "hour that is still +EV. Price seen = when that price was last checked; lines move, so confirm it at FanDuel.", ""]
+    if not av:
+        return out + ["_Nothing still +EV at a fresh price right now._", ""]
+    rows = [[x["player"], x["market"], "Over" if x["side"] == "over" else "Under", f"{x['line']:g}", odds(x["price_live"]),
+             f"{100 * x['ev_live']:+.1f}%", f"{x['stake']:.2f}u", ("live · " if x.get("live") else "") +
+             (et(x["tip"]) if not x.get("live") else (x.get("clock") or "")), et(x["seen_at"])] for x in av]
+    return out + md_table([("Player", "l"), ("Mkt", "l"), ("Side", "l"), ("Line", "r"), ("FD now", "r"), ("EV now ▼", "r"),
+                           ("Stake", "r"), ("Tip", "l"), ("Price seen", "r")], rows) + [""]
+
+
 def order_sections(lines: list[str]) -> list[str]:
     """Reorder the numbered '## N. Title' sections by SECTION_ORDER and renumber them; everything else stays in place
     (the numbered block goes where the first numbered section was)."""
@@ -335,6 +362,7 @@ def write_top_by_market(rows: list[dict], date: str, n: int = 10, kelly_note: st
                            ("Gap", "r"), ("FD", "r"), ("Entry EV", "r"), ("DvP", "r"), ("Stake" + ("" if show_sc else " ▼"), "r")]
                           + ([("Sam score ▼", "r")] if show_sc else []) + ([("Check", "l")] if show_chk else []), body)
         lines += [""]
+        lines += _available_section(_tn.available_now(tball))
     else:
         lines += ["_No bets yet tonight._", ""]
     if held:
