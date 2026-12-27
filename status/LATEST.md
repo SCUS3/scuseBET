@@ -1,14 +1,13 @@
-# ScuseBET status: 2026-12-26
+# ScuseBET status: 2026-12-27
 
-_Written Dec 26, 12:24 PM ET after the primary run. Local files only (0 API requests). No dollar amounts, unit size, placed bets or keys._
+_Written Dec 27, 4:07 AM ET after the nightly run. Local files only (0 API requests). No dollar amounts, unit size, placed bets or keys._
 
 ## Scheduled runs
 
 | Job | Start | End | OK | BettingPros | Unabated calls | Odds API | RotoWire |
 |---|---|---|:-:|---|--:|---|---|
-| prescan x39 | 12:04 AM | 11:44 AM | yes | – | 39 | – | – |
-| primary | 12:00 PM | – | **no** | scrape 925/925 (complete), 786 usable; 0 API requests | 1 | 0/25 used today, 459 left | 147 players |
-| nightly (grading) | 4:00 AM | 4:07 AM | yes | 0 API requests (free box scores) | 0 | – | – |
+| prescan x13 | 12:09 AM | 3:55 AM | yes | – | 13 | – | – |
+| nightly (grading) | 4:00 AM | – | **no** | 0 API requests (free box scores) | 0 | – | – |
 
 CNO screener pastes logged today: 0 (distinct paste times).
 
@@ -16,88 +15,76 @@ CNO screener pastes logged today: 0 (distinct paste times).
 
 | Prop | FD | Entry EV | Entry Sam | Tier | Stake | Rule |
 |---|--:|--:|--:|:-:|--:|---|
-| Daniss Jenkins AST o5.5 | +144 | +8.0% | 61.7 | C | 0.50u | v2.5 |
-| Cedric Coward AST o3.5 | +148 | +4.3% | 45.7 | D | 0.72u | v2.5 |
-| Kingston Flemings PTS u12.5 | -130 | +5.5% | 49.6 | D | 1.50u | v2.5 |
-| Zion Williamson AST o3.5 | +176 | +5.2% | 54.6 | C | 0.50u | v2.5 |
-| Desmond Bane AST o3.5 | +154 | +4.9% | 51.7 | C | 0.50u | v2.5 |
-| Cam Spencer PTS o19.5 | +220 | +6.6% | 50.9 | C | 0.50u | v2.5 |
-| Michael Porter Jr. 3PM u2.5 | +124 | +8.0% | 49.6 | D | 0.99u | v2.5 |
-| Norman Powell R+A o4.5 | -108 | +4.9% | 46.9 | D | 0.50u | v2.5 |
-| Jaylen Wells PTS o9.5 | +126 | +4.2% | 51.5 | C | 0.50u | v2.5 |
-| Cooper Flagg PTS o34.5 | +235 | +6.7% | 47.5 | D | 0.50u | v2.5 |
-| Zach Edey REB u7.5 | +102 | +2.4% | 53.6 | C | 1.50u | v2.5 |
-| Immanuel Quickley AST o7.5 | +235 | +6.9% | 46.1 | D | 0.40u | v2.5 |
-| Dennis Schroder REB o3.5 | +220 | +8.6% | 42.7 | D | 0.50u | v2.5 |
-| Immanuel Quickley P+A u24.5 | -108 | +4.0% | 46.1 | D | 1.10u | v2.5 |
-| Alex Sarr 3PM o1.5 | +182 | +2.1% | 40.0 | D | 0.29u | v2.5 |
-| Jalen Green 3PM u1.5 | +122 | +3.7% | 41.5 | D | 0.51u | v2.5 |
+| Jared McCain R+A u5.5 | +118 | +6.7% | 54.6 | C | 1.50u | v2.5 |
+| Dyson Daniels REB u7.5 | +114 | +6.0% | 49.4 | D | 1.31u | v2.5 (re-entry) |
+| Rudy Gobert R+A u13.5 | -112 | +7.2% | 42.2 | D | 0.22u | v2.5 |
+| Draymond Green P+A u10.5 | -102 | +5.4% | 51.6 | C | 0.51u | v2.5 |
+| LaMelo Ball P+A u29.5 | -114 | +7.0% | 44.7 | D | 0.46u | v2.5 |
+| Cedric Coward PRA u29.5 | -114 | +4.8% | 45.6 | D | 1.36u | v2.5 (re-entry) |
+| Andrew Nembhard AST u7.5 | +116 | +4.1% | 49.6 | D | 1.39u | v2.5 |
+| Brandin Podziemski P+A u18.5 | -112 | +3.9% | 47.0 | D | 0.20u | v2.5 |
+| Jaden McDaniels R+A u9.5 | -102 | +2.9% | 45.9 | D | 0.17u | v2.5 |
 
-Total: 11.01u across 16 props.
+Total: 7.12u across 9 props.
 
-Held (8):
+Held (1):
 
-- Jeremiah Fears AST u5.5 +116: check: outlier EV (19.7%, 4 sources)
-- Zion Williamson REB u5.5 +108: check: outlier EV (14.0%, 3 sources)
-- Mikel Brown Jr. PTS o19.5 +176: check: outlier EV (17.7%, 3 sources)
-- Brook Lopez 3PM o1.5 +118: entry Sam 37.8 under 40 (v2.5)
-- Yves Missi AST o1.5 +220: entry Sam 36 under 40 (v2.5)
-- AJ Dybantsa PRA u28.5 -104: entry Sam 29.8 under 40 (v2.5)
-- Anthony Davis AST o3.5 +280: player out (RotoWire)
-- Lauri Markkanen REB o7.5 +200: pending score: script, total not in yet
+- Ayo Dosunmu P+A u22.5 -110: entry Sam 39.6 under 40 (v2.5)
 
-## Last night (2026-12-25) by record
+## Last night (2026-12-26) by record
 
 | Record | n | W-L | Flat | ¼K | CLV (n) |
 |---|--:|---|--:|--:|---|
-| All +EV (any source, deduped) | 85 | 38-47 | -1.18u | -0.70u | +2.54% (63) low coverage |
-| Alt, market only | 28 | 17-11 | +16.78u | +8.43u | +10.09% (10) low coverage |
-| Top 5 balanced | 5 | 4-1 | +2.30u | +0.00u | – (0) |
-| BET: +EV only | 13 | 7-6 | +2.29u | +1.35u | +4.87% (13) low coverage |
-| CrazyNinja +EV | 10 | 4-6 | -1.81u | -2.58u | +3.46% (9) low coverage |
-| Top 5 projection gap | 5 | 4-1 | +2.25u | +0.00u | +0.00% (1) low coverage |
-| Top 5 learned | 5 | 4-1 | +2.30u | +0.00u | – (0) |
-| Steam: +EV and the fair price moving your way (research, flat 1u) | 33 | 13-20 | -7.87u | +0.00u | – (0) |
-| 2 of 3: +EV plus Proj Model or DvP (research, flat 1u) | 28 | 14-14 | +0.16u | +0.00u | +0.44% (19) low coverage |
-| Unabated +EV & BP agrees | 12 | 5-7 | -2.25u | -3.79u | +1.28% (7) low coverage |
-| Watch list (shortlist, not bet) | 37 | 21-16 | -0.59u | +0.00u | +0.18% (11) low coverage |
+| All +EV (any source, deduped) | 152 | 89-63 | +39.47u | +24.48u | +1.29% (114) |
+| Alt, market only | 17 | 9-8 | +9.22u | +4.61u | +6.63% (5) low coverage |
+| Top 5 balanced | 5 | 3-2 | +0.54u | +0.00u | – (0) |
+| BET: +EV + proj agrees | 3 | 2-1 | +0.51u | +0.58u | +0.00% (1) low coverage |
+| BET: +EV only | 19 | 13-6 | +9.08u | +9.61u | +8.81% (10) low coverage |
+| CrazyNinja +EV | 21 | 15-6 | +10.30u | +11.81u | +6.71% (11) low coverage |
+| Top 5 projection gap | 5 | 3-2 | +0.14u | +0.00u | – (0) |
+| Top 5 learned | 5 | 3-2 | +0.54u | +0.00u | – (0) |
+| Steam: +EV and the fair price moving your way (research, flat 1u) | 56 | 38-18 | +19.72u | +0.00u | – (0) |
+| 2 of 3: +EV plus Proj Model or DvP (research, flat 1u) | 46 | 33-13 | +18.40u | +0.00u | -1.13% (31) low coverage |
+| Unabated +EV & BP agrees | 24 | 19-5 | +12.34u | +6.57u | -2.69% (19) low coverage |
+| Watch list (shortlist, not bet) | 20 | 11-9 | -0.18u | +0.00u | – (0) |
 
 Running totals (v2, counted pre-tip):
 
 | Record | W-L | Flat | ¼K | CLV (n) |
 |---|---|--:|--:|---|
-| All +EV (any source, deduped) | 900-1037 | +2.62u | +19.01u | +1.25% (1108) low coverage |
-| Alt, market only | 88-127 | +35.60u | +17.00u | +17.94% (47) low coverage |
-| Top 5 balanced | 86-56 | +10.09u | +0.00u | +0.04% (45) low coverage |
-| BET: +EV only | 125-109 | +32.27u | +18.26u | +2.13% (134) low coverage |
-| CrazyNinja +EV | 118-124 | +0.37u | -3.28u | +2.04% (132) low coverage |
-| Top 5 projection gap | 79-61 | -3.82u | +0.00u | -0.04% (50) low coverage |
-| Top 5 learned | 82-52 | +11.33u | +0.00u | +0.00% (49) low coverage |
-| Steam: +EV and the fair price moving your way (research, flat 1u) | 307-344 | -40.43u | +0.00u | – (0) |
-| 2 of 3: +EV plus Proj Model or DvP (research, flat 1u) | 231-262 | -22.97u | +0.00u | +0.64% (170) low coverage |
-| Unabated +EV & BP agrees | 134-154 | -30.60u | -25.15u | -0.07% (136) low coverage |
-| Watch list (shortlist, not bet) | 370-323 | -33.30u | +0.00u | +0.09% (182) low coverage |
+| All +EV (any source, deduped) | 989-1100 | +42.09u | +43.50u | +1.26% (1222) |
+| Alt, market only | 97-135 | +44.82u | +21.61u | +16.85% (52) low coverage |
+| Top 5 balanced | 89-58 | +10.64u | +0.00u | +0.04% (45) low coverage |
+| BET: +EV + proj agrees | 30-44 | -16.09u | -19.76u | +3.84% (37) low coverage |
+| BET: +EV only | 138-115 | +41.34u | +27.87u | +2.59% (144) low coverage |
+| CrazyNinja +EV | 133-130 | +10.67u | +8.53u | +2.40% (143) low coverage |
+| Top 5 projection gap | 82-63 | -3.68u | +0.00u | -0.04% (50) low coverage |
+| Top 5 learned | 85-54 | +11.88u | +0.00u | +0.00% (49) low coverage |
+| Steam: +EV and the fair price moving your way (research, flat 1u) | 345-362 | -20.71u | +0.00u | – (0) |
+| 2 of 3: +EV plus Proj Model or DvP (research, flat 1u) | 264-275 | -4.57u | +0.00u | +0.37% (201) low coverage |
+| Unabated +EV & BP agrees | 153-159 | -18.26u | -18.58u | -0.39% (155) low coverage |
+| Watch list (shortlist, not bet) | 381-332 | -33.48u | +0.00u | +0.09% (182) low coverage |
 
 ## CLV coverage, last 7 nights (props with a close / props logged)
 
 _CLV figures are marked "low coverage" when under 70%._
 
-- BET: +EV + proj agrees: 10/18 (56%) low coverage
-- BET: +EV only: 71/114 (62%) low coverage
-- Alt, market only: 26/115 (23%) low coverage
+- BET: +EV + proj agrees: 7/15 (47%) low coverage
+- BET: +EV only: 62/106 (58%) low coverage
+- Alt, market only: 25/93 (27%) low coverage
 - Alt, market + projection: 0/0
 - Your rule: CNO +EV + BP agrees: 0/0
-- CNO screener: 0/3 (0%) low coverage
-- CrazyNinja +EV: 59/107 (55%) low coverage
-- Unabated +EV & BP agrees: 58/107 (54%) low coverage
+- CNO screener: 0/0
+- CrazyNinja +EV: 52/100 (52%) low coverage
+- Unabated +EV & BP agrees: 62/99 (63%) low coverage
 
 ## Record by entry Sam band (first entry per prop, since Nov 24; rows tagged 'weights bug' left out)
 
 | Band | n | W-L | Flat | ROI | CLV (n) |
 |---|--:|---|--:|--:|---|
-| under 40 | 412 | 198-214 | +6.56u | +1.6% | +2.46% (174) |
-| 40-49.9 | 214 | 105-109 | +35.56u | +16.6% | +3.94% (87) |
-| 50+ | 90 | 37-53 | -2.22u | -2.5% | +6.46% (30) |
+| under 40 | 441 | 215-226 | +15.02u | +3.4% | +2.23% (195) |
+| 40-49.9 | 237 | 117-120 | +39.73u | +16.8% | +4.33% (97) |
+| 50+ | 101 | 45-56 | +7.02u | +7.0% | +6.73% (36) |
 
 _Review trigger (v2.5): recheck the stake cutoff when every band has 150 graded first entries._
 
@@ -115,15 +102,16 @@ _None today._
 
 ## Errors, timeouts and data gaps
 
-- primary: Double-double page 2026-12-26: 60 of 95 players (INCOMPLETE) in 443.8 s.
+_None logged._
 
-## Daily learns (2026-12-25)
+## Daily learns (2026-12-26)
 
-- Results: Alt, market only: 17-11, +16.78u flat
-- Results: BET: +EV only: 7-6, +2.29u flat
-- Results: CrazyNinja +EV: 4-6, -1.81u flat
-- Results: Unabated +EV & BP agrees: 5-7, -2.25u flat
-- Milestones: Alt, market only reached 200 graded picks
+- Results: Alt, market only: 9-8, +9.22u flat
+- Results: BET: +EV + proj agrees: 2-1, +0.51u flat
+- Results: BET: +EV only: 13-6, +9.08u flat
+- Results: CrazyNinja +EV: 15-6, +10.30u flat
+- Results: Unabated +EV & BP agrees: 19-5, +12.34u flat
+- Milestones: Unabated +EV & BP agrees reached 300 graded picks
 
 ## Open decisions waiting on the owner
 
@@ -135,4 +123,4 @@ _None today._
 - Projection agreement: Unabated +EV & BP agrees is -17.2u, CLV -0.26% (n 34); BET +EV only is +15.6u, CLV +2.97% (n 32). Review whether projection agreement should stay in your rule and how much weight it gets in the Sam score.
 - Your rule and CNO screener logged 1 prop each in the last 7 nights. Review the screener settings (+2% minimum, 4 books, main lines only) against what pastes are turning up, vs. leaning on the market-only and alt records.
 
-<!-- last_commit: c1f5a2b -->
+<!-- last_commit: 26aaeed -->
