@@ -30,6 +30,12 @@ BANDS = ((None, 40, "under 40"), (40, 50, "40-49.9"), (50, None, "50+"))
 REVIEW_N = 150
 ERR = re.compile(r"error|failed|traceback|timed? ?out|over \d+ min|incomplete|nameerror|stopped|not used|unavailable|"
                  r"exception", re.I)
+RECORD_LINE = re.compile(r"\b\d+-\d+-\d+\s+hit\s+[\d.]+%")   # a graded record's summary line (its label may say "data error")
+
+
+def _errs(body):
+    """Error-looking log lines, minus graded record summaries such as 'Held out: ..., data error (...) 1-1-0  hit  50.0%'."""
+    return [ln.strip() for ln in body if ERR.search(ln) and not RECORD_LINE.search(ln)][:6]
 KEYLIKE = re.compile(r"\b(sk|pk|rk)_(live|test)_[A-Za-z0-9]{6,}|\b[A-Za-z0-9_\-]{32,}\b")
 MONEY = re.compile(r"\$\s?\d|\d\s?(usd|dollars)\b", re.I)
 
@@ -124,14 +130,14 @@ def runs(date):
                                                (f"{left[-1]} left" if left else "")) if x)
         rw = re.search(r"RotoWire lineups: (\d+) players", txt)
         r["rotowire"] = f"{rw.group(1)} players" if rw else ""
-        r["errors"] = [ln.strip() for ln in body if ERR.search(ln)][:6]
+        r["errors"] = _errs(body)
         out.append(r)
     for head, body in _sections(os.path.join(HERE, "logs", "nightly.log"), r"^=== nightly ", date):
         done = next((ln for ln in body if ln.startswith("=== done")), None)
         out.append({"job": "nightly (grading)", "start": _clock(re.search(r"\((.+)\)", head).group(1)) if re.search(r"\((.+)\)", head) else "?",
                     "end": _clock(done[len("=== done "):].rstrip(" =")) if done else "–", "ok": bool(done),
                     "bp": "0 API requests (free box scores)", "unabated": 0, "odds_api": "", "rotowire": "",
-                    "errors": [ln.strip() for ln in body if ERR.search(ln)][:6]})
+                    "errors": _errs(body)})
     return out
 
 
