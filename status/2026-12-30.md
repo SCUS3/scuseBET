@@ -1,13 +1,16 @@
 # ScuseBET status: 2026-12-30
 
-_Written Dec 30, 4:09 AM ET after the nightly run. Local files only (0 API requests). No dollar amounts, unit size, placed bets or keys._
+_Written Dec 30, 6:30 PM ET after the primary run. Local files only (0 API requests). No dollar amounts, unit size, placed bets or keys._
 
 ## Scheduled runs
 
 | Job | Start | End | OK | BettingPros | Unabated calls | Odds API | RotoWire |
 |---|---|---|:-:|---|--:|---|---|
-| prescan x13 | 12:12 AM | – | **no** | 1 failed | 13 | – | – |
-| nightly (grading) | 4:00 AM | – | **no** | 0 API requests (free box scores) | 0 | – | – |
+| prescan x37 | 12:12 AM | 11:53 AM | yes | – | 37 | – | – |
+| early | 12:10 PM | – | **no** | scrape 725/731 (incomplete), 609 usable; 0 API requests | 1 | 453 left | 99 players |
+| primary | 6:06 PM | – | **no** | scrape 750/758 (incomplete), 621 usable; 0 API requests | 1 | 0/25 used today, 453 left | 102 players |
+| close | 6:30 PM | – | **no** | – | 1 | – | – |
+| nightly (grading) | 4:00 AM | 4:10 AM | yes | 0 API requests (free box scores) | 0 | – | – |
 
 CNO screener pastes logged today: 0 (distinct paste times).
 
@@ -15,22 +18,34 @@ CNO screener pastes logged today: 0 (distinct paste times).
 
 | Prop | FD | Entry EV | Entry Sam | Tier | Stake | Rule |
 |---|--:|--:|--:|:-:|--:|---|
-| Jalen Duren P+R u17.5 | -108 | +7.9% | 51.6 | C | 1.24u | v2.5 |
-| Jakob Poeltl R+A u9.5 | +102 | +8.6% | 50.6 | C | 1.50u | v2.5 |
 | Neemias Queta REB u7.5 | +110 | +5.2% | 44.5 | D | 1.19u | v2.5 (re-entry) |
-| Michael Porter R+A u8.5 | -136 | +6.0% | 49.6 | D | 1.23u | v2.5 |
-| AJ Dybantsa PRA u29.5 | -108 | +4.4% | 43.0 | D | 1.18u | v2.5 |
+| Jakob Poeltl PRA o24.5 | +154 | +6.1% | 56.8 | C | 0.37u | v2.5 |
+| Daniss Jenkins PRA o24.5 | +130 | +7.7% | 60.6 | C | 0.50u | v2.5 |
+| Amen Thompson AST o5.5 | +176 | +4.7% | 56.6 | C | 0.50u | v2.5 |
+| Marcus Smart PRA o19.5 | +190 | +6.7% | 46.8 | D | 0.50u | v2.5 |
+| Jakob Poeltl R+A u9.5 | +102 | +8.6% | 50.6 | C | 1.13u | v2.5 |
+| Jalen Duren REB o7.5 | +164 | +5.5% | 42.1 | D | 0.43u | v2.5 |
+| Matas Buzelis AST u1.5 | +110 | +3.6% | 41.2 | D | 0.56u | v2.5 |
+| Ausar Thompson PTS o14.5 | +210 | +6.0% | 48.9 | D | 0.50u | v2.5 |
+| Dejounte Murray AST o5.5 | +285 | +8.4% | 46.4 | D | 0.50u | v2.5 |
+| Miles Bridges AST o3.5 | +300 | +9.4% | 45.9 | D | 0.50u | v2.5 |
+| Jalen Duren P+R u17.5 | -108 | +7.9% | 51.6 | C | 1.07u | v2.5 |
+| Reed Sheppard PTS o14.5 | +180 | +4.1% | 42.2 | D | 0.50u | v2.5 |
 | Landry Shamet PRA u13.5 | -104 | +4.0% | 42.4 | D | 1.03u | v2.5 |
 | Jalen Brunson REB u2.5 | +142 | +4.0% | 40.0 | D | 0.64u | v2.5 |
-| Matas Buzelis AST u1.5 | +110 | +3.6% | 41.2 | D | 0.56u | v2.5 |
-| Kevin Durant AST u3.5 | +130 | +3.4% | 44.8 | D | 0.93u | v2.5 |
+| AJ Dybantsa PRA u29.5 | -108 | +4.4% | 43.0 | D | 1.18u | v2.5 |
 
-Total: 9.50u across 9 props.
+Total: 11.10u across 16 props.
 
-Held (2):
+Held (7):
 
+- Michael Porter Jr. R+A u8.5 -136: player out (RotoWire)
 - Alex Sarr R+A u8.5 -112: entry Sam 38 under 40 (v2.5)
 - RJ Barrett REB o7.5 +255: check: outlier EV (10.0%, 3 sources)
+- Kevin Durant AST u3.5 +130: player out (RotoWire)
+- Herbert Jones PTS o7.5 +128: paper: alt rung, DvP hurts the side
+- Gui Santos AST o3.5 +172: paper: alt rung, DvP hurts the side
+- Nic Claxton R+A o9.5 +142: paper: alt rung, DvP hurts the side
 
 ## Last night (2026-12-29) by record
 
@@ -71,13 +86,13 @@ Running totals (v2, counted pre-tip):
 _CLV figures are marked "low coverage" when under 70%._
 
 - BET: +EV + proj agrees: 4/12 (33%) low coverage
-- BET: +EV only: 78/127 (61%) low coverage
-- Alt, market only: 26/92 (28%) low coverage
+- BET: +EV only: 86/127 (68%) low coverage
+- Alt, market only: 26/104 (25%) low coverage
 - Alt, market + projection: 0/0
 - Your rule: CNO +EV + BP agrees: 0/0
 - CNO screener: 0/0
-- CrazyNinja +EV: 45/96 (47%) low coverage
-- Unabated +EV & BP agrees: 63/105 (60%) low coverage
+- CrazyNinja +EV: 52/96 (54%) low coverage
+- Unabated +EV & BP agrees: 63/116 (54%) low coverage
 
 ## Record by entry Sam band (first entry per prop, since Nov 24; rows tagged 'weights bug' left out)
 
@@ -103,6 +118,9 @@ _None today._
 
 ## Errors, timeouts and data gaps
 
+- early: Scrape 2026-12-30: page total 731, loaded 725 (INCOMPLETE), 715 unique rows, 609 usable props (steals/blocks skipped), 28 scrolls, 108.6 s
+- primary: Scrape 2026-12-30: page total 758, loaded 750 (INCOMPLETE), 745 unique rows, 621 usable props (steals/blocks skipped), 29 scrolls, 120.3 s
+- primary: Double-double page 2026-12-30: stopped (double-double scrape over 8 min); nothing saved.
 - nightly (grading): Held out: both sides +EV, data error (not bet, flat 1u) 1-1-0  hit  50.0%  flat +0.16u  ¼K +0.00u    CLV +0.54% EV
 
 ## Daily learns (2026-12-29)
@@ -123,4 +141,4 @@ _None today._
 - Projection agreement: Unabated +EV & BP agrees is -17.2u, CLV -0.26% (n 34); BET +EV only is +15.6u, CLV +2.97% (n 32). Review whether projection agreement should stay in your rule and how much weight it gets in the Sam score.
 - Your rule and CNO screener logged 1 prop each in the last 7 nights. Review the screener settings (+2% minimum, 4 books, main lines only) against what pastes are turning up, vs. leaning on the market-only and alt records.
 
-<!-- last_commit: 4a90c64 -->
+<!-- last_commit: 3824691 -->
