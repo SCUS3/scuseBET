@@ -1,13 +1,14 @@
 # ScuseBET status: 2026-12-31
 
-_Written Dec 31, 4:10 AM ET after the nightly run. Local files only (0 API requests). No dollar amounts, unit size, placed bets or keys._
+_Written Dec 31, 12:35 PM ET after the primary run. Local files only (0 API requests). No dollar amounts, unit size, placed bets or keys._
 
 ## Scheduled runs
 
 | Job | Start | End | OK | BettingPros | Unabated calls | Odds API | RotoWire |
 |---|---|---|:-:|---|--:|---|---|
-| prescan x13 | 12:10 AM | – | **no** | 1 failed | 13 | – | – |
-| nightly (grading) | 4:00 AM | – | **no** | 0 API requests (free box scores) | 0 | – | – |
+| prescan x36 | 12:10 AM | 11:48 AM | yes | – | 36 | – | – |
+| primary | 12:04 PM | – | **no** | scrape 1087/1087 (complete), 906 usable; 0 API requests | 1 | 0/25 used today, 452 left | 151 players |
+| nightly (grading) | 4:00 AM | 4:10 AM | yes | 0 API requests (free box scores) | 0 | – | – |
 
 CNO screener pastes logged today: 0 (distinct paste times).
 
@@ -15,32 +16,42 @@ CNO screener pastes logged today: 0 (distinct paste times).
 
 | Prop | FD | Entry EV | Entry Sam | Tier | Stake | Rule |
 |---|--:|--:|--:|:-:|--:|---|
-| Kenrich Williams AST u1.5 | +134 | +6.2% | 52.6 | C | 0.85u | v2.5 |
-| Ivica Zubac AST u1.5 | +140 | +6.9% | 51.6 | C | 0.50u | v2.5 |
-| Kel'el Ware AST u1.5 | +110 | +7.0% | 50.6 | C | 0.62u | v2.5 |
-| Ayo Dosunmu 3PM u1.5 | +146 | +9.7% | 49.6 | D | 0.96u | v2.5 |
-| Moussa Diabaté R+A u10.5 | +104 | +6.2% | 49.6 | D | 0.48u | v2.5 |
-| Moussa Diabaté AST u1.5 | +140 | +7.6% | 49.6 | D | 0.44u | v2.5 |
-| Kingston Flemings 3PM u0.5 | +148 | +5.0% | 47.6 | D | 0.34u | v2.5 |
-| Alex Caruso REB u3.5 | +124 | +4.5% | 52.6 | C | 0.86u | v2.5 |
-| Jared McCain 3PM u2.5 | +108 | +5.0% | 45.0 | D | 0.63u | v2.5 |
+| Nikola Jokic REB o11.5 | +186 | +6.8% | 60.0 | C | 0.50u | v2.5 |
+| Dennis Schroder PTS u11.5 | +100 | +3.4% | 41.1 | D | 0.48u | v2.5 |
+| Dylan Harper PRA u29.5 | -106 | +3.8% | 41.8 | D | 0.57u | v2.5 |
+| Moussa Diabate AST u1.5 | +140 | +7.6% | 49.6 | D | 0.42u | v2.5 |
 | Dejounte Murray AST u3.5 | -112 | +5.0% | 46.7 | D | 1.41u | v2.5 (re-entry) |
+| Devin Vassell AST u2.5 | -104 | +4.3% | 42.7 | D | 0.62u | v2.5 |
+| Moussa Diabate R+A u10.5 | +104 | +6.2% | 49.6 | D | 0.46u | v2.5 |
 | Obi Toppin REB u3.5 | +124 | +3.9% | 44.2 | D | 0.31u | v2.5 |
-| Devin Vassell AST u2.5 | -104 | +4.3% | 42.7 | D | 0.66u | v2.5 |
-| Dylan Harper PRA u29.5 | -106 | +3.8% | 41.8 | D | 0.61u | v2.5 |
-| Kingston Flemings AST u5.5 | +124 | +3.5% | 41.6 | D | 0.27u | v2.5 |
-| Dennis Schröder PTS u11.5 | +100 | +3.4% | 41.1 | D | 0.51u | v2.5 |
+| Kel'el Ware AST u1.5 | +110 | +7.0% | 50.6 | C | 0.62u | v2.5 |
+| Dylan Harper REB o5.5 | +176 | +5.7% | 49.7 | D | 0.47u | v2.5 |
+| Naz Reid REB o8.5 | +144 | +9.9% | 47.8 | D | 0.48u | v2.5 |
+| Kingston Flemings 3PM u0.5 | +148 | +5.0% | 47.6 | D | 0.34u | v2.5 |
+| Ivica Zubac AST u1.5 | +140 | +6.9% | 51.6 | C | 0.50u | v2.5 |
+| Anthony Black AST o5.5 | +240 | +5.6% | 41.5 | D | 0.50u | v2.5 |
+| Alex Caruso REB u3.5 | +124 | +4.5% | 52.6 | C | 0.86u | v2.5 |
+| Kevin Porter Jr. AST o3.5 | +140 | +6.1% | 40.1 | D | 0.50u | v2.5 |
+| Kenrich Williams AST u1.5 | +134 | +6.2% | 52.6 | C | 0.85u | v2.5 |
 | Giannis Antetokounmpo PTS u25.5 | +100 | +3.5% | 40.3 | D | 0.54u | v2.5 |
+| Ayo Dosunmu 3PM u1.5 | +146 | +9.7% | 49.6 | D | 0.96u | v2.5 |
+| Kingston Flemings AST u5.5 | +124 | +3.5% | 41.6 | D | 0.27u | v2.5 |
+| Jared McCain 3PM u2.5 | +108 | +5.0% | 45.0 | D | 0.63u | v2.5 |
+| Miles Bridges PRA u24.5 | -102 | +3.8% | 41.9 | D | 0.98u | v2.5 (re-entry) |
 
-Total: 9.99u across 16 props.
+Total: 13.27u across 22 props.
 
-Held (5):
+Held (9):
 
 - Cameron Johnson 3PM u1.5 +142: check: outlier EV (13.3%, 3 sources)
 - Stephon Castle PRA u28.5 -106: entry Sam 39.2 under 40 (v2.5)
 - Jarrett Allen AST u1.5 +102: entry Sam 36.6 under 40 (v2.5)
 - Devin Vassell 3PM u1.5 +118: entry Sam 34.3 under 40 (v2.5)
 - Pascal Siakam R+A u8.5 -104: entry Sam 35.1 under 40 (v2.5)
+- Darius Garland AST o7.5 +186: entry Sam 35.4 under 40 (v2.5)
+- Aaron Nesmith PRA o24.5 +215: paper: alt rung, DvP hurts the side
+- Keegan Murray 3PM u1.5 +210: check: outlier EV (106.7%, 3 sources)
+- Andrew Wiggins 3PM u1.5 +200: check: outlier EV (104.5%, 3 sources)
 
 ## Last night (2026-12-30) by record
 
@@ -84,14 +95,14 @@ Running totals (v2, counted pre-tip):
 
 _CLV figures are marked "low coverage" when under 70%._
 
-- BET: +EV + proj agrees: 4/12 (33%) low coverage
-- BET: +EV only: 86/149 (58%) low coverage
-- Alt, market only: 28/110 (25%) low coverage
+- BET: +EV + proj agrees: 4/14 (29%) low coverage
+- BET: +EV only: 86/151 (57%) low coverage
+- Alt, market only: 28/117 (24%) low coverage
 - Alt, market + projection: 0/0
 - Your rule: CNO +EV + BP agrees: 1/1 (100%)
 - CNO screener: 0/7 (0%) low coverage
-- CrazyNinja +EV: 52/115 (45%) low coverage
-- Unabated +EV & BP agrees: 73/123 (59%) low coverage
+- CrazyNinja +EV: 52/118 (44%) low coverage
+- Unabated +EV & BP agrees: 73/135 (54%) low coverage
 
 ## Record by entry Sam band (first entry per prop, since Nov 24; rows tagged 'weights bug' left out)
 
@@ -109,7 +120,7 @@ _Review trigger (v2.5): recheck the stake cutoff when every band has 150 graded 
 
 ## Commits since the last status file
 
-- 5a8426f Fix name match: Carlton Carrington = Bub Carrington (CNO vs BettingPros/ESPN)
+_None._
 
 ## Rule-version changes
 
@@ -117,6 +128,7 @@ _None today._
 
 ## Errors, timeouts and data gaps
 
+- primary: Double-double page 2026-12-31: stopped (double-double scrape over 8 min); nothing saved.
 - nightly (grading): Held out: both sides +EV, data error (not bet, flat 1u) 1-1-0  hit  50.0%  flat +0.16u  ¼K +0.00u    CLV +0.54% EV
 
 ## Daily learns (2026-12-30)
@@ -141,4 +153,4 @@ _None today._
 - Projection agreement: Unabated +EV & BP agrees is -17.2u, CLV -0.26% (n 34); BET +EV only is +15.6u, CLV +2.97% (n 32). Review whether projection agreement should stay in your rule and how much weight it gets in the Sam score.
 - Your rule and CNO screener logged 1 prop each in the last 7 nights. Review the screener settings (+2% minimum, 4 books, main lines only) against what pastes are turning up, vs. leaning on the market-only and alt records.
 
-<!-- last_commit: 5a8426f -->
+<!-- last_commit: 7aee6f5 -->
