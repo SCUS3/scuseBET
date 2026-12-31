@@ -18,7 +18,8 @@ UA = "Mozilla/5.0 (compatible; bp-props/1.0; personal use, one request per run)"
 
 
 ALIASES = {"alexandre sarr": "alex sarr", "nicolas claxton": "nic claxton", "cameron johnson": "cam johnson",
-           "herbert jones": "herb jones", "kenyon martin": "kj martin", "moe wagner": "moritz wagner"}   # one name per player
+           "herbert jones": "herb jones", "kenyon martin": "kj martin", "moe wagner": "moritz wagner",
+           "carlton carrington": "bub carrington"}   # one name per player
 
 
 def norm(name):
