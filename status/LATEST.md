@@ -1,13 +1,15 @@
 # ScuseBET status: 2027-01-01
 
-_Written Jan 1, 4:11 AM ET after the nightly run. Local files only (0 API requests). No dollar amounts, unit size, placed bets or keys._
+_Written Jan 1, 4:29 PM ET after the primary run. Local files only (0 API requests). No dollar amounts, unit size, placed bets or keys._
 
 ## Scheduled runs
 
 | Job | Start | End | OK | BettingPros | Unabated calls | Odds API | RotoWire |
 |---|---|---|:-:|---|--:|---|---|
-| prescan x12 | 12:09 AM | 3:57 AM | yes | – | 12 | – | – |
-| nightly (grading) | 4:00 AM | – | **no** | 0 API requests (free box scores) | 0 | – | – |
+| prescan x36 | 12:09 AM | 11:51 AM | yes | – | 36 | – | – |
+| early | 12:07 PM | – | **no** | scrape 660/660 (complete), 560 usable; 0 API requests | 1 | 452 left | 112 players |
+| primary | 4:04 PM | – | **no** | scrape 700/702 (incomplete), 590 usable; 0 API requests | 1 | 0/25 used today, 498 left | 115 players |
+| nightly (grading) | 4:00 AM | 4:12 AM | yes | 0 API requests (free box scores) | 0 | – | – |
 
 CNO screener pastes logged today: 0 (distinct paste times).
 
@@ -15,20 +17,25 @@ CNO screener pastes logged today: 0 (distinct paste times).
 
 | Prop | FD | Entry EV | Entry Sam | Tier | Stake | Rule |
 |---|--:|--:|--:|:-:|--:|---|
-| Jaren Jackson 3PM u0.5 | +148 | +6.8% | 52.6 | C | 1.31u | v2.5 |
+| Kel'el Ware REB o11.5 | +196 | +7.5% | 61.0 | C | 0.50u | v2.5 |
+| LeBron James AST o7.5 | +196 | +6.8% | 57.0 | C | 0.50u | v2.5 |
+| Wendell Carter Jr. AST u1.5 | -132 | +5.4% | 43.6 | D | 1.13u | v2.5 |
 | Anthony Black PRA u21.5 | -122 | +5.4% | 48.0 | D | 1.50u | v2.5 |
-| Victor Wembanyama 3PM u1.5 | +126 | +7.2% | 49.6 | D | 0.36u | v2.5 |
-| Wendell Carter AST u1.5 | -132 | +5.4% | 43.6 | D | 1.13u | v2.5 |
-| Neemias Queta REB u8.5 | +100 | +3.3% | 43.8 | D | 0.88u | v2.5 |
 | Trae Young 3PM u1.5 | +148 | +4.4% | 44.0 | D | 0.74u | v2.5 (re-entry) |
+| Neemias Queta REB u8.5 | +100 | +3.3% | 43.8 | D | 0.88u | v2.5 |
+| Lauri Markkanen REB o7.5 | +162 | +4.5% | 50.4 | C | 0.50u | v2.5 |
+| Jaren Jackson Jr. 3PM u0.5 | +148 | +6.8% | 52.6 | C | 1.31u | v2.5 |
+| Collin Murray-Boyles PTS o19.5 | +300 | +9.2% | 45.2 | D | 0.50u | v2.5 |
+| Victor Wembanyama 3PM u1.5 | +126 | +7.2% | 49.6 | D | 0.36u | v2.5 |
+| Devin Vassell PTS o14.5 | +230 | +7.0% | 45.6 | D | 0.50u | v2.5 |
+| Tari Eason P+R u13.5 | -102 | +2.4% | 41.2 | D | 0.74u | v2.5 |
 
-Total: 5.92u across 6 props.
+Total: 9.16u across 12 props.
 
-Held (3):
+Held (2):
 
 - Victor Wembanyama REB u11.5 +100: entry Sam 38.8 under 40 (v2.5)
-- Devin Vassell PTS o14.5 +230: pending score: board, script, total not in yet
-- Lauri Markkanen REB o7.5 +162: pending score: board, script, total not in yet
+- Zaccharie Risacher REB o5.5 +168: paper: alt rung, DvP hurts the side
 
 ## Last night (2026-12-31) by record
 
@@ -69,13 +76,13 @@ Running totals (v2, counted pre-tip):
 _CLV figures are marked "low coverage" when under 70%._
 
 - BET: +EV + proj agrees: 6/17 (35%) low coverage
-- BET: +EV only: 98/152 (64%) low coverage
-- Alt, market only: 21/97 (22%) low coverage
+- BET: +EV only: 98/153 (64%) low coverage
+- Alt, market only: 21/101 (21%) low coverage
 - Alt, market + projection: 0/0
 - Your rule: CNO +EV + BP agrees: 1/1 (100%)
 - CNO screener: 0/7 (0%) low coverage
-- CrazyNinja +EV: 67/123 (54%) low coverage
-- Unabated +EV & BP agrees: 84/142 (59%) low coverage
+- CrazyNinja +EV: 67/124 (54%) low coverage
+- Unabated +EV & BP agrees: 84/159 (53%) low coverage
 
 ## Record by entry Sam band (first entry per prop, since Nov 24; rows tagged 'weights bug' left out)
 
@@ -101,6 +108,9 @@ _None today._
 
 ## Errors, timeouts and data gaps
 
+- early: Double-double page 2027-01-01: stopped (double-double scrape over 8 min); nothing saved.
+- primary: Scrape 2027-01-01: page total 702, loaded 700 (INCOMPLETE), 700 unique rows, 590 usable props (steals/blocks skipped), 30 scrolls, 155.9 s
+- primary: Double-double page 2027-01-01: stopped (double-double scrape over 8 min); nothing saved.
 - nightly (grading): Held out: both sides +EV, data error (not bet, flat 1u) 1-1-0  hit  50.0%  flat +0.16u  ¼K +0.00u    CLV +0.54% EV
 
 ## Daily learns (2026-12-31)
@@ -121,4 +131,4 @@ _None today._
 - Projection agreement: Unabated +EV & BP agrees is -17.2u, CLV -0.26% (n 34); BET +EV only is +15.6u, CLV +2.97% (n 32). Review whether projection agreement should stay in your rule and how much weight it gets in the Sam score.
 - Your rule and CNO screener logged 1 prop each in the last 7 nights. Review the screener settings (+2% minimum, 4 books, main lines only) against what pastes are turning up, vs. leaning on the market-only and alt records.
 
-<!-- last_commit: 92ea331 -->
+<!-- last_commit: 7c527fc -->
