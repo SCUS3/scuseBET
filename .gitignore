@@ -45,3 +45,6 @@ site/
 .site-worktree/
 .site_last_push
 .site-repo/
+
+# 1/2: debug export holds per-row FanDuel/fair prices and raw log blocks (provider data); local only until the owner decides
+status/debug/
