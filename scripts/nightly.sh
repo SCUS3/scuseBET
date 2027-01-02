@@ -8,6 +8,10 @@ D=${1:-$(TZ=America/New_York date -v-1d +%Y-%m-%d)}
 {
   echo "=== nightly $D ($(date)) ==="
   "$PY" -c "from nbaprops.app import value as V; print('Closes copied from the last pregame price:', V.finalize_day('$D'))"   # 12/14
+  for P in $("$PY" -m nbaprops.grading.grade --open-before "$D"); do   # 1/2: retry earlier nights left ungraded (free box scores)
+    echo "Regrading $P (picks still open)"
+    if "$PY" bp_props.py --grade "$P" --max-requests 0; then "$PY" -m nbaprops.rules.learns_feed --night "$P" | head -1; fi
+  done
   "$PY" bp_props.py --grade "$D" --max-requests 0
   GRADE_RC=$?
   "$PY" bp_halftime.py --grade "$D"

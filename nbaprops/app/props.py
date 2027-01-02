@@ -593,6 +593,12 @@ def balance_row(r):
     return r
 
 
+def grading_failed(n_picks, pending):
+    """A --grade run failed when it graded no pick and left picks pending (1/2: the 1/1 night read "ok" with
+    every pick ungraded)."""
+    return n_picks == 0 and pending > 0
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--date", default=eastern_today(),
@@ -676,6 +682,7 @@ def main():
         return
 
     tag_ids = {tag: mid for mid, (tag, _) in markets.items() if tag}
+    nothing_graded = False
     for d in to_grade:
         finals = bp_learn.known_finals(d)
         capped = False
@@ -726,11 +733,15 @@ def main():
         except Exception as e:
             print(f"Halftime flags {d}: not graded ({e})")
         print(f"Graded {d}: {n_props} props, {n_picks} picks" + (f", {pend} still pending" if pend else ""))
+        nothing_graded = grading_failed(n_picks, pend)
     if to_grade or not os.path.exists(bp_learn.MODEL):
         m = bp_learn.fit_model()
         print(f"Model: {m['n']} graded props" + ("" if m.get("weights") else f" (learning starts at {bp_learn.MIN_TRAIN})"))
     if args.grade:
         print_record()
+        if nothing_graded:   # 1/2: exit non-zero so the learns feed says "Grading delayed", not "ok"
+            print(f"Grading {args.grade}: no pick graded, all still pending (box scores unavailable?).")
+            sys.exit(3)
         return
 
     # 2 PM full pull: /events, every FanDuel main line from /offers, then BettingPros projections only for

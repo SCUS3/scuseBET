@@ -45,6 +45,15 @@ def pending_dates(today: str) -> list[str]:
     return out
 
 
+def open_pick_dates(before: str, days: int = 3) -> list[str]:
+    """Nights in the `days` before `before` whose ledger still has picks with no result (1/2: the 1/1 slate
+    stayed ungraded because the nightly job grades only yesterday and box scores were unavailable that run)."""
+    import datetime as _dt
+    start = (_dt.date.fromisoformat(before) - _dt.timedelta(days=days)).isoformat()
+    return sorted({r["date"] for r in L._read(L.LEDGER)
+                   if start <= r.get("date", "") < before and not r.get("result")})
+
+
 def finals_from(fetched, labels):
     """{L.prop_key: final stat} from pulled props that are scored."""
     out = {}
@@ -209,3 +218,9 @@ def grade_placed(date, box):
         n += 1
     L._write(L.PLACED, rows, L.PLACED_FIELDS)
     return n
+
+
+if __name__ == "__main__":   # nightly.sh: earlier nights to regrade (free box scores)
+    import sys as _sys
+    if len(_sys.argv) == 3 and _sys.argv[1] == "--open-before":
+        print("\n".join(open_pick_dates(_sys.argv[2])))
