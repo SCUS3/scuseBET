@@ -34,3 +34,21 @@ def test_stopped_fallback_pull_counts_its_requests(tmp_path, monkeypatch):
     r = next(x for x in S.runs("2026-12-23") if x["job"] == "primary")
     assert "39 BettingPros API requests" in r["bp"]
     assert "0 API requests" not in r["bp"]
+
+
+def test_dead_run_does_not_take_later_done_lines(tmp_path, monkeypatch):
+    """1/2: one early run with no done line (12/28) made every later early run read "no": each done line closed
+    the oldest open early run instead of that day's."""
+    (tmp_path / "logs").mkdir()
+    (tmp_path / "logs" / "pregame.log").write_text("\n".join([
+        "=== pregame early 2026-12-28 (Mon Dec 28 12:07:00 EST 2026) ===",
+        "Scrape 2026-12-28: page total 600, loaded 600 (complete), 500 usable",
+        "=== pregame early 2026-12-29 (Tue Dec 29 12:07:00 EST 2026) ===",
+        "=== done early (Tue Dec 29 12:20:00 EST 2026) ===",
+        "=== pregame early 2026-12-30 (Wed Dec 30 12:07:00 EST 2026) ===",
+        "=== done early (Wed Dec 30 12:21:00 EST 2026) ===",
+    ]) + "\n")
+    monkeypatch.setattr(S, "HERE", str(tmp_path))
+    assert S._pregame_runs("2026-12-28")[0]["end"] == "–"
+    assert S._pregame_runs("2026-12-29")[0]["end"] != "–"
+    assert S._pregame_runs("2026-12-30")[0]["end"] != "–"

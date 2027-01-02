@@ -86,6 +86,9 @@ def _pregame_runs(date):
         m = re.match(r"=== pregame (\w+) (\S+) \((.+)\) ===", ln)
         if m:
             r = {"job": m.group(1), "date": m.group(2), "start": _clock(m.group(3)), "end": "–", "body": []}
+            # 1/2: a run of this mode still open from an earlier date died without a done line. Left open, it took
+            # every later done line of its mode, so each day's early and primary read "no" from 12/20 on.
+            open_ = [x for x in open_ if not (x["job"] == r["job"] and x["date"] < r["date"])]
             out.append(r)
             open_.append(r)
             continue
