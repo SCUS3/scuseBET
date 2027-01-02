@@ -46,5 +46,5 @@ site/
 .site_last_push
 .site-repo/
 
-# 1/2: debug export holds per-row FanDuel/fair prices and raw log blocks (provider data); local only until the owner decides
-status/debug/
+
+# (status/debug/ is tracked again from 1/2: the export carries no prices; owner chose "strip prices")

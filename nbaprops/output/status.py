@@ -446,17 +446,31 @@ def build(date, when="primary"):
 
 # ------------------------------------------------------------------ debug export (owner, 1/2: "have it automated")
 # The cloud check-in can't see bp_ledger.csv or logs/, so each status run also writes status/debug/<date>.md: the staked
-# records' ledger rows for last night and today, the staked list as tonight.py built it, and the day's log blocks.
-# Same privacy rules as the status file (scrub + tests): no dollar amounts, unit size, placed bets or keys.
+# records' ledger rows for last night and today, the staked list as tonight.py built it, and the day's log lines that
+# matter for debugging. Same privacy rules as the status file (scrub + tests): no dollar amounts, unit size, placed bets
+# or keys. 1/2 (owner: "strip prices"): the repo is public and provider prices can't be redistributed, so the export
+# carries no odds, fair prices, EVs or CLVs: price columns are left out, and free text has odds, percentages and
+# probabilities masked ("±odds", "x%", "0.xx"). A close is shown only as yes/no.
 DEBUG_DIR = os.path.join(DIR, "debug")
 DEBUG_STRATS = ("bet_agree", "bet_only", "alt_mkt", "alt_proj", "my_rule", "triple", "cno_scr")
-DEBUG_COLS = ("date", "strategy", "player", "market", "side", "line", "odds", "kelly_u", "tip", "pulled_at", "entry_at",
-              "entry_price", "entry_ev", "entry_sources", "score_entry", "reentry", "rule_version", "result", "actual",
-              "profit_u", "profit_kelly", "latest_at", "latest_price", "close_at", "close_fair", "clv_ev", "close_fd_line",
-              "cap_note", "data_flag")
-DEBUG_TN_COLS = ("player", "market", "side", "line", "price", "stake", "score_entry", "entry_at", "price_at", "tip", "live",
+DEBUG_COLS = ("date", "strategy", "player", "market", "side", "line", "kelly_u", "tip", "pulled_at", "entry_at",
+              "entry_sources", "score_entry", "reentry", "rule_version", "result", "actual", "latest_at", "close_at",
+              "has_close", "close_fd_line", "cap_note", "data_flag")
+DEBUG_TN_COLS = ("player", "market", "side", "line", "stake", "score_entry", "entry_at", "price_at", "tip", "live",
                  "reentry", "held")
-LOG_HEAD, LOG_TAIL = 40, 80
+DEBUG_TEXT = ("cap_note", "held", "data_flag")
+NO_PRICES = "keys or prices (odds, fair prices, EVs and CLVs are left out)"   # marker of a price-free export          # free-text columns: prices masked
+LOG_HEAD, LOG_TAIL = 50, 100
+ODDS = re.compile(r"(?<![\w.])[+-]\d{3,5}(?![\w.])")
+PCT = re.compile(r"[+-]?\d+(?:\.\d+)?\s?%")
+PROB = re.compile(r"(?<![\w.])0\.\d{2,}(?![\w.])")
+LOG_KEEP = re.compile(r"^=== |page total|loaded|scrape|request|credit|usable|rows|logged|graded|grading|closes? |"
+                      r"samfit|weight|adapt|written|publish|status ->|skipp|held|re-?entr|prescan|board|lineup|done", re.I)
+
+
+def unprice(text: str) -> str:
+    """Mask odds (+148, -112), percentages (6.8%) and probabilities (0.4307) in free text."""
+    return PROB.sub("0.xx", PCT.sub("x%", ODDS.sub("±odds", text or "")))
 
 
 def _cell(v):
@@ -468,17 +482,23 @@ def _table(cols, rows):
     if not rows:
         return ["_None._"]
     out = ["| " + " | ".join(cols) + " |", "|" + "---|" * len(cols)]
-    out += ["| " + " | ".join(_cell(r.get(c)) for c in cols) + " |" for r in rows]
+    for r in rows:
+        r = dict(r, has_close="yes" if (r.get("close_at") or r.get("close_fair")) else "no")
+        out.append("| " + " | ".join(unprice(_cell(r.get(c))) if c in DEBUG_TEXT else _cell(r.get(c)) for c in cols) + " |")
     return out
 
 
 def _trim(lines):
-    """A log block's first LOG_HEAD and last LOG_TAIL lines, plus every error-like line in between."""
-    if len(lines) <= LOG_HEAD + LOG_TAIL:
-        return lines
-    mid = [ln for ln in lines[LOG_HEAD:-LOG_TAIL] if ERR.search(ln)]
-    return lines[:LOG_HEAD] + [f"... ({len(lines) - LOG_HEAD - LOG_TAIL} lines cut; error-like lines kept below) ..."] + mid \
-        + ["..."] + lines[-LOG_TAIL:]
+    """The debugging lines of a log block (header, errors, stage and count lines), prices masked, capped at
+    LOG_HEAD + LOG_TAIL lines."""
+    keep = [unprice(ln) for i, ln in enumerate(lines) if i == 0 or ERR.search(ln) or LOG_KEEP.search(ln)]
+    cut = len(lines) - len(keep)
+    if len(keep) > LOG_HEAD + LOG_TAIL:
+        mid = keep[LOG_HEAD:-LOG_TAIL]
+        errs = [ln for ln in mid if ERR.search(ln)]           # error lines always survive the cap
+        keep = keep[:LOG_HEAD] + [f"... ({len(mid) - len(errs)} more kept lines cut; error lines kept) ..."] + errs \
+            + ["..."] + keep[-LOG_TAIL:]
+    return keep + ([f"({cut} other lines left out: board rows and prices)"] if cut else [])
 
 
 def _log_blocks(path, header, date):
@@ -503,7 +523,7 @@ def debug_export(date, when="primary"):
     day = (dt.date.fromisoformat(date) - dt.timedelta(days=1)).isoformat()
     md = [f"# ScuseBET debug export: {date} (after the {when} run)", "",
           "_For the cloud advisor check-in, which can't see bp_ledger.csv or logs/. Local files only (0 API requests). "
-          "No dollar amounts, unit size, placed bets or keys._", ""]
+          f"No dollar amounts, unit size, placed bets, {NO_PRICES}._", ""]
     led = [r for r in L._read(L.LEDGER) if r.get("date") in (day, date) and r.get("strategy") in DEBUG_STRATS]
     for d in (day, date):
         rows = sorted((r for r in led if r["date"] == d), key=lambda r: (r["strategy"], r["player"], r["market"], r.get("entry_at") or ""))
@@ -533,8 +553,9 @@ def debug_export(date, when="primary"):
     blocks = [(f"nightly {day}", b) for b in _log_blocks(os.path.join(logs, "nightly.log"), "=== nightly ", day)]
     for d in (day, date):
         blocks += [(f"pregame {d}", b) for b in _log_blocks(os.path.join(logs, "pregame.log"), "=== pregame ", d)]
-    md += [f"## Log blocks ({len(blocks)})", "", f"_Each block: first {LOG_HEAD} and last {LOG_TAIL} lines, plus error-like lines "
-           "in between. Overlapping runs share a log, so a block can include another run's lines._", ""]
+    md += [f"## Log blocks ({len(blocks)})", "", "_Each block: its header, error lines and stage/count lines, with odds, "
+           f"percentages and probabilities masked; at most {LOG_HEAD + LOG_TAIL} lines. Overlapping runs share a log, so a block "
+           "can include another run's lines._", ""]
     for name, b in blocks:
         md += [f"### {b[0].strip('= ')}", "", "```"] + _trim(b) + ["```", ""]
     return scrub("\n".join(md))
@@ -557,6 +578,12 @@ def write(date, when="primary", git=True):
             os.remove(f)                               # older exports stay in git history
     except Exception as e:  # noqa: BLE001
         print(f"status: debug export failed ({type(e).__name__}: {e})")
+    for f in glob.glob(os.path.join(DEBUG_DIR, "*")):  # 1/2: anything not from the price-free export never gets committed
+        try:
+            if not (f.endswith(".md") and NO_PRICES in open(f, errors="replace").read(2000)):
+                os.remove(f)
+        except OSError:
+            pass
     if git:
         _git("add", "-A", "status")
         _git("commit", "-q", "-m", f"status {date} (after the {when} run)\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
