@@ -286,7 +286,7 @@ def _lines(msl):
     return [x for x in msl or [] if isinstance(x, dict)]
 
 
-def fair_prices(picks, now=None):
+def fair_prices(picks, now=None, by_line=False):
     """One props odds call for the picks' markets. Fair probability per pick at FanDuel's line:
     the Unabated Line (devigged) if the key has it, else the median of devigged non-FanDuel books and exchanges
     pricing both sides at FanDuel's line (MIN_SOURCES+ required). Pregame, full game, main lines only.
@@ -296,7 +296,7 @@ def fair_prices(picks, now=None):
     if not bt_ids:
         return {}, 0
     data = get(f"/market/{LEAGUE}/props/odds", {"betTypeId": bt_ids}, odds=True)
-    return price_board(picks, data, d, now), 1
+    return price_board(picks, data, d, now, by_line=by_line), 1
 
 
 def _closed(ctx, now):
@@ -352,8 +352,10 @@ def _devig_over(o, u):
     return _odds.devig_over(o, u)
 
 
-def price_board(picks, data, d, now=None, kalshi=None):
-    """Fair price and EV for each pick from the board: median of devigged books and exchanges pricing both sides at FanDuel's line (3+ sources)."""
+def price_board(picks, data, d, now=None, kalshi=None, by_line=False):
+    """Fair price and EV for each pick from the board: median of devigged books and exchanges pricing both sides at FanDuel's line (3+ sources).
+    by_line: also key each result by (player, market, side, line), so two rows on the same side at different lines
+    (main line and an alt rung) keep their own price (12/20; the 3-key entry is the last pick's, as before)."""
     now = now or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     people = {str(x["id"]): norm(_name(x)) for x in _items((d.get("raw") or {}).get("people")) if x.get("id") is not None}
     bt_tag = {str(b["id"]): t for t, v in d.get("bettypes", {}).items() for b in v}
@@ -402,6 +404,8 @@ def price_board(picks, data, d, now=None, kalshi=None):
                 res.update(fair_method="line", fair_mult=round(f, 4), ev_mult=None if price is None else round(f * _dec(price) - 1, 4), books=1,
                            sources=["Unabated Line"], exchange=False, other_line_books=0)
             out[(p["player"], p["market"], p["side"])] = res
+            if by_line:
+                out[(p["player"], p["market"], p["side"], line)] = res
             continue
         use = [src for src in two if src in books or src in exch]
         if poly_us in use:
@@ -430,6 +434,8 @@ def price_board(picks, data, d, now=None, kalshi=None):
         else:
             res.update(fair_mult=None, ev_mult=None, note=f"{len(at)} sources at FanDuel's line (needs {MIN_SOURCES})")
         out[(p["player"], p["market"], p["side"])] = res
+        if by_line:
+            out[(p["player"], p["market"], p["side"], line)] = res
     return out
 
 

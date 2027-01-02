@@ -963,7 +963,7 @@ def run_close(args):
             picks.append({"player": r["player"], "market": r["market"], "side": r["side"], "line": float(r["line"]),
                           "odds": float(r["odds"]), "event_id": r.get("event_id")})
     try:
-        res, _ = U.fair_prices(picks)
+        res, _ = U.fair_prices(picks, by_line=True)
     except U.Unavailable as e:
         sys.exit(f"Unabated key stopped working ({e}); no closing check.")
     at = bp_learn.utc_now()
@@ -985,15 +985,17 @@ def apply_close(date, led, bets, res, at, show=False):
     if show:
         print(f"\n{'player':22} {'mkt':4} {'side':5} {'bet':10} {'fair now':8} {'CLV (EV)':9} {'mkt EV now':10} FD now")
     for r in bets:
-        v = res.get((r["player"], r["market"], r["side"])) or {}
+        v = _res_for(res, r)
         f = v.get("fair_mult")
         odds = float(r["odds"])
-        r["close_at"] = at
-        r["close_fd_line"] = v.get("oa_fd_line")
         if f is None:
+            # 12/19: no price -> leave close_at empty. Stamping it here blocked finalize_close / finalize_day from
+            # copying a later pregame observation, so every BET Unabated missed at 6:30 PM never got a close.
             if show:
                 print(f"{r['player'][:22]:22} {r['market']:4} {r['side']:5} {float(r['line']):g} {odds:+g}  no closing price ({v.get('note') or 'not on the board'})")
             continue
+        r["close_at"] = at
+        r["close_fd_line"] = v.get("oa_fd_line")
         r["close_fair"] = f
         r["clv_ev"] = round(f * decimal(odds) - 1, 4)                  # the bet we took, priced at the closing fair
         r["close_mkt_ev"] = v.get("ev_mult")                           # FanDuel's current price at our line, if still there
@@ -1331,7 +1333,7 @@ def refresh_latest(date, data, d, state=None, res=None):
         if res is None:
             cp = [{"player": r["player"], "market": r["market"], "side": r["side"], "line": float(r["line"]),
                    "odds": float(r["odds"])} for r in live_rows]
-            res = U.price_board(cp, data, d, kalshi=_kalshi(date))
+            res = U.price_board(cp, data, d, kalshi=_kalshi(date), by_line=True)
         record_latest(led, live_rows, res, now)
     t_now = T._t(now)
     final = []
@@ -1357,10 +1359,23 @@ def finalize_day(date):
     return len(rows)
 
 
+def _res_for(res, r):
+    """The price for ledger row r: keyed with its line when the prices carry one (12/20: a main-line row and an alt rung
+    on the same side used to share one price, so one got the other's fair and CLV), else (player, market, side)."""
+    k = (r["player"], r["market"], r["side"])
+    try:
+        k4 = k + (float(r["line"]),)
+    except (KeyError, TypeError, ValueError):
+        k4 = None
+    if k4 is not None and k4 in res:
+        return res[k4] or {}
+    return res.get(k) or {}
+
+
 def record_latest(led, rows, res, at):
     """Latest pregame observation for open rows (never touches entry_* or close_*). Writes the ledger."""
     for r in rows:
-        v = res.get((r["player"], r["market"], r["side"])) or {}
+        v = _res_for(res, r)
         f = v.get("fair_mult")
         if f is None:
             continue

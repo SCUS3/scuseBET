@@ -30,6 +30,12 @@ BANDS = ((None, 40, "under 40"), (40, 50, "40-49.9"), (50, None, "50+"))
 REVIEW_N = 150
 ERR = re.compile(r"error|failed|traceback|timed? ?out|over \d+ min|incomplete|nameerror|stopped|not used|unavailable|"
                  r"exception", re.I)
+RECORD_LINE = re.compile(r"\b\d+-\d+-\d+\s+hit\s+[\d.]+%")   # a graded record's summary line (its label may say "data error")
+
+
+def _errs(body):
+    """Error-looking log lines, minus graded record summaries such as 'Held out: ..., data error (...) 1-1-0  hit  50.0%'."""
+    return [ln.strip() for ln in body if ERR.search(ln) and not RECORD_LINE.search(ln)][:6]
 KEYLIKE = re.compile(r"\b(sk|pk|rk)_(live|test)_[A-Za-z0-9]{6,}|\b[A-Za-z0-9_\-]{32,}\b")
 MONEY = re.compile(r"\$\s?\d|\d\s?(usd|dollars)\b", re.I)
 
@@ -64,6 +70,10 @@ def _sections(path, start_pat, date):
     return out
 
 
+SCRAPE_JOBS = ("early", "primary")
+SCRAPE_LINE = re.compile(r"^(Double-double page |BettingPros scrape|Scrape )|page total \d+, loaded")
+
+
 def _pregame_runs(date):
     """Pregame runs for `date` from logs/pregame.log. Runs can overlap (a hand run during a scheduled one), so each
     '=== done MODE' closes the earliest open run of that mode; other lines go to the most recent open run."""
@@ -87,7 +97,10 @@ def _pregame_runs(date):
                 open_.remove(r)
             continue
         if open_:
-            open_[-1]["body"].append(ln)
+            # 12/22: scrape and double-double lines come only from early/primary; when a close or scan run started
+            # meanwhile, they used to land on that run (12/21: primary's double-double timeout shown under close).
+            own = [x for x in open_ if x["job"] in SCRAPE_JOBS] if SCRAPE_LINE.search(ln) else []
+            (own or open_)[-1]["body"].append(ln)
     return [r for r in out if r["date"] == date]
 
 
@@ -101,9 +114,15 @@ def runs(date):
         sc = re.search(r"page total (\d+), loaded (\d+) \((\w+)\).*?(\d+) usable", txt)
         r["bp"] = (f"scrape {sc.group(2)}/{sc.group(1)} ({sc.group(3).lower()}), {sc.group(4)} usable; 0 API requests"
                    if sc else "")
-        rq = re.search(r"requests used this run[^\d]*(\d+)", txt, re.I)
+        # 12/24: a fallback pull that stops on the budget prints "N used so far this run" (12/23 primary: 39 used,
+        # status said "0 API requests"). Count every form and keep the largest.
+        rq = [int(x) for x in re.findall(r"requests used(?: this run)?[^\d\n]*(\d+)", txt, re.I)]
+        rq += [int(x) for x in re.findall(r"(\d+) used so far this run", txt)]
         if rq:
-            r["bp"] = (r["bp"] + "; " if r["bp"] else "") + f"{rq.group(1)} BettingPros API requests"
+            n = max(rq)
+            if sc and n:
+                r["bp"] = r["bp"].replace("; 0 API requests", "")
+            r["bp"] = (r["bp"] + "; " if r["bp"] else "") + f"{n} BettingPros API requests"
         r["unabated"] = 1 if mode in ("early", "primary", "scan", "prescan", "pull", "close") else 0
         oa = re.search(r"The Odds API: (\d+) of (\d+) credits used today", txt)
         left = re.findall(r"Odds API credits remaining: (\d+)", txt)
@@ -111,14 +130,14 @@ def runs(date):
                                                (f"{left[-1]} left" if left else "")) if x)
         rw = re.search(r"RotoWire lineups: (\d+) players", txt)
         r["rotowire"] = f"{rw.group(1)} players" if rw else ""
-        r["errors"] = [ln.strip() for ln in body if ERR.search(ln)][:6]
+        r["errors"] = _errs(body)
         out.append(r)
     for head, body in _sections(os.path.join(HERE, "logs", "nightly.log"), r"^=== nightly ", date):
         done = next((ln for ln in body if ln.startswith("=== done")), None)
         out.append({"job": "nightly (grading)", "start": _clock(re.search(r"\((.+)\)", head).group(1)) if re.search(r"\((.+)\)", head) else "?",
                     "end": _clock(done[len("=== done "):].rstrip(" =")) if done else "–", "ok": bool(done),
                     "bp": "0 API requests (free box scores)", "unabated": 0, "odds_api": "", "rotowire": "",
-                    "errors": [ln.strip() for ln in body if ERR.search(ln)][:6]})
+                    "errors": _errs(body)})
     return out
 
 
@@ -128,11 +147,30 @@ def _collapse(rs):
     if len(pre) < 2:
         return rs
     bad = sum(not r["ok"] for r in pre)
-    one = {"job": f"prescan x{len(pre)}", "start": pre[0]["start"], "end": pre[-1]["end"], "ok": not bad,
-           "bp": "" if not bad else f"{bad} failed", "unabated": len(pre), "odds_api": "", "rotowire": "",
-           "errors": [e for r in pre for e in r["errors"]][:6]}
+    # 12/25: the failure count used to go in the BettingPros column ("1 failed"), which read as a BettingPros failure;
+    # prescans make no BettingPros requests. Unfinished scans are now named in the errors list instead.
+    ends = [r["end"] for r in pre if r["end"] != "–"]
+    open_ = [f"prescan {r['start']}: no done line (still running at write time, or stopped)"
+             for r in pre if r["end"] == "–" and not r["errors"]]
+    one = {"job": f"prescan x{len(pre)}" + (f" ({bad} not ok)" if bad else ""), "start": pre[0]["start"],
+           "end": ends[-1] if ends else "–", "ok": not bad,
+           "bp": "", "unabated": len(pre), "odds_api": "", "rotowire": "",
+           "errors": ([e for r in pre for e in r["errors"]] + open_)[:6]}
     i = rs.index(pre[0])
     return [r for r in rs[:i] if r["job"] != "prescan"] + [one] + [r for r in rs[i:] if r["job"] != "prescan"]
+
+
+def run_rows(date, when="primary"):
+    """Rows for the Scheduled runs table. The nightly status also lists the previous ET day's pregame runs (scans,
+    close, and whether early/primary finished): the primary-run status is written before those run, so without this
+    no status file ever showed them (12/21)."""
+    day = (dt.date.fromisoformat(date) - dt.timedelta(days=1)).isoformat()
+    prev = runs(day)
+    out = []
+    if when == "nightly":
+        out = [dict(r, job=f"{r['job']} ({day[5:].replace('-', '/')})")
+               for r in _collapse([r for r in prev if not r["job"].startswith("nightly")])]
+    return out + _collapse(runs(date)) + [r for r in prev if r["job"].startswith("nightly")]   # this morning's grading run
 
 
 def _clock(s):
@@ -254,6 +292,20 @@ def weights_change():
     return a.get("date"), b.get("date"), {k: (a["weights"].get(k), b["weights"].get(k)) for k in b["weights"]}
 
 
+def weights_stale(last, date):
+    """12/20: the weights line kept showing the 12/13 -> 12/14 change for days because no newer snapshot was written.
+    -> a warning when the last snapshot is older than the last graded night (the day before `date`), else ''."""
+    import datetime as _dt
+    try:
+        night = (_dt.date.fromisoformat(date) - _dt.timedelta(days=1)).isoformat()
+    except (TypeError, ValueError):
+        return ""
+    if not last or str(last) >= night:
+        return ""
+    return (f"_Stale: the last weight snapshot is for {last}, but the last graded night is {night}. The nightly fit "
+            f"(samfit --adapt) or its snapshot did not run; check logs/nightly.log. Weights since {last} are unverified._")
+
+
 def _git(*args):
     try:
         return subprocess.run(["git", *args], cwd=HERE, capture_output=True, text=True, timeout=30).stdout
@@ -303,7 +355,7 @@ def build(date, when="primary"):
     now = dt.datetime.now(ET).strftime("%b %-d, %-I:%M %p ET")
     md = [f"# ScuseBET status: {date}", "", f"_Written {now} after the {when} run. Local files only (0 API requests). "
           "No dollar amounts, unit size, placed bets or keys._", ""]
-    rs = _collapse(runs(date)) + [r for r in runs(day) if r["job"].startswith("nightly")]   # this morning's grading run
+    rs = run_rows(date, when)
     md += ["## Scheduled runs", ""]
     if rs:
         md += ["| Job | Start | End | OK | BettingPros | Unabated calls | Odds API | RotoWire |", "|---|---|---|:-:|---|--:|---|---|"]
@@ -364,6 +416,9 @@ def build(date, when="primary"):
         a, b, w = wc
         ch = [f"{k} {x:g} -> {y:g}" for k, (x, y) in w.items() if x is not None and y is not None and x != y]
         md.append(f"{a} -> {b}: " + (", ".join(ch) if ch else "no change"))
+        stale = weights_stale(b, date)
+        if stale:
+            md += ["", stale]
     else:
         md.append("_No weight history._")
     md += ["", "## Commits since the last status file", ""]
