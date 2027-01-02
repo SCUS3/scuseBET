@@ -461,16 +461,26 @@ DEBUG_TN_COLS = ("player", "market", "side", "line", "stake", "score_entry", "en
 DEBUG_TEXT = ("cap_note", "held", "data_flag")
 NO_PRICES = "keys or prices (odds, fair prices, EVs and CLVs are left out)"   # marker of a price-free export          # free-text columns: prices masked
 LOG_HEAD, LOG_TAIL = 50, 100
-ODDS = re.compile(r"(?<![\w.])[+-]\d{3,5}(?![\w.])")
-PCT = re.compile(r"[+-]?\d+(?:\.\d+)?\s?%")
-PROB = re.compile(r"(?<![\w.])0\.\d{2,}(?![\w.])")
-LOG_KEEP = re.compile(r"^=== |page total|loaded|scrape|request|credit|usable|rows|logged|graded|grading|closes? |"
-                      r"samfit|weight|adapt|written|publish|status ->|skipp|held|re-?entr|prescan|board|lineup|done", re.I)
+# Masks err on the side of hiding: a digit before the sign means a record ("138-115") or a date, so those stay.
+ODDS = re.compile(r"(?<!\d)(?<!\d\.)[+-]\d{3,5}(?!\d)")                                  # +148, -112., FD+148
+PCT = re.compile(r"[+-]?\d+(?:\.\d+)?\s?%")                                             # 6.8%
+CENTS = re.compile(r"\d+(?:\.\d+)?\s?¢")                                               # Kalshi 48¢
+PTS = re.compile(r"[+-]\d+(?:\.\d+)?\s?(?:pts?|pp)\b", re.I)                          # fair moved +4.1 pts
+NAMED = re.compile(r"\b(CLV|EV|fair|edge|prob|odds|price|implied)\b(\s*[:=]?\s*)[+-]?\d+(?:\.\d+)?(?![\d:-])", re.I)   # CLV 2.35
+DEC = re.compile(r"(?<![\w.])[+-]?\d{1,2}\.\d{2,}(?![\d.]|u\b)")                        # 2.48, 0.4307 (not 1.41u stakes)
+LOG_KEEP = re.compile(r"^=== |status ->|\b(?:page total|loaded|scrap\w*|requests?|credits?|usable|rows|logged|graded|"
+                      r"grading|closes?|samfit|weights?|adapt\w*|written|publish\w*|skipp\w*|held|re-?entr\w*|"
+                      r"prescans?|board|lineups?|done)\b", re.I)
 
 
 def unprice(text: str) -> str:
-    """Mask odds (+148, -112), percentages (6.8%) and probabilities (0.4307) in free text."""
-    return PROB.sub("0.xx", PCT.sub("x%", ODDS.sub("±odds", text or "")))
+    """Mask prices in free text: American and decimal odds, cents, percentages, probabilities, point moves and any
+    number right after a price word (EV, CLV, fair, ...)."""
+    t = ODDS.sub("±odds", text or "")
+    for pat in (PCT, CENTS, PTS):
+        t = pat.sub("x%" if pat is PCT else "x¢" if pat is CENTS else "x pts", t)
+    t = NAMED.sub(r"\1\2x", t)
+    return DEC.sub("x.xx", t)
 
 
 def _cell(v):

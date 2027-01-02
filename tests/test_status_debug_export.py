@@ -66,7 +66,7 @@ def test_debug_export_has_no_prices(tmp_path, monkeypatch):
     for price in ("-112", "-118", "+148", "+132", "240", "-125", "+104", "0.57", "0.55", "0.51", "0.03", "2.41", "6.8", "3.1%", "1.2%"):
         assert price not in t, price
     assert "| yes |" in t                                           # a close is shown as yes/no only
-    assert "re-entry at ±odds, EV x% (fair 0.xx)" in t and "EV x% at ±odds below the x% bar" in t
+    assert "re-entry at ±odds, EV x% (fair x)" in t and "EV x% at ±odds below the x% bar" in t
     assert "| 3.5 |" in t and "| 1.41 |" in t                       # lines and stakes stay
 
 
@@ -105,3 +105,22 @@ def test_write_removes_debug_files_that_are_not_price_free(tmp_path, monkeypatch
     monkeypatch.setattr(ST, "debug_export", lambda d, w="primary": f"# debug\n_{ST.NO_PRICES}_\n")
     ST.write("2027-01-02", "nightly", git=False)
     assert sorted(os.listdir(dbg)) == ["2027-01-02.md"]
+
+
+def test_unprice_masks_every_known_price_format():
+    cases = {"re-entered at +124.": "re-entered at ±odds.", "FD+148 now": "FD±odds now", "odds 2.48 taken": "odds x taken",
+             "took 2.48 there": "took x.xx there", "Kalshi 48¢": "Kalshi x¢", "fair 52% -> 56% (+4.1 pts)": "fair x% -> x% (x pts)",
+             "CLV 2.35 EV": "CLV x EV", "EV: +0.0312": "EV: x", "p=0.4307": "p=x.xx"}
+    for raw, want in cases.items():
+        assert ST.unprice(raw) == want, raw
+
+
+def test_unprice_leaves_debugging_values():
+    for keep in ("graded 289-305 on 2026-12-31", "at 2026-12-24T09:01:56Z", "u24.5 stake 1.41u", "page total 1858, loaded 1400",
+                 "=== done primary (Thu Dec 31 12:40:00 EST 2026) ==="):
+        assert ST.unprice(keep) == keep
+
+
+def test_log_filter_matches_whole_words():
+    assert ST._trim(["=== h ===", "Sheldon -120 line", "held: under the gate"]) == \
+        ["=== h ===", "held: under the gate", "(1 other lines left out: board rows and prices)"]
