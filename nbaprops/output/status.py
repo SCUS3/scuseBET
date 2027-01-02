@@ -444,6 +444,102 @@ def build(date, when="primary"):
     return scrub("\n".join(md))
 
 
+# ------------------------------------------------------------------ debug export (owner, 1/2: "have it automated")
+# The cloud check-in can't see bp_ledger.csv or logs/, so each status run also writes status/debug/<date>.md: the staked
+# records' ledger rows for last night and today, the staked list as tonight.py built it, and the day's log blocks.
+# Same privacy rules as the status file (scrub + tests): no dollar amounts, unit size, placed bets or keys.
+DEBUG_DIR = os.path.join(DIR, "debug")
+DEBUG_STRATS = ("bet_agree", "bet_only", "alt_mkt", "alt_proj", "my_rule", "triple", "cno_scr")
+DEBUG_COLS = ("date", "strategy", "player", "market", "side", "line", "odds", "kelly_u", "tip", "pulled_at", "entry_at",
+              "entry_price", "entry_ev", "entry_sources", "score_entry", "reentry", "rule_version", "result", "actual",
+              "profit_u", "profit_kelly", "latest_at", "latest_price", "close_at", "close_fair", "clv_ev", "close_fd_line",
+              "cap_note", "data_flag")
+DEBUG_TN_COLS = ("player", "market", "side", "line", "price", "stake", "score_entry", "entry_at", "price_at", "tip", "live",
+                 "reentry", "held")
+LOG_HEAD, LOG_TAIL = 40, 80
+
+
+def _cell(v):
+    s = "" if v is None else str(v)
+    return s.replace("|", "/").replace("\n", " ")
+
+
+def _table(cols, rows):
+    if not rows:
+        return ["_None._"]
+    out = ["| " + " | ".join(cols) + " |", "|" + "---|" * len(cols)]
+    out += ["| " + " | ".join(_cell(r.get(c)) for c in cols) + " |" for r in rows]
+    return out
+
+
+def _trim(lines):
+    """A log block's first LOG_HEAD and last LOG_TAIL lines, plus every error-like line in between."""
+    if len(lines) <= LOG_HEAD + LOG_TAIL:
+        return lines
+    mid = [ln for ln in lines[LOG_HEAD:-LOG_TAIL] if ERR.search(ln)]
+    return lines[:LOG_HEAD] + [f"... ({len(lines) - LOG_HEAD - LOG_TAIL} lines cut; error-like lines kept below) ..."] + mid \
+        + ["..."] + lines[-LOG_TAIL:]
+
+
+def _log_blocks(path, header, date):
+    """Raw log blocks from `path` whose header line starts with `header` and names `date`, with the done line."""
+    try:
+        lines = open(path, errors="replace").read().splitlines()
+    except OSError:
+        return []
+    out, cur = [], None
+    for ln in lines:
+        if ln.startswith(header):
+            cur = [ln] if date in ln else None
+            if cur:
+                out.append(cur)
+            continue
+        if cur is not None:
+            cur.append(ln)
+    return out
+
+
+def debug_export(date, when="primary"):
+    day = (dt.date.fromisoformat(date) - dt.timedelta(days=1)).isoformat()
+    md = [f"# ScuseBET debug export: {date} (after the {when} run)", "",
+          "_For the cloud advisor check-in, which can't see bp_ledger.csv or logs/. Local files only (0 API requests). "
+          "No dollar amounts, unit size, placed bets or keys._", ""]
+    led = [r for r in L._read(L.LEDGER) if r.get("date") in (day, date) and r.get("strategy") in DEBUG_STRATS]
+    for d in (day, date):
+        rows = sorted((r for r in led if r["date"] == d), key=lambda r: (r["strategy"], r["player"], r["market"], r.get("entry_at") or ""))
+        md += [f"## Ledger rows, {d} ({len(rows)}; strategies {', '.join(DEBUG_STRATS)})", ""] + _table(DEBUG_COLS, rows) + [""]
+    from nbaprops.rules import tonight as T
+    for d in (day, date):
+        try:
+            items = T.build(d, write=False)
+        except Exception as e:  # noqa: BLE001
+            md += [f"## Staked list as built, {d}", "", f"_Unavailable ({type(e).__name__})._", ""]
+            continue
+        md += [f"## Staked list as built, {d} ({len(items)} props, staked and held)", ""] + _table(DEBUG_TN_COLS, items) + [""]
+    md += ["## Sam weights files", ""]
+    try:
+        w = json.load(open(os.path.join(HERE, "sam_weights.json")))
+        md.append(f"- sam_weights.json: at {w.get('at')}, mode {w.get('mode')}, gate night {(w.get('gate') or {}).get('night')}")
+    except (OSError, ValueError) as e:
+        md.append(f"- sam_weights.json unreadable ({type(e).__name__})")
+    try:
+        h = json.load(open(os.path.join(HERE, "sam_weights_history.json")))
+        md.append(f"- sam_weights_history.json: {len(h)} entries, last {h[-1].get('date')} at {h[-1].get('at')}" if h else
+                  "- sam_weights_history.json: empty")
+    except (OSError, ValueError, AttributeError, IndexError) as e:
+        md.append(f"- sam_weights_history.json unreadable ({type(e).__name__})")
+    md.append("")
+    logs = os.path.join(HERE, "logs")
+    blocks = [(f"nightly {day}", b) for b in _log_blocks(os.path.join(logs, "nightly.log"), "=== nightly ", day)]
+    for d in (day, date):
+        blocks += [(f"pregame {d}", b) for b in _log_blocks(os.path.join(logs, "pregame.log"), "=== pregame ", d)]
+    md += [f"## Log blocks ({len(blocks)})", "", f"_Each block: first {LOG_HEAD} and last {LOG_TAIL} lines, plus error-like lines "
+           "in between. Overlapping runs share a log, so a block can include another run's lines._", ""]
+    for name, b in blocks:
+        md += [f"### {b[0].strip('= ')}", "", "```"] + _trim(b) + ["```", ""]
+    return scrub("\n".join(md))
+
+
 def write(date, when="primary", git=True):
     os.makedirs(os.path.join(DIR, "archive"), exist_ok=True)
     text = build(date, when)
@@ -453,6 +549,14 @@ def write(date, when="primary", git=True):
     days = sorted(f for f in glob.glob(os.path.join(DIR, "????-??-??.md")))
     for f in days[:-KEEP]:
         shutil.move(f, os.path.join(DIR, "archive", os.path.basename(f)))
+    try:                                               # 1/2: debug export for the cloud check-in; never blocks the status
+        dbg = debug_export(date, when)                 # built first, so a failure leaves no empty file
+        os.makedirs(DEBUG_DIR, exist_ok=True)
+        open(os.path.join(DEBUG_DIR, f"{date}.md"), "w").write(dbg)
+        for f in sorted(glob.glob(os.path.join(DEBUG_DIR, "????-??-??.md")))[:-KEEP]:
+            os.remove(f)                               # older exports stay in git history
+    except Exception as e:  # noqa: BLE001
+        print(f"status: debug export failed ({type(e).__name__}: {e})")
     if git:
         _git("add", "-A", "status")
         _git("commit", "-q", "-m", f"status {date} (after the {when} run)\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",

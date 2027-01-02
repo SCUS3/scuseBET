@@ -27,7 +27,7 @@ D=${1:-$(TZ=America/New_York date -v-1d +%Y-%m-%d)}
   if [ "$GRADE_RC" -eq 0 ]; then "$PY" -m nbaprops.rules.learns_feed --night "$D" | head -1
   else "$PY" -m nbaprops.rules.learns_feed --night "$D" --grading-failed | head -1; fi
   "$PY" bp_site.py --publish            # public site: build + secret check; pushes only if config.SITE_PUBLISH
-  bash scripts/advisor_merge.sh         # 12/19: merge tested advisor/* bug fixes (never rules, stakes or weights); takes effect next run
+  bash scripts/advisor_merge.sh         # 12/19, 1/2: merge tested advisor/* bug fixes (never rules, stakes or weights); takes effect next run
   echo "=== done $(date) ==="
   "$PY" -m nbaprops.output.status --date "$(TZ=America/New_York date +%Y-%m-%d)" --when nightly   # status/ for the advisor chat (owner, 12/14); 0 API requests   # 12/19: after the done line, so this run reads as finished, not failed
 } >> "logs/nightly.log" 2>&1
